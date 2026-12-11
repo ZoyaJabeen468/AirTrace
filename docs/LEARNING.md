@@ -347,3 +347,63 @@ GitHub Actions (cron 03:15 & 15:15 UTC)
 1. *How did you load 4 years of history?* "A chunked, resumable backfill: about 5,500 small requests with deterministic file names. It lists the lake first and skips finished chunks, so a timeout or API failure just means re-running it. Three sources ran in parallel as a GitHub Actions matrix."
 2. *Why not one big request?* "APIs cap response sizes, big requests time out, and a single failure would waste hours. Small chunks make failures cheap and progress visible."
 3. *Why are history and live data stored separately?* "They come from different products: ERA5 reanalysis vs the forecast model, SP vs NRT fire data. Keeping them apart in Bronze preserves lineage, and Silver decides how to merge them, preferring the refined version where both exist."
+
+---
+
+## Module 3: Distributed Data Processing (Bronze → Silver with Spark)
+
+**In one sentence:** Spark reads every raw Bronze file, flattens, cleans, deduplicates and joins it, and writes tidy, typed Parquet tables: the **Silver** layer.
+
+### What Silver contains
+
+| Table | One row per | Built from |
+|---|---|---|
+| `cities` | city | `cities.yaml` |
+| `air_quality_hourly` | city × hour, **complete hourly grid** | Open-Meteo AQ (history + live past hours) |
+| `air_quality_forecasts` | city × forecast issue time × target hour | Open-Meteo AQ (live future hours) |
+| `weather_hourly` | city × hour, complete grid | ERA5 (history), forecast model (recent) |
+| `fires` | satellite fire detection | FIRMS, 4 instruments, SP + NRT |
+| `fire_city` | fire × city within 300 km, with **distance + bearing** | `fires` × `cities` |
+| `openaq_hourly` | sensor × hour | OpenAQ live + history |
+| `openaq_sensors` | PM2.5 sensor + nearest monitored city | OpenAQ locations |
+
+### How each Chapter 1 feature was built
+
+| Feature | How |
+|---|---|
+| **FE-1** clean, standardise units, correct types | Nested JSON flattened with `arrays_zip` + `explode`; text → `double`/`timestamp`; all times **UTC**; FIRMS instruments mapped to one schema (VIIRS l/n/h and MODIS 0–100 confidence both become low/nominal/high); OpenAQ restricted to µg/m³, negatives dropped |
+| **FE-2** duplicates + missing hours | **Window function** `row_number()` keeps one row per key (latest fetch wins; ERA5 beats forecast; NASA SP beats NRT). A **complete hourly grid** makes gaps visible, gaps ≤ 3 h are **linearly interpolated**, and the `is_imputed` / `is_missing` flags say which values are real |
+| **FE-3** geospatial join | Fires × cities **broadcast join**, a cheap lat/lon box filter, then **haversine** distance and compass **bearing**; distance bands 0–50 / 50–100 / 100–300 km |
+| **FE-4** Parquet Silver | zstd-compressed Parquet, Hive-partitioned (`year=`, `acq_month=`), plus a `_build.json` manifest with row counts, time ranges and a duplicate-key check |
+
+### Spark concepts you can now explain
+
+| Concept | Where it appears in AirTrace |
+|---|---|
+| **Local mode** (`local[*]`) | Driver + executors as threads on one machine. The same code runs on a cluster by changing one setting |
+| **Lazy evaluation** | `parse → dedup → grid → interpolate` only *builds a plan*; work happens at `count()` / write, after Spark's optimiser (Catalyst) has optimised the whole chain |
+| **Schema inference / schema-on-read** | Spark discovers JSON fields while reading. A field that never appears doesn't exist, hence the `opt()` helper for optional fields |
+| **explode / posexplode / arrays_zip** | Turning one JSON document with parallel arrays into many rows |
+| **Window functions** | `row_number` for deduplication; `last/first(ignorenulls)` for "previous/next known value" when interpolating |
+| **Broadcast join** | The small `cities` table is copied to every worker, so the big `fires` table never needs a **shuffle** |
+| **Shuffle** | Moving rows between partitions (group by, join). Expensive. We set `shuffle.partitions = 8` because the data is small |
+| **Caching** | `df.cache()` before profiling and writing, so each table is computed once, not twice |
+| **Partitioned Parquet** | `year=2024/` folders let later queries read only the years they need (**partition pruning**) |
+| **Full rebuild** | Silver is recomputed from all of Bronze each run: simple, and it can't drift from Bronze. Fine for millions of rows; at billions you'd switch to incremental processing |
+
+### Problems met (good interview stories)
+
+1. **Spark can't write files on Windows without `winutils.exe`.** Instead of making a system change, `write_parquet` uses Apache Arrow on Windows (same Parquet output). On Linux (GitHub Actions) Spark writes natively.
+2. **Time zones.** Spark computed in UTC, but Python showed times in Pakistan time (UTC+5), so tests saw 15:00 instead of 10:00. Lesson: store and compare times in **UTC** everywhere, and only convert for display.
+3. **Missing fields.** Some OpenAQ locations have no `locality`, so Spark's inferred schema lacks it and the query fails. Fix: `opt()` returns a typed null for absent fields (defensive parsing).
+4. **A window that was too wide crashed Spark.** To find the "next known value" for interpolation, the first version let every hour look at *all* later hours. That's about 38,000 × 38,000 comparisons per city (O(n²)), and Spark's JVM died. We only fill gaps of ≤ 3 hours, so a **bounded window** of 3 rows each way gives the same answer for a tiny fraction of the work. The tests didn't catch it because they used 10 rows, and the `count()` I timed didn't either, because Spark skipped the unused window columns (**column pruning**). Lesson: test with realistic data volumes, and know which parts of a query Spark actually runs.
+5. **The driver ran out of room.** On Windows we write through Arrow, and `toArrow()` copies a whole table into the **driver** (the main Python/Java process). `fire_city` (every fire × every nearby city) passed Spark's 1 GB `maxResultSize` safety limit. Fix: write one month at a time. This is the classic "don't `collect()` big data to the driver" rule: on Linux, Spark's executors write the files directly, so nothing has to pass through the driver.
+6. **The small-files problem.** Bronze has thousands of small files (one per backfill chunk), so downloading and opening them dominates the run time. A future improvement is **compaction**: merging small files into larger ones.
+
+### Interview questions
+
+1. *Why Spark for a few million rows?* "The data fits on one machine today, but Spark gives one API for batch and streaming (Module 2 uses Structured Streaming). The same code scales to a cluster unchanged, and the course is about distributed processing. I run it in local mode to stay within budget."
+2. *How do you deduplicate?* "With a window function: partition by the natural key (city + hour), order by a priority (newest fetch, or better source first), and keep `row_number = 1`. The priority rule is explicit and documented, so the choice is reproducible."
+3. *How do you handle missing data?* "I first make gaps explicit with a complete hourly grid, so they can't hide. Short gaps of up to 3 hours are linearly interpolated, longer gaps stay null, and every row has `is_imputed` / `is_missing` flags so analysts can filter."
+4. *What's a broadcast join?* "When one side is small, like 20 cities, Spark copies it to every worker, so the big side stays where it is with no shuffle. I used it to pair fires with cities, plus a cheap bounding-box filter before the haversine maths."
+5. *Why is the bearing important?* "It's the direction from the city to the fire. In Module 6, if the wind comes *from* that direction, smoke from the fire is carried towards the city: that's the 'wind-aware' part of the attribution score."

@@ -1,0 +1,80 @@
+"""Copy lake folders between Hugging Face and a local `data/` directory.
+
+    python -m airtrace.common.lake_sync pull bronze    # HF -> data/bronze (only new files)
+    python -m airtrace.common.lake_sync push silver    # data/silver -> HF (replaces silver/)
+
+Spark processes local files, so a Silver build is three steps:
+pull Bronze → run Spark locally → push Silver. On GitHub Actions the same
+three steps run on a fresh machine every day.
+
+`push` **replaces** the whole layer in one commit. Silver is rebuilt in full
+from Bronze each time, so the old files must go, otherwise stale partitions
+would linger. One commit means readers never see half-old, half-new data.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+
+from airtrace.common.config import get_settings
+from airtrace.common.logging import get_logger
+
+log = get_logger("lake_sync")
+LAYERS = ("bronze", "silver", "gold")
+
+
+def pull(layer: str) -> None:
+    from huggingface_hub import snapshot_download
+
+    s = get_settings()
+    for attempt in range(1, 5):  # downloads resume, so retrying is cheap
+        try:
+            snapshot_download(
+                repo_id=s.require("hf_dataset_repo"),
+                repo_type="dataset",
+                allow_patterns=[f"{layer}/**"],
+                local_dir=s.data_dir,
+                token=s.require("hf_token"),
+            )
+            break
+        except Exception as exc:
+            if attempt == 4:
+                raise
+            log.warning("Pull attempt %d failed (%s); retrying", attempt, type(exc).__name__)
+            time.sleep(10 * attempt)
+    n = sum(1 for p in (s.data_dir / layer).rglob("*") if p.is_file())
+    log.info("Pulled %s: %d files in %s", layer, n, s.data_dir / layer)
+
+
+def push(layer: str, message: str | None = None) -> None:
+    from huggingface_hub import HfApi
+
+    s = get_settings()
+    folder = s.data_dir / layer
+    if not folder.exists():
+        raise SystemExit(f"Nothing to push: {folder} does not exist")
+    HfApi(token=s.require("hf_token")).upload_folder(
+        repo_id=s.require("hf_dataset_repo"),
+        repo_type="dataset",
+        folder_path=folder,
+        path_in_repo=layer,
+        delete_patterns="**",  # remove old files of this layer in the same commit
+        ignore_patterns=["*.crc", "_SUCCESS", "*.tmp"],  # Spark's bookkeeping files
+        commit_message=message or f"{layer}: full rebuild",
+    )
+    log.info("Pushed %s from %s", layer, folder)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=["pull", "push"])
+    parser.add_argument("layer", choices=LAYERS)
+    args = parser.parse_args(argv)
+    (pull if args.action == "pull" else push)(args.layer)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

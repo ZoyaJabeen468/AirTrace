@@ -1,0 +1,52 @@
+# Build the Silver layer (Module 3) right after each Bronze collection.
+# Pull Bronze from the lake -> Spark (local mode, 4 cores) -> push Silver.
+name: Build Silver
+
+on:
+  workflow_run:
+    workflows: ["Collect (Bronze)"] # start when a collection run finishes
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: silver
+  cancel-in-progress: false
+
+jobs:
+  silver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project
+        run: pip install -e ".[spark]"
+
+      - name: Pull Bronze from the lake
+        run: python -m airtrace.common.lake_sync pull bronze
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+      - name: Build Silver with Spark
+        run: python -m airtrace.silver.build
+
+      - name: Push Silver to the lake
+        run: python -m airtrace.common.lake_sync push silver
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}

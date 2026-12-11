@@ -23,8 +23,14 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Set up Java (for Spark)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - name: Install project
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,spark]"
 
       - name: Lint (ruff)
         run: |
