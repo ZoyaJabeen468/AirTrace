@@ -95,3 +95,7 @@ AirTrace/
 - **Deadline / milestones:** still needed for a weekly schedule.
 - **OpenAQ coverage:** probably only Lahore, Islamabad, Karachi and Peshawar. To be verified in Phase 1.
 - **City list:** draft in `config/cities.yaml`. Review it.
+
+## 8. Known data issues (found during Phase 1, 11 Dec 2026)
+- **OpenAQ HTTP 500 on about 31 of 151 active PK sensors** (newer sensor IDs, ≥ 15.9M). Every endpoint fails for them, including sensor metadata, so it's a server-side problem. The collector skips them and records the error in the run manifest; coverage is about 79%. Re-check periodically.
+- **VIIRS_SNPP_NRT** has had no data since 2 Nov 2026. It's kept in the collector (it returns 0 rows), and NOAA-20/21 + MODIS cover the gap.

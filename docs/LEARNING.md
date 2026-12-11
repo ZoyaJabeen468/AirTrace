@@ -243,3 +243,61 @@ Each term has a plain explanation and an **interview line**: one sentence you ca
 2. *Why validate config?* "A wrong coordinate would silently produce wrong fire distances for months. Validation turns that into an immediate, clear error."
 3. *What does your CI do?* "On every push GitHub Actions installs the project on a clean Ubuntu machine, runs the linter and formatter checks, then the test suite. A failing check blocks bad code."
 4. *Why test a config file?* "Config is part of the system. If someone adds a city with a typo, the test fails before the scheduled pipeline ever runs."
+
+### Phase 1: Ingestion into Bronze
+
+**What we built:** collectors for four sources, and a runner that saves their raw responses to the Bronze layer twice a day on GitHub Actions, with a log (manifest) of every run.
+
+```
+GitHub Actions (cron 03:15 & 15:15 UTC)
+   └─ check_keys  →  ingestion.run
+         ├─ Open-Meteo air quality   1 request, 20 cities, past 3 days + 5-day forecast
+         ├─ Open-Meteo weather       1 request, 20 cities, incl. wind & boundary layer
+         ├─ NASA FIRMS               4 satellites, fires in Pakistan + Indian Punjab
+         └─ OpenAQ                   station list + hourly PM2.5 for ~150 active sensors
+               ↓ gzip, one commit per run
+   Hugging Face dataset repo: bronze/<source>/ingest_date=YYYY-MM-DD/<file>__<run_id>.gz
+                              bronze/_runs/ingest_date=YYYY-MM-DD/run__<run_id>.json
+```
+
+**Design decisions (and the "why" interviewers want):**
+
+| Decision | Why | Alternative rejected |
+|---|---|---|
+| Store raw responses **unchanged**, wrapped with `_meta` (request + fetch time) | If cleaning logic has a bug, we fix it and re-run Silver from Bronze. Nothing is lost | Cleaning while ingesting: a bug would destroy data permanently |
+| **Append-only**: every file has a unique `run_id` | Bronze is a complete history. Re-runs never overwrite | Overwriting "latest.json": the history is lost |
+| **Overlapping windows** (each run re-fetches 3 days) | A failed run is covered by the next one automatically. **Duplicates are expected** and removed in Silver | Fetching exactly "since last run": fragile, because one failure leaves a permanent gap |
+| Partition by **ingestion date** | A single response spans past and future hours. The fetch date is the only stable key | Partitioning by event date: would split one response across folders |
+| **Hive-style** folder names `ingest_date=2026-12-11` | Spark, DuckDB and BigQuery recognise `key=value` folders as a column automatically (partition pruning) | Plain `2026/12/11/` folders need manual parsing |
+| **gzip** compression | JSON compresses about 10× and is still lossless | — |
+| **Partial success** + exit code 1 | One API outage doesn't block the others, and the failure is still visible as a red ✗ | All-or-nothing, which loses good data |
+| **Run manifest** per run | Lineage and monitoring: what ran, row counts, duration, errors. Evidence for BO-1 | Relying on console logs, which disappear |
+| Saving **forecasts every run** | The forecast scorecard needs "what was predicted *then*". APIs only serve the latest forecast | — |
+| **Retries with exponential backoff** + **rate limiting** | APIs fail transiently, and OpenAQ allows 60 requests/minute | Failing on the first timeout |
+| **Secret redaction** in errors | The FIRMS key is inside the URL, and error messages include URLs | — |
+
+**Key terms:**
+
+| Term | Meaning |
+|---|---|
+| **REST API** | A web address you request data from, which answers in JSON or CSV. |
+| **Query parameters** | The `?latitude=..&hourly=pm2_5` part of a request. |
+| **HTTP status codes** | 200 = OK, 401/403 = bad key, 429 = too many requests, 5xx = server error. |
+| **Rate limit** | The maximum requests a service allows per time window. |
+| **Exponential backoff** | Waiting longer after each failure (2 s, 4 s, 8 s…) before retrying. |
+| **Idempotent ingestion** | Running twice causes no harm: duplicates are expected and removed downstream. |
+| **Ingestion time vs event time** | When we *received* the data, versus when it *happened*. |
+| **Hive partitioning** | `column=value` folder names that query engines read as columns. |
+| **Partition pruning** | A query on one date only reads that date's folder. |
+| **Manifest** | A metadata file describing what a run produced. |
+| **Cron** | `15 3,15 * * *` = minute 15 of hours 3 and 15, every day. |
+| **NRT (Near Real-Time)** | Satellite data published within about 3 h of the pass, and less refined than the later "Standard Processing" (SP) archive. |
+| **Analysis vs forecast** | A model's best estimate of the past/present, versus its prediction of the future. |
+| **Mocking / fakes** | Tests replace real APIs with fake ones, so they're fast, offline and deterministic. |
+
+**Interview questions:**
+1. *Why keep a raw layer at all?* "Reproducibility. Bronze is the source of truth as received. If my Silver logic changes, I rebuild from Bronze instead of re-calling APIs, which may no longer serve old data, especially past forecasts."
+2. *How do you handle API failures?* "Three layers: automatic retries with backoff for transient errors; partial success, so other sources still land; and overlapping 3-day windows, so the next run fills any gap. The failed run still shows red and is recorded in the manifest."
+3. *Won't overlapping windows create duplicates?* "Yes, deliberately. Bronze is append-only; Silver deduplicates on (city, source, timestamp), keeping the most recent fetch. That trade-off is simpler and safer than tracking exact watermarks."
+4. *How do you avoid leaking keys?* "Keys come from environment variables, set from GitHub Secrets. FIRMS puts the key in the URL, so every error message is passed through a redaction function before it's logged or saved."
+5. *How do you test code that calls external APIs?* "I inject the HTTP session. In tests it's a fake that returns canned responses, so tests run offline in under a second and cover failure cases like a 500 error or a 200 response containing an error message."
