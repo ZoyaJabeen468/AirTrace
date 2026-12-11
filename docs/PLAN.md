@@ -56,7 +56,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 | Order | Module | Features (Chapter 1) | Status |
 |---|---|---|---|
 | 0 | **Foundation** (repo, config, secrets, CI) | M8 FE-3 (CI) | ✅ |
-| 1 | **M1 Batch Data Ingestion** | FE-1 air quality ✅ · FE-2 weather ✅ · FE-3 fires ✅ · FE-4 historical backfill ⬜ · FE-5 Bronze storage ✅ | 🔄 |
+| 1 | **M1 Batch Data Ingestion** | FE-1 air quality ✅ · FE-2 weather ✅ · FE-3 fires ✅ · FE-4 historical backfill ✅ (running on GitHub) · FE-5 Bronze storage ✅ | ✅ |
 | 2 | **M3 Distributed Data Processing** (Spark → Silver) | FE-1 clean/units/types · FE-2 dedup + missing hours · FE-3 fire–city geospatial join · FE-4 Parquet Silver | ⬜ |
 | 3 | **M4 Data Warehouse & Transformation** (dbt → Gold) | FE-1 load to BigQuery · FE-2 staging/intermediate/Gold models · FE-3 docs + lineage | ⬜ |
 | 4 | **M5 Data Quality & Source Reconciliation** | FE-1 30+ dbt tests · FE-2 cross-source comparison · FE-3 stuck/missing/outlier detection · FE-4 reliability score | ⬜ |
@@ -73,7 +73,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 - **M2 late:** nothing depends on it, and it needs Codespaces.
 - **M9 last:** it displays everything else.
 
-## 5. Current focus: finish M1 with FE-4, the historical backfill
+## 5. M1 FE-4: historical backfill (built 11 Dec 2026)
 
 - **Open-Meteo air quality + weather:** hourly data from 4 Aug 2022 to the present, all 20 cities, fetched in yearly chunks.
 - **NASA FIRMS archive (SP + NRT):** same period, 5-day windows, 4 instruments.

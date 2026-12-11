@@ -301,3 +301,49 @@ GitHub Actions (cron 03:15 & 15:15 UTC)
 3. *Won't overlapping windows create duplicates?* "Yes, deliberately. Bronze is append-only; Silver deduplicates on (city, source, timestamp), keeping the most recent fetch. That trade-off is simpler and safer than tracking exact watermarks."
 4. *How do you avoid leaking keys?* "Keys come from environment variables, set from GitHub Secrets. FIRMS puts the key in the URL, so every error message is passed through a redaction function before it's logged or saved."
 5. *How do you test code that calls external APIs?* "I inject the HTTP session. In tests it's a fake that returns canned responses, so tests run offline in under a second and cover failure cases like a 500 error or a 200 response containing an error message."
+
+### Module 1 FE-4: historical backfill
+
+**What we built:** a one-time job that downloads about 4.3 years of history (Aug 2022 to now) into Bronze, running on GitHub Actions with the three sources **in parallel** on separate machines.
+
+| Source | History | Chunk size | Chunks |
+|---|---|---|---|
+| Open-Meteo air quality (CAMS) | from 4 Aug 2022 | 1 quarter, all 20 cities | 18 |
+| Open-Meteo weather (**ERA5**) | from 4 Aug 2022 | 1 quarter, all 20 cities | 18 |
+| NASA FIRMS (4 instruments) | from 4 Aug 2022 | 5 days (API maximum) | 1,225 |
+| OpenAQ (497 PM2.5 sensors) | each sensor's lifetime since Aug 2022 | 40 days per sensor | 4,222 |
+
+**Why it's built like this:**
+
+| Decision | Why |
+|---|---|
+| **Chunking** | APIs limit how much one request can return (FIRMS: 5 days; OpenAQ: 1,000 rows). Small chunks also mean a failure costs one chunk, not the whole job |
+| **Deterministic file names** (`…__2023-01-01_2023-03-31.json.gz`) | The same chunk always maps to the same path, so "does this file exist?" answers "is this chunk done?" |
+| **Resumable** (skip existing) | GitHub jobs stop after 6 h, and APIs fail. Re-running continues where it stopped, with nothing duplicated or lost. This is **idempotency** again |
+| **Batched uploads** (every 25 files) | Bounded loss on a crash, and fewer commits than one per file |
+| **Separate `_history` folders** | History and live data come from slightly different products (e.g. ERA5 vs forecast-model weather), so keeping them apart keeps lineage clear. Silver merges them |
+| **SP archive, then NRT** (FIRMS) | SP (Standard Processing) is NASA's refined, quality-checked version. NRT is used only for recent months where SP doesn't exist yet |
+| **ERA5 for past weather** | Reanalysis: decades of observations blended into a physics model. It's the scientific standard for "what the weather actually was" |
+| **Matrix job** on GitHub | Three machines in parallel: ~2.5 h total instead of ~4 h in sequence |
+| **Dry-run mode** | Shows the plan (how many chunks, which paths) before spending hours fetching |
+
+**Key terms:**
+
+| Term | Meaning |
+|---|---|
+| **Backfill** | Loading historical data once, before regular incremental loads continue. |
+| **Chunking** | Splitting a big job into small independent pieces. |
+| **Resumable / checkpointing** | Able to stop and continue later without redoing finished work. |
+| **Reanalysis (ERA5)** | Past weather reconstructed by blending observations into a model; consistent in space and time. |
+| **Reference-grade monitor** | An expensive, regulated instrument (e.g. the US Embassy monitors), used as ground truth to judge low-cost sensors. |
+| **Matrix build** | One CI workflow definition that runs once per value of a variable, in parallel. |
+| **Dry run** | Running a job's planning without its side effects. |
+
+**Findings from the backfill:**
+- Open-Meteo: **1,526,400 hourly values** with 0 failures, in about 6 minutes.
+- OpenAQ has **5 reference-grade monitors** (US Embassy Lahore & Islamabad, AirNow Karachi, Peshawar, Islamabad) with data until early 2025 or 2026. They'll anchor the reliability score in Module 5.
+
+**Interview questions:**
+1. *How did you load 4 years of history?* "A chunked, resumable backfill: about 5,500 small requests with deterministic file names. It lists the lake first and skips finished chunks, so a timeout or API failure just means re-running it. Three sources ran in parallel as a GitHub Actions matrix."
+2. *Why not one big request?* "APIs cap response sizes, big requests time out, and a single failure would waste hours. Small chunks make failures cheap and progress visible."
+3. *Why are history and live data stored separately?* "They come from different products: ERA5 reanalysis vs the forecast model, SP vs NRT fire data. Keeping them apart in Bronze preserves lineage, and Silver decides how to merge them, preferring the refined version where both exist."
