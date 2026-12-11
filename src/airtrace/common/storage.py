@@ -41,6 +41,10 @@ class Storage(ABC):
     @abstractmethod
     def exists(self, path: str) -> bool: ...
 
+    @abstractmethod
+    def list(self, prefix: str) -> set[str]:
+        """All file paths under `prefix` (used to skip work that's already done)."""
+
     def flush(self, message: str) -> None:  # noqa: B027 - optional hook
         """Persist buffered writes. A no-op for backends that write immediately."""
 
@@ -63,6 +67,16 @@ class LocalStorage(Storage):
 
     def exists(self, path: str) -> bool:
         return (self.root / _clean(path)).exists()
+
+    def list(self, prefix: str) -> set[str]:
+        base = self.root / _clean(prefix)
+        if not base.exists():
+            return set()
+        return {
+            f.relative_to(self.root).as_posix()
+            for f in base.rglob("*")
+            if f.is_file() and not f.name.endswith(".tmp")
+        }
 
     def describe(self) -> str:
         return f"local:{self.root}"
@@ -91,6 +105,13 @@ class HFStorage(Storage):
         if path in self._pending:
             return True
         return bool(self.api.file_exists(self.repo_id, path, repo_type="dataset"))
+
+    def list(self, prefix: str) -> set[str]:
+        prefix = _clean(prefix).rstrip("/") + "/"
+        remote = self.api.list_repo_files(self.repo_id, repo_type="dataset")
+        return {f for f in remote if f.startswith(prefix)} | {
+            f for f in self._pending if f.startswith(prefix)
+        }
 
     def flush(self, message: str) -> None:
         if not self._pending:

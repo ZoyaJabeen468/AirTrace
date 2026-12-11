@@ -1,0 +1,51 @@
+# Historical backfill (Module 1 FE-4): run by hand from the Actions tab.
+# Each source runs on its own machine in parallel (a "matrix").
+# Safe to re-run: chunks already in the lake are skipped, so a failed or
+# timed-out run simply continues where it stopped.
+name: Backfill (history)
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Start date (YYYY-MM-DD)"
+        default: "2022-08-04"
+      end:
+        description: "End date (YYYY-MM-DD, empty = yesterday)"
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # GitHub's limit is 360; the script stops itself at 330
+    strategy:
+      fail-fast: false # one source failing must not cancel the others
+      matrix:
+        source: [open_meteo, firms, openaq]
+    concurrency:
+      group: backfill-${{ matrix.source }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install project
+        run: pip install -e .
+
+      - name: Backfill ${{ matrix.source }}
+        run: |
+          ARGS="--sources ${{ matrix.source }} --storage hf --start ${{ inputs.start }}"
+          if [ -n "${{ inputs.end }}" ]; then ARGS="$ARGS --end ${{ inputs.end }}"; fi
+          python -m airtrace.ingestion.backfill $ARGS
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}

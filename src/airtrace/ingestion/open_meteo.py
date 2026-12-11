@@ -93,3 +93,38 @@ def collect_weather(ctx: Context, past_days: int = 3, forecast_days: int = 3) ->
         "wind_speed_unit": "ms",
     }
     return [_fetch(ctx, "weather", WEATHER_URL, params)]
+
+
+# ---------- history (used by the backfill, M1 FE-4) ----------
+
+ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"  # ERA5 reanalysis
+
+
+def fetch_air_quality_range(ctx: Context, start: str, end: str) -> RawFile:
+    """Hourly CAMS air quality for all cities between two dates (inclusive)."""
+    params = {
+        **_city_params(ctx),
+        "hourly": ",".join(AQ_VARIABLES),
+        "start_date": start,
+        "end_date": end,
+        "timezone": "UTC",
+        "domains": "cams_global",
+    }
+    return _fetch(ctx, "air_quality", AQ_URL, params)
+
+
+def fetch_weather_range(ctx: Context, start: str, end: str) -> RawFile:
+    """Hourly ERA5 reanalysis weather for all cities between two dates (inclusive).
+
+    ERA5 is the scientific standard for past weather: observations blended
+    into a physics model, on a consistent grid going back to 1940.
+    """
+    params = {
+        **_city_params(ctx),
+        "hourly": ",".join(WEATHER_VARIABLES),
+        "start_date": start,
+        "end_date": end,
+        "timezone": "UTC",
+        "wind_speed_unit": "ms",
+    }
+    return _fetch(ctx, "weather", ARCHIVE_URL, params)
