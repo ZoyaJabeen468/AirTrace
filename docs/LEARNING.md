@@ -1,0 +1,245 @@
+# AirTrace Learning Guide
+
+This guide grows with the project. Every phase adds:
+1. **What we built**, in plain words
+2. **Why** it was built this way, and what the alternatives were
+3. **Key terms**, added to the glossary below
+4. **Interview questions** you should be able to answer about it
+
+Learning rule: before moving to the next phase, you should be able to explain the current one **out loud in 2 minutes** without notes.
+
+---
+
+## Part 1: The big picture (start here)
+
+### What is data engineering?
+Data science asks *"what does the data tell us?"* Data engineering makes sure the data **arrives, is correct, is organised and is ready to use**, every day and automatically. Most real-world time goes into data engineering.
+
+### AirTrace in one paragraph (your elevator pitch)
+> "AirTrace collects air quality, weather and satellite fire data for 20 Pakistani cities every hour. The raw data lands unchanged in a data lake (Bronze). Spark cleans and joins it (Silver). dbt then builds tested, documented analytics tables in BigQuery (Gold). Airflow schedules everything daily, and Kafka handles live readings for real-time smog alerts. On top of that I built three things existing tools don't have: a reliability score for each data source, a fire attribution score that uses wind direction, and a scorecard showing how accurate smog forecasts really are."
+
+### The journey of one PM2.5 reading
+```
+Open-Meteo API ──(Python ingestion)──► Bronze: raw JSON, never changed
+     ──(Spark: clean, fix units, deduplicate)──► Silver: tidy Parquet tables
+     ──(dbt: model + test)──► Gold: fct_air_hourly in BigQuery
+     ──► Dashboard / forecast model / reliability score
+Airflow runs these steps in order every day and retries any that fail.
+```
+
+---
+
+## Part 2: Glossary
+
+Each term has a plain explanation and an **interview line**: one sentence you can say confidently.
+
+### Pipelines and architecture
+
+| Term | Plain meaning | Interview line |
+|---|---|---|
+| **Data pipeline** | A chain of automated steps that moves data from where it is created to where it is used. | "My pipeline goes from public APIs to a lake, then a warehouse, then a dashboard, with no manual steps." |
+| **ETL vs ELT** | Extract-Transform-Load cleans data *before* storing it. Extract-Load-Transform stores raw data first and transforms it inside the warehouse. | "I use ELT: raw data is kept, so I can always re-transform it if my logic changes." |
+| **Batch vs streaming** | Batch processes data in chunks on a schedule (daily). Streaming processes each event as it arrives (seconds). | "Batch builds history and analytics; streaming powers alerts that need under-60-second latency." |
+| **Ingestion** | The step that pulls data into your system. | — |
+| **Data lake** | Cheap storage for files of any shape (JSON, CSV, Parquet), usually object storage like GCS or S3. | — |
+| **Data warehouse** | A database designed for analytical queries over large tables (BigQuery, Snowflake). | "The lake stores files cheaply; the warehouse makes them fast to query with SQL." |
+| **Medallion architecture** | Three layers. **Bronze** is raw data exactly as received. **Silver** is cleaned and standardised. **Gold** is business-ready tables. | "Bronze lets me replay history, Silver is the single cleaned truth, Gold answers questions." |
+| **Idempotent** | Running a job twice gives the same result as running it once (no duplicates). | "All my jobs are idempotent, so retries and re-runs are safe." |
+| **Backfill** | Loading historical data for past dates. | "I backfilled about 4 years of hourly data once, then switched to daily increments." |
+| **Incremental load** | Processing only the new data since the last run, not everything again. | — |
+| **Partitioning** | Splitting data into folders or table segments by a key (usually date), so a query reads only what it needs. | "Bronze is partitioned by source and date, so a daily job reads one folder, not all of history." |
+| **Schema** | The structure of the data: column names and types. | — |
+| **Data lineage** | A map of where each table's data came from. | "dbt generates a lineage graph, so every Gold number can be traced to its source." |
+
+### File formats
+
+| Term | Plain meaning | Interview line |
+|---|---|---|
+| **JSON / CSV** | Text formats: easy to read, slow and large for analytics. | — |
+| **Parquet** | A compressed **columnar** file format. It stores each column together, so reading 2 of 20 columns is fast. | "Silver is Parquet: about 10x smaller than CSV and much faster for analytical scans." |
+| **Row vs columnar storage** | Row storage suits apps that read whole records. Columnar storage suits analytics that aggregate a few columns. | — |
+
+### Apache Spark (big data processing)
+
+| Term | Plain meaning |
+|---|---|
+| **Spark** | An engine that splits a big dataset into pieces and processes them in parallel, across cores or machines. |
+| **DataFrame** | A table in Spark, similar to a pandas DataFrame but distributed. |
+| **Driver / Executor** | The driver plans the work; executors do it. In local mode, both run on your machine. |
+| **Lazy evaluation** | Spark only *plans* until you ask for a result (write, count), then optimises the whole plan at once. |
+| **Partition (Spark)** | A chunk of data that one core processes. More partitions means more parallel work. |
+| **Shuffle** | Moving data between partitions (for joins and group-bys). It is the most expensive operation. |
+| **Structured Streaming** | Spark's streaming API: treats a live stream as a table that keeps growing. |
+| **Window** | A time bucket for streaming aggregates, e.g. "average PM2.5 over the last 15 minutes". |
+| **Watermark** | How long to wait for late events before closing a window. |
+
+> **Interview line:** "Spark gives me parallel processing and one API for batch and streaming. I run it in local mode on 4 cores, but the same code would run on a cluster unchanged."
+
+### Apache Kafka (event streaming)
+
+| Term | Plain meaning |
+|---|---|
+| **Event / message** | One record, e.g. `{city: LHE, pm25: 210, time: ...}`. |
+| **Topic** | A named channel of messages, e.g. `sensor-readings` and `smog-alerts`. |
+| **Producer / Consumer** | A producer writes messages; a consumer reads them. |
+| **Broker** | A Kafka server that stores topics. |
+| **Partition (Kafka)** | A topic is split into partitions for parallelism; order is guaranteed within one partition. |
+| **Offset** | A message's position in a partition. Consumers remember offsets so they can resume after a crash. |
+| **Consumer group** | Several consumers sharing the work of one topic. |
+| **KRaft** | Kafka's built-in coordination mode; it replaces the older ZooKeeper. |
+
+> **Interview line:** "Kafka decouples producers from consumers. Sensors don't need to know who reads their data, and if the alert service goes down, messages wait in Kafka instead of being lost."
+
+### Apache Airflow (orchestration)
+
+| Term | Plain meaning |
+|---|---|
+| **Orchestration** | Running many tasks in the right order, on schedule, with retries and monitoring. |
+| **DAG** | Directed Acyclic Graph: tasks plus arrows showing which must finish first, with no loops. |
+| **Task / Operator** | A task is one step; an operator is the template for it (PythonOperator, BashOperator). |
+| **Scheduler** | The Airflow process that starts DAG runs on time. |
+| **Retries** | Automatically re-running a failed task, e.g. 3 times, 5 minutes apart. |
+| **Catchup** | Airflow can automatically run missed past dates. |
+
+> **Interview line:** "Airflow turns my pipeline from 'scripts I run by hand' into a scheduled, monitored system: if an API times out at 2 AM, it retries and logs the failure, and I don't lose data."
+
+### dbt (data build tool)
+
+| Term | Plain meaning |
+|---|---|
+| **dbt** | Lets you write transformations as SQL `SELECT` files; dbt turns them into tables in the right order. |
+| **Model** | One `.sql` file that becomes one table or view. |
+| **Source / ref()** | `source()` points to raw tables; `ref()` points to other models. dbt uses these to build the dependency graph. |
+| **Staging, intermediate, marts** | The usual layers: rename and type-fix, then combine, then final tables. |
+| **Materialisation** | How a model is stored: view, table or incremental. |
+| **Tests** | Automatic checks: `not_null`, `unique`, `accepted_values`, `relationships`, plus custom ranges. |
+| **dbt docs** | An auto-generated website with table descriptions and a lineage graph. |
+
+> **Interview line:** "dbt brings software engineering to SQL: version control, tests that run on every build, and auto-generated documentation."
+
+### Data modelling (warehouse design)
+
+| Term | Plain meaning | AirTrace example |
+|---|---|---|
+| **Fact table** | Measurements or events: many rows, mostly numbers. | `fct_air_hourly` |
+| **Dimension table** | Descriptions you filter or group by. | `dim_city`, `dim_source` |
+| **Grain** | What one row means. | "one row = one city, one source, one hour" |
+| **Star schema** | A fact table in the middle with dimension tables around it. | — |
+| **Surrogate key** | An artificial ID column used for joins. | `city_key` |
+
+### Data quality
+
+| Dimension | Question it asks | AirTrace check |
+|---|---|---|
+| **Completeness** | Is anything missing? | Every city has 24 hours per day |
+| **Uniqueness** | Any duplicates? | One row per city + source + hour |
+| **Validity** | Are values possible? | PM2.5 between 0 and 2000 µg/m³ |
+| **Consistency** | Do sources agree? | Open-Meteo vs OpenAQ difference |
+| **Freshness** | Is the data recent? | Latest reading is under 3 hours old |
+
+### Cloud and DevOps
+
+| Term | Plain meaning |
+|---|---|
+| **GCS (Google Cloud Storage)** | Google's object storage, where the lake lives. |
+| **BigQuery** | Google's serverless warehouse. You pay per data *scanned*, so partitioning saves money. |
+| **Serverless** | No servers to manage; the cloud scales automatically. |
+| **Docker image / container** | An image is a packaged app with its dependencies; a container is a running copy, isolated from your system. |
+| **Docker Compose** | One file that starts several containers together (Kafka + Airflow + Postgres). |
+| **CI (Continuous Integration)** | Tests run automatically on every code push (GitHub Actions). |
+| **IaC / Terraform** | Creating cloud resources from code files instead of clicking in a console. |
+| **Secrets** | API keys and passwords. They are never committed to Git; they live in `.env` or GitHub Secrets. |
+
+### Machine learning and evaluation
+
+| Term | Plain meaning |
+|---|---|
+| **Forecast horizon** | How far ahead you predict (24 h, 48 h). |
+| **Persistence baseline** | "Tomorrow equals today." Any model that cannot beat this is useless. |
+| **MAE / RMSE** | Average error, and an average error that punishes big misses more. Both are in µg/m³. |
+| **Data leakage** | Accidentally using future information in training, which makes results look falsely good. |
+| **Time-series split** | Train on the past and test on the future, never randomly shuffled. |
+| **Gradient boosting (XGBoost)** | Many small decision trees, each correcting the previous one's errors. |
+| **LSTM** | A neural network designed for sequences (time series). |
+| **SHAP** | Explains which features pushed a prediction up or down. |
+
+### Air quality domain
+
+| Term | Plain meaning |
+|---|---|
+| **PM2.5 / PM10** | Particles smaller than 2.5 / 10 micrometres. PM2.5 reaches deep into the lungs. |
+| **µg/m³** | Micrograms per cubic metre, the concentration unit. |
+| **AQI** | Air Quality Index: converts concentrations to a 0–500 health scale. |
+| **NO₂, O₃** | Nitrogen dioxide (traffic) and ozone. |
+| **NASA FIRMS** | Satellite fire detections (MODIS/VIIRS) with location, time and **FRP** (Fire Radiative Power, i.e. intensity). |
+| **Upwind** | In the direction the wind comes *from*, so smoke from an upwind fire travels toward the city. |
+| **Bearing** | The compass direction from the city to a fire (0° = north). |
+| **Haversine distance** | Distance between two points on Earth's surface. |
+| **Model-based vs ground-based** | Open-Meteo values are estimates from an atmospheric model (CAMS); OpenAQ values come from physical sensors. |
+
+---
+
+## Part 3: Design decision, building with zero budget
+
+**Likely interview question:** *"You had no cloud budget. How did you build a cloud data platform?"*
+
+**Answer structure:**
+1. **Separate the design from the vendor.** The architecture (lake, warehouse, orchestrator, stream) is the same as in industry; only the products behind each layer changed.
+2. **Pick the free equivalent for each layer.** The lake is Hugging Face Hub instead of GCS. The warehouse is the BigQuery sandbox instead of paid BigQuery. GitHub Actions provides the compute and schedule that run the Airflow DAG.
+3. **Keep it swappable.** All file access goes through one storage interface (`fsspec`). Moving from HF to GCS is one configuration value, not a rewrite.
+4. **Know the trade-offs.** No incremental loads in the sandbox, so tables are rebuilt in full. That is fine at about 1M rows but wouldn't scale to billions. Streaming runs on demand, not 24/7.
+
+**Terms this introduces:**
+
+| Term | Meaning |
+|---|---|
+| **Vendor lock-in** | Code so tied to one provider that switching is expensive. A storage abstraction avoids it. |
+| **fsspec** | A Python library that gives one file API for local disk, GCS, S3, HF and others. |
+| **Sandbox** | A free, limited version of a service for learning and prototyping. |
+| **Full refresh vs incremental** | Rebuilding a whole table each run, versus adding only new rows. Full refresh is simpler; incremental is cheaper at scale. |
+| **Cron** | The classic syntax for schedules, e.g. `0 * * * *` means "every hour at minute 0". |
+| **Runner** | The temporary virtual machine GitHub Actions starts for a job, then deletes afterwards. |
+| **Codespace** | A cloud development machine with your repo and Docker, opened in the browser. |
+
+---
+
+## Part 4: Phase learning notes
+*(Filled in as each phase is built.)*
+
+### Phase 0: Foundation
+
+**What we built:** an empty but professional project skeleton. That means a Python package, a validated city configuration, a safe way to handle secrets, automated tests, and CI that runs them on GitHub.
+
+**Files and why each exists:**
+
+| File | Purpose | Why it matters |
+|---|---|---|
+| `pyproject.toml` | Declares the package, its dependencies and tool settings | One standard file instead of scattered `requirements.txt` + `setup.py` |
+| `src/airtrace/` | The code lives under `src/` | The "src layout" forces tests to use the *installed* package, so they catch packaging mistakes |
+| `config/cities.yaml` | *What* we monitor | Adding a city needs no code change |
+| `.env` / `.env.example` | *Secrets*, and a template showing which secrets exist | Keys never enter Git. Anyone can see what's needed without seeing your values |
+| `.gitignore` | Files Git must never track | Protects `.env`, the local data lake and the venv |
+| `.gitattributes` | Line-ending rules | Windows uses CRLF, Linux uses LF. Without this, every file looks "changed" across machines |
+| `common/config.py` | Loads and **validates** configuration | Fail fast: a swapped lat/lon is caught at startup, not after a broken day of data |
+| `tests/test_config.py` | 10 automated tests | Also tests the *real* `cities.yaml`, so a typo breaks CI, not the pipeline |
+| `.github/workflows/ci.yml` | Runs lint + tests on every push | The green ✓ on GitHub proves the code works on a clean machine |
+| `.venv/` | Project-local Python environment | Dependencies stay isolated from Windows and other projects |
+
+**Key terms:**
+
+| Term | Meaning |
+|---|---|
+| **Virtual environment (venv)** | A private folder of Python packages for one project. |
+| **Editable install (`pip install -e .`)** | Installs your package so code changes take effect immediately, without reinstalling. |
+| **Linter (ruff)** | Finds bugs and bad patterns without running the code. |
+| **Formatter** | Rewrites code to one consistent style, so diffs show logic changes, not spacing. |
+| **Unit test** | A small automatic check of one piece of logic. |
+| **CI** | Continuous Integration: every push is tested automatically on a fresh machine. |
+| **Fail fast** | Detect bad input as early as possible, with a clear message. |
+| **12-factor config** | An industry principle: settings and secrets come from the environment, not from code. |
+
+**Interview questions you should be able to answer:**
+1. *How do you manage secrets?* "They're in a git-ignored `.env` locally and in encrypted GitHub Secrets for CI. The code reads both the same way through environment variables. `.env.example` documents which keys exist."
+2. *Why validate config?* "A wrong coordinate would silently produce wrong fire distances for months. Validation turns that into an immediate, clear error."
+3. *What does your CI do?* "On every push GitHub Actions installs the project on a clean Ubuntu machine, runs the linter and formatter checks, then the test suite. A failing check blocks bad code."
+4. *Why test a config file?* "Config is part of the system. If someone adds a city with a typo, the test fails before the scheduled pipeline ever runs."

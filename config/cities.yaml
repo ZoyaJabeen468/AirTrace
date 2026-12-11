@@ -1,0 +1,164 @@
+# AirTrace monitored cities (draft v0.1)
+# Coordinates are city-centre points (WGS84, decimal degrees) used for
+# Open-Meteo queries and for fire-distance / upwind calculations.
+# Weighted towards the Punjab smog belt, with every region named in Chapter 1
+# (Punjab, Sindh, Khyber Pakhtunkhwa, Balochistan, Islamabad) covered.
+#
+# openaq_expected: best guess whether OpenAQ has ground stations nearby.
+# To be verified in Phase 1 (we will query OpenAQ and update this field).
+
+cities:
+  # ---------------- Islamabad Capital Territory (1) ----------------
+  - code: ISB
+    name: Islamabad
+    name_ur: اسلام آباد
+    province: ICT
+    lat: 33.6844
+    lon: 73.0479
+    openaq_expected: true
+
+  # ---------------- Punjab (9) ----------------
+  - code: LHE
+    name: Lahore
+    name_ur: لاہور
+    province: Punjab
+    lat: 31.5204
+    lon: 74.3587
+    openaq_expected: true
+  - code: FSD
+    name: Faisalabad
+    name_ur: فیصل آباد
+    province: Punjab
+    lat: 31.4504
+    lon: 73.1350
+    openaq_expected: false
+  - code: RWP
+    name: Rawalpindi
+    name_ur: راولپنڈی
+    province: Punjab
+    lat: 33.5651
+    lon: 73.0169
+    openaq_expected: false
+  - code: GRW
+    name: Gujranwala
+    name_ur: گوجرانوالہ
+    province: Punjab
+    lat: 32.1877
+    lon: 74.1945
+    openaq_expected: false
+  - code: MUX
+    name: Multan
+    name_ur: ملتان
+    province: Punjab
+    lat: 30.1575
+    lon: 71.5249
+    openaq_expected: false
+  - code: SKT
+    name: Sialkot
+    name_ur: سیالکوٹ
+    province: Punjab
+    lat: 32.4945
+    lon: 74.5229
+    openaq_expected: false
+  - code: KSR
+    name: Kasur
+    name_ur: قصور
+    province: Punjab
+    lat: 31.1187
+    lon: 74.4507
+    openaq_expected: false
+  - code: SGD
+    name: Sargodha
+    name_ur: سرگودھا
+    province: Punjab
+    lat: 32.0740
+    lon: 72.6861
+    openaq_expected: false
+  - code: BHV
+    name: Bahawalpur
+    name_ur: بہاولپور
+    province: Punjab
+    lat: 29.3956
+    lon: 71.6836
+    openaq_expected: false
+
+  # ---------------- Sindh (4) ----------------
+  - code: KHI
+    name: Karachi
+    name_ur: کراچی
+    province: Sindh
+    lat: 24.8607
+    lon: 67.0011
+    openaq_expected: true
+  - code: HDD
+    name: Hyderabad
+    name_ur: حیدرآباد
+    province: Sindh
+    lat: 25.3960
+    lon: 68.3578
+    openaq_expected: false
+  - code: SKZ
+    name: Sukkur
+    name_ur: سکھر
+    province: Sindh
+    lat: 27.7052
+    lon: 68.8574
+    openaq_expected: false
+  - code: LRK
+    name: Larkana
+    name_ur: لاڑکانہ
+    province: Sindh
+    lat: 27.5570
+    lon: 68.2264
+    openaq_expected: false
+
+  # ---------------- Khyber Pakhtunkhwa (4) ----------------
+  - code: PEW
+    name: Peshawar
+    name_ur: پشاور
+    province: KP
+    lat: 34.0151
+    lon: 71.5249
+    openaq_expected: true
+  - code: MDN
+    name: Mardan
+    name_ur: مردان
+    province: KP
+    lat: 34.1986
+    lon: 72.0404
+    openaq_expected: false
+  - code: ABT
+    name: Abbottabad
+    name_ur: ایبٹ آباد
+    province: KP
+    lat: 34.1688
+    lon: 73.2215
+    openaq_expected: false
+  - code: DIK
+    name: Dera Ismail Khan
+    name_ur: ڈیرہ اسماعیل خان
+    province: KP
+    lat: 31.8314
+    lon: 70.9019
+    openaq_expected: false
+
+  # ---------------- Balochistan (2) ----------------
+  - code: UET
+    name: Quetta
+    name_ur: کوئٹہ
+    province: Balochistan
+    lat: 30.1798
+    lon: 66.9750
+    openaq_expected: false
+  - code: TUK
+    name: Turbat
+    name_ur: تربت
+    province: Balochistan
+    lat: 26.0023
+    lon: 63.0440
+    openaq_expected: false
+
+# Fire-detection bounding box for NASA FIRMS (west, south, east, north).
+# Covers Pakistan plus Indian Punjab/Haryana, the main upwind crop-burning
+# region in the smog season.
+firms_bbox: [60.5, 23.5, 78.0, 37.5]
