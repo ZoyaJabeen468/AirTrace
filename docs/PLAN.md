@@ -1,6 +1,6 @@
 # AirTrace: Start-up Plan
 
-*v0.2, 11 December 2026. Zero-cost, no-card, nothing installed on Windows.*
+*v0.3, 11 December 2026. Organised module by module. Zero-cost, no-card, nothing installed on Windows.*
 
 ## 1. Constraints
 
@@ -47,27 +47,38 @@ Open-Meteo needs no account.
 
 None of these changes the objectives BO-1 to BO-7.
 
-## 4. Phases
+## 4. Module-by-module roadmap
 
-| # | Phase | Deliverables | Ch.1 link | Done when |
-|---|---|---|---|---|
-| 0 | **Foundation** | Accounts, Git repo, project venv, repo layout, `cities.yaml`, `.env` handling, CI (lint + tests) | M8 FE-3 | CI is green on GitHub |
-| 1 | **Ingestion to Bronze** | Collectors: Open-Meteo AQ, weather, **AQ forecast snapshots**, FIRMS, OpenAQ. Raw files partitioned `source=/date=` on HF Hub. Hourly + daily Actions schedules. | M1 FE-1,2,3,5 | Bronze grows on its own every day |
-| 1b | **Backfill** | Open-Meteo history from about mid-2022, FIRMS archive | M1 FE-4, BO-2 | 3+ years per city |
-| 2 | **Spark to Silver** | Clean, units, dedup, hourly gaps, fire-to-city distance/bearing join, Parquet | M3 | Silver passes schema and row-count checks |
-| 3 | **dbt to Gold** | Staging, intermediate, marts (`fct_air_hourly`, `fct_air_daily`, `fct_fire_impact`, `dim_city`, `dim_source`), 30+ tests, docs | M4, M5 FE-1, BO-3 | `dbt build` passes on DuckDB **and** BigQuery sandbox |
-| 4 | **Airflow** | DAG (ingest, Spark, dbt, analytics), retries, run log. Executed daily by Actions; UI in Codespaces. | M8 FE-1,2, BO-1 | 7 days in a row with no manual steps |
-| 5 | **Analytics** | Source reliability score, wind-aware fire attribution | M5 FE-2–4, M6, BO-5 | Daily scores per city |
-| 6 | **ML + scorecard** | Persistence baseline, XGBoost, then LSTM, with SHAP; scorecard | M7, BO-6 | Scorecard + model report |
-| 7 | **Streaming + alerts** | Simulated sensors, Kafka, Structured Streaming, alerts topic, Telegram (Urdu/English) | M2, BO-4 | <60 s latency measured |
-| 8 | **Dashboard + open data** | Streamlit Cloud app, dataset card on HF | M9, BO-7 | Public URLs work |
+We build **one Chapter 1 module at a time**, in dependency order. A module is **done** when every feature (FE) works, has tests, and has learning notes. Each module's section in `docs/LEARNING.md` also doubles as material for the report chapters on design and implementation.
 
-Phases 0 and 1 are urgent because of the smog season. The rest follows at your pace.
+Legend: ✅ done · 🔄 in progress · ⬜ not started
 
-## 5. Phase 0 checklist
+| Order | Module | Features (Chapter 1) | Status |
+|---|---|---|---|
+| 0 | **Foundation** (repo, config, secrets, CI) | M8 FE-3 (CI) | ✅ |
+| 1 | **M1 Batch Data Ingestion** | FE-1 air quality ✅ · FE-2 weather ✅ · FE-3 fires ✅ · FE-4 historical backfill ⬜ · FE-5 Bronze storage ✅ | 🔄 |
+| 2 | **M3 Distributed Data Processing** (Spark → Silver) | FE-1 clean/units/types · FE-2 dedup + missing hours · FE-3 fire–city geospatial join · FE-4 Parquet Silver | ⬜ |
+| 3 | **M4 Data Warehouse & Transformation** (dbt → Gold) | FE-1 load to BigQuery · FE-2 staging/intermediate/Gold models · FE-3 docs + lineage | ⬜ |
+| 4 | **M5 Data Quality & Source Reconciliation** | FE-1 30+ dbt tests · FE-2 cross-source comparison · FE-3 stuck/missing/outlier detection · FE-4 reliability score | ⬜ |
+| 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ⬜ |
+| 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order · FE-2 retries + run status · FE-3 CI ✅ | 🔄 |
+| 7 | **M7 Forecasting & Forecast Scorecard** | FE-1 store forecasts ✅ (snapshots running) · FE-2 XGBoost + LSTM · FE-3 vs persistence (MAE/RMSE) · FE-4 by city/season/horizon | 🔄 |
+| 8 | **M2 Real-Time Streaming & Alerts** | FE-1 Kafka topics · FE-2 rolling averages · FE-3 alert events · FE-4 Urdu/English Telegram | ⬜ |
+| 9 | **M9 Dashboard & Open Data** | FE-1 map/rankings/trends · FE-2 fires/attribution/forecasts · FE-3 reliability + scorecard · FE-4 open dataset | ⬜ |
 
-**You:** create the accounts in section 2 (items 1–5).
-**Claude:** builds the repo skeleton and CI; writes `docs/SETUP.md` (creating the venv, where each key goes); writes Phase 0 learning notes.
+**Why this order:**
+- **M3 → M4 → M5/M6:** each needs the previous one's output (clean data, then warehouse tables, then analytics).
+- **M8 (Airflow) after M6:** it orchestrates steps, so the steps must exist first.
+- **M7 after M8:** the models need the full history plus daily refreshed features.
+- **M2 late:** nothing depends on it, and it needs Codespaces.
+- **M9 last:** it displays everything else.
+
+## 5. Current focus: finish M1 with FE-4, the historical backfill
+
+- **Open-Meteo air quality + weather:** hourly data from 4 Aug 2022 to the present, all 20 cities, fetched in yearly chunks.
+- **NASA FIRMS archive (SP + NRT):** same period, 5-day windows, 4 instruments.
+- **OpenAQ history:** a best-effort fetch for active sensors (many are new, so history is short).
+- Written to `bronze/<source>_history/…` and recorded in a backfill manifest. It's **resumable**: chunks that already exist are skipped.
 
 ## 6. Repository layout
 
