@@ -59,7 +59,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 | 1 | **M1 Batch Data Ingestion** | FE-1 air quality ✅ · FE-2 weather ✅ · FE-3 fires ✅ · FE-4 historical backfill ✅ (running on GitHub) · FE-5 Bronze storage ✅ | ✅ |
 | 2 | **M3 Distributed Data Processing** (Spark → Silver) | FE-1 clean/units/types · FE-2 dedup + missing hours · FE-3 fire–city geospatial join · FE-4 Parquet Silver | ✅ |
 | 3 | **M4 Data Warehouse & Transformation** (dbt → Gold) | FE-1 load to BigQuery ✅ · FE-2 staging/intermediate/Gold models ✅ · FE-3 docs + lineage ✅ | ✅ |
-| 4 | **M5 Data Quality & Source Reconciliation** | FE-1 30+ dbt tests · FE-2 cross-source comparison · FE-3 stuck/missing/outlier detection · FE-4 reliability score | ⬜ |
+| 4 | **M5 Data Quality & Source Reconciliation** | FE-1 56 dbt tests ✅ · FE-2 cross-source comparison ✅ · FE-3 stuck/missing/outlier detection ✅ · FE-4 reliability score ✅ | ✅ |
 | 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ⬜ |
 | 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order · FE-2 retries + run status · FE-3 CI ✅ | 🔄 |
 | 7 | **M7 Forecasting & Forecast Scorecard** | FE-1 store forecasts ✅ (snapshots running) · FE-2 XGBoost + LSTM · FE-3 vs persistence (MAE/RMSE) · FE-4 by city/season/horizon | 🔄 |
@@ -111,3 +111,5 @@ AirTrace/
 - **OpenAQ HTTP 500 on about 31 of 151 active PK sensors** (newer sensor IDs, ≥ 15.9M). Every endpoint fails for them, including sensor metadata, so it's a server-side problem. The collector skips them and records the error in the run manifest; coverage is about 79%. Re-check periodically.
 - **VIIRS_SNPP_NRT** has had no data since 2 Nov 2026. It's kept in the collector (it returns 0 rows), and NOAA-20/21 + MODIS cover the gap.
 - **ERA5 `boundary_layer_height` is empty for Jan–Jun 2024** (all 20 cities; every other weather variable is complete). Found in the first Silver build. Silver leaves it null (6 months can't be interpolated). Action: re-fetch those two backfill chunks later; if it's still empty, Module 6 falls back to wind speed only for that period.
+- **OpenAQ renamed its location fields to snake_case on 12 Dec 2026** (`datetimeLast` → `datetime_last`, `isMonitor` → `is_monitor`). The 12 Dec 07:45 collection got 0 sensors while reporting "ok", and Silver lost the reference-monitor flag. Fixed: the collector and Spark read both names, the collector fails loudly on 0 active sensors, and dbt tests check freshness and the reference-monitor count. The 12 Dec morning OpenAQ readings are recovered by the next collections (72-hour look-back).
+- **Reference monitors (US Embassy / AirNow) stop in Feb–Mar 2025.** After that, sources are judged against the low-cost sensor consensus.

@@ -8,6 +8,14 @@ model-paths: ["models"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
 target-path: "target"
+# Module 5 data-quality thresholds (one place to tune them)
+vars:
+  stuck_hours: 6           # same value this many hours in a row = stuck sensor
+  max_plausible_pm25: 1000 # µg/m³; higher is a broken reading
+  outlier_mads: 4          # robust z-score limit vs the city's other sensors
+  outlier_min_gap: 50      # ...and at least this far (µg/m³) from their median
+  min_compared_hours: 72   # a reliability score needs at least 3 days of comparisons
+
 clean-targets: ["target", "dbt_packages"]
 
 models:

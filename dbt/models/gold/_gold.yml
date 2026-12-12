@@ -46,6 +46,9 @@ models:
     columns:
       - name: pm25_mean
         description: 24-hour average PM2.5 (µg/m³) from CAMS.
+      - name: hours_with_pm25
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 24}}
       - name: pm25_category
         description: US EPA category of the daily average (Good … Hazardous).
         data_tests:
@@ -73,3 +76,38 @@ models:
         description: >
           Open-Meteo past-hours value. Not independent truth: it comes from the same CAMS run
           as recent forecasts.
+
+  - name: fct_source_comparison_hourly
+    description: >
+      Module 5 FE-2. One row per city and hour with ground data: the CAMS model, the median of
+      low-cost sensors and the reference monitor side by side, plus the "best truth" used to
+      judge sources.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, ts_utc]}}
+    columns:
+      - name: truth_source
+        description: reference, lowcost_consensus (3+ sensors) or none.
+        data_tests:
+          - accepted_values: {arguments: {values: [reference, lowcost_consensus, none]}}
+      - name: reference_minus_cams
+        description: Reference monitor minus CAMS (positive = the model under-estimates).
+
+  - name: fct_source_reliability
+    description: >
+      Module 5 FE-4. Monthly reliability score (0-100) for every source in every city:
+      20% completeness, 20% validity (not stuck/outlier), 60% agreement with the best truth.
+    data_tests:
+      - unique_combination: {arguments: {columns: [source_id, city_code, month]}}
+    columns:
+      - name: source_type
+        data_tests:
+          - accepted_values: {arguments: {values: [model, low_cost, reference]}}
+      - name: reliability_score
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
+      - name: completeness_pct
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
+      - name: reliability_band
+        data_tests:
+          - accepted_values: {arguments: {values: [High, Medium, Low, Not enough data]}}

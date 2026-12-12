@@ -356,9 +356,16 @@ def parse_openaq_sensors(
         F.col("l.coordinates.latitude").cast("double").alias("lat"),
         F.col("l.coordinates.longitude").cast("double").alias("lon"),
         opt(loc, "l.provider.name").alias("provider"),
-        opt(loc, "l.isMonitor", "boolean").alias("is_monitor"),
-        F.to_timestamp(opt(loc, "l.datetimeFirst.utc")).alias("first_seen_utc"),
-        F.to_timestamp(opt(loc, "l.datetimeLast.utc")).alias("last_seen_utc"),
+        # OpenAQ switched these names to snake_case on 12 Dec 2026: read either one
+        F.coalesce(opt(loc, "l.is_monitor", "boolean"), opt(loc, "l.isMonitor", "boolean")).alias(
+            "is_monitor"
+        ),
+        F.to_timestamp(
+            F.coalesce(opt(loc, "l.datetime_first.utc"), opt(loc, "l.datetimeFirst.utc"))
+        ).alias("first_seen_utc"),
+        F.to_timestamp(
+            F.coalesce(opt(loc, "l.datetime_last.utc"), opt(loc, "l.datetimeLast.utc"))
+        ).alias("last_seen_utc"),
         F.explode("l.sensors").alias("s"),
     ).where(F.col("s.parameter.name") == "pm25")
     sensors = sensors.withColumn("sensor_id", F.col("s.id").cast("long")).drop("s")

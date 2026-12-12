@@ -7,19 +7,64 @@ models:
       - name: city_code
         description: Three-letter city code (LHE = Lahore).
         data_tests: [unique, not_null]
+      - name: lat
+        data_tests:
+          - value_between: {arguments: {min_value: 23.5, max_value: 37.5}}
+      - name: lon
+        data_tests:
+          - value_between: {arguments: {min_value: 60.5, max_value: 78.0}}
+
   - name: stg_air_quality_hourly
     description: Hourly CAMS air quality per city, renamed to short pollutant names (µg/m³).
     data_tests:
-      - unique_combination:
-          arguments:
-            columns: [city_code, ts_utc]
+      - unique_combination: {arguments: {columns: [city_code, ts_utc]}}
+    columns:
+      - name: city_code
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_cities'), field: city_code}}
+      - name: ts_utc
+        data_tests:
+          - not_null
+          - recent_data: {arguments: {max_age_days: 2}}
+      - name: pm25
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 1000}}
+      - name: us_aqi
+        description: >
+          US AQI over all pollutants. Can exceed 500 ("beyond the AQI") in dust storms, e.g.
+          Turbat reached 1078 from PM10, so the upper check is 2000.
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 2000}}
+
   - name: stg_air_quality_forecasts
     description: CAMS forecasts. One row per city, issue time and target hour.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, issued_at, valid_ts]}}
+    columns:
+      - name: lead_hours
+        data_tests:
+          - value_between: {arguments: {min_value: 1, max_value: 168}}
+
   - name: stg_weather_hourly
     description: Hourly weather per city in SI units (°C, %, mm, hPa, m/s, metres).
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, ts_utc]}}
     columns:
+      - name: temperature_c
+        data_tests:
+          - value_between: {arguments: {min_value: -40, max_value: 60}}
+      - name: humidity_pct
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
       - name: wind_from_deg
         description: Direction the wind blows FROM, in degrees (0 = north, 90 = east).
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 360}}
+      - name: wind_speed_ms
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 60}}
+
   - name: stg_fires
     description: Satellite fire detections, one row per fire.
     columns:
@@ -27,15 +72,62 @@ models:
         data_tests: [unique, not_null]
       - name: frp_mw
         description: Fire radiative power in megawatts, a measure of how intensely it burns.
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}
+      - name: confidence
+        data_tests:
+          - accepted_values: {arguments: {values: [low, nominal, high]}}
+      - name: product
+        description: SP = refined science archive, NRT = near-real-time.
+        data_tests:
+          - accepted_values: {arguments: {values: [SP, NRT]}}
+      - name: lat
+        data_tests:
+          - value_between: {arguments: {min_value: 23.5, max_value: 37.5}}
+      - name: lon
+        data_tests:
+          - value_between: {arguments: {min_value: 60.5, max_value: 78.0}}
+
   - name: stg_fire_city
     description: Fire–city pairs within 300 km.
+    data_tests:
+      - unique_combination: {arguments: {columns: [fire_id, city_code]}}
     columns:
+      - name: city_code
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_cities'), field: city_code}}
+      - name: distance_km
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 300}}
       - name: bearing_deg
         description: Compass direction from the city to the fire.
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 360}}
+      - name: distance_band
+        data_tests:
+          - accepted_values: {arguments: {values: ["0-50", "50-100", "100-300"]}}
+
   - name: stg_openaq_hourly
     description: Ground-sensor PM2.5 per sensor and hour.
+    data_tests:
+      - unique_combination: {arguments: {columns: [sensor_id, ts_utc]}}
+    columns:
+      - name: sensor_id
+        data_tests:
+          - relationships: {arguments: {to: ref('stg_openaq_sensors'), field: sensor_id}}
+      - name: ts_utc
+        data_tests:
+          - recent_data: {arguments: {max_age_days: 2}}
+      - name: pm25
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}
+
   - name: stg_openaq_sensors
     description: OpenAQ PM2.5 sensors.
+    data_tests:
+      - min_rows_where:
+          arguments: {condition: "is_monitor", min_rows: 4}
+          description: Pakistan has at least 4 reference monitors; fewer means a parsing problem.
     columns:
       - name: sensor_id
         data_tests: [unique, not_null]

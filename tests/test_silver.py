@@ -309,7 +309,7 @@ def test_openaq_sensor_gets_nearest_city_within_25km(spark):
                         "name": "Far away",
                         "coordinates": {"latitude": 28.0, "longitude": 70.0},
                         "provider": {"name": "X"},
-                        "isMonitor": True,
+                        "is_monitor": True,  # new snake_case name (OpenAQ, Dec 2026)
                         "sensors": [{"id": 21, "parameter": {"name": "pm25"}}],
                     },
                 ],
@@ -320,3 +320,4 @@ def test_openaq_sensor_gets_nearest_city_within_25km(spark):
     assert set(out) == {11, 21}  # pm10 sensor excluded
     assert out[11].city_code == "LHE" and out[11].distance_to_city_km < 10
     assert out[21].city_code is None  # nearest city is > 25 km away
+    assert out[11].is_monitor is False and out[21].is_monitor is True  # both name styles

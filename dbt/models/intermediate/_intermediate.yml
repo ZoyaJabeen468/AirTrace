@@ -9,3 +9,10 @@ models:
     description: Daily PM2.5 per ground sensor; only days with at least 18 hours of readings.
   - name: int_city_sensor_hourly
     description: Hourly average PM2.5 of the ground sensors linked to each city (the ground truth).
+  - name: int_sensor_hourly_flags
+    description: >
+      Module 5 FE-3. Every ground-sensor reading with quality flags: is_stuck (same value 6+
+      hours), is_implausible (> 1000 µg/m³) and is_peer_outlier (far from the city's other
+      sensors by a robust median/MAD rule).
+    data_tests:
+      - unique_combination: {arguments: {columns: [sensor_id, ts_utc]}}

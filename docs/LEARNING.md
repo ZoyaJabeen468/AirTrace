@@ -468,3 +468,66 @@ GitHub Actions (cron 03:15 & 15:15 UTC)
 3. *How does one project run on DuckDB and BigQuery?* "Two targets in `profiles.yml`, and adapter dispatch for the few SQL functions that differ, like timestamp arithmetic."
 4. *How do you know the Gold tables are right?* "dbt tests on every build: primary keys are unique, foreign keys exist in their dimensions, categories are from an allowed list. A failing test stops the pipeline before bad data reaches the dashboard."
 5. *Tell me about a data bug you found.* "The forecast error came out as exactly zero, which was too good to be true. It turned out the 'actual' values came from the same model run as the forecast, so I switched the truth to ground sensors."
+
+---
+
+## Module 5: Data Quality & Source Reconciliation
+
+**In one sentence:** AirTrace checks its own data automatically. It catches broken sensor readings, compares every source against the best available truth, and gives each source a monthly **reliability score**, so users know how far to trust a number.
+
+### The four features
+
+| Feature | How it works | Where |
+|---|---|---|
+| **FE-1** automated tests | **56 dbt tests** run on every build: duplicates (`unique_combination`), missing values (`not_null`), **valid ranges** (`value_between`, e.g. humidity 0–100 %, wind 0–360°), allowed values, links between tables (`relationships`), **freshness** (`recent_data`: newest reading < 2 days old) and **minimum counts** (`min_rows_where`: at least 4 reference monitors) | `dbt/tests/generic/`, `_*.yml` |
+| **FE-2** cross-source comparison | For every city and hour: CAMS model vs the **median** of low-cost sensors vs the **reference monitor**. The "best truth" is the reference monitor if there is one, else the low-cost consensus (≥ 3 sensors) | `fct_source_comparison_hourly` |
+| **FE-3** stuck / missing / outlier | **Stuck:** the same value 6+ hours in a row ("gaps and islands" SQL). **Implausible:** > 1000 µg/m³. **Peer outlier:** far from the city's other sensors by a **robust z-score** (median and MAD). **Missing:** measured as completeness | `int_sensor_hourly_flags` |
+| **FE-4** reliability score | Per source, city and month: **20 %** completeness + **20 %** validity + **60 %** agreement with the truth (100 × (1 − normalised mean absolute error)). Bands: High ≥ 80, Medium ≥ 60, Low; "Not enough data" under 72 compared hours | `fct_source_reliability` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Median vs mean** | The middle value. One broken sensor reading 999 drags the mean up a lot but barely moves the median, so it's **robust** |
+| **MAD** (median absolute deviation) | A robust version of the standard deviation. A reading is an outlier if it's more than 4 × 1.4826 × MAD (and at least 50 µg/m³) from the median. The factor 1.4826 makes MAD comparable to a standard deviation |
+| **Gaps and islands** | A SQL pattern for finding runs of identical consecutive values: mark where the value changes, use a running sum to number each run, then count its length |
+| **Reference-grade vs low-cost** | Reference monitors (US Embassy, AirNow) are expensive regulatory instruments. Low-cost sensors (AirGradient, Hawa Nama) use laser particle counters. Cheaper and many more of them, but less accurate |
+| **Schema drift** | When an upstream source changes its data format without warning (see below) |
+| **Silent failure** | A job that reports success while producing wrong or empty data. Worse than a crash, because nobody notices |
+
+### What the data says (good for the report and interviews)
+
+- **The CAMS model under-estimates PM2.5 everywhere.** Its mean bias is −45 µg/m³ in Lahore, −48 in Peshawar and −60 in Sukkur, but only −7 in Quetta. Its reliability score is about 71 (Medium), against about 82 (High) for ground sensors.
+- **Reference monitors read about 35 µg/m³ above CAMS**, and about 25 above the median of the low-cost sensors nearby.
+- **Under 2 % of sensor readings are flagged** (stuck about 0.2 %, peer outliers about 1.4 %). The low-cost networks are mostly healthy.
+- **The reference monitors stopped in early 2025** (the US Embassy / AirNow feeds ended), so after that the "truth" is the low-cost consensus. This is a real limitation worth stating.
+
+### The best interview story from this module: OpenAQ changed its API
+
+On **12 Dec 2026**, OpenAQ renamed its location fields from camelCase to snake_case (`datetimeLast` → `datetime_last`, `isMonitor` → `is_monitor`), with no announcement.
+
+1. **Silent failure:** the collector picks "active" sensors by `datetimeLast`. That field no longer existed, so it found **0 active sensors**, collected nothing, and still reported **"ok"**.
+2. **The damage spread downstream:** Silver keeps the newest copy of each location, so `is_monitor` became empty for all 585 sensors, and the reference monitors vanished from the comparison.
+3. **How we caught it:** the new Module 5 test `min_rows_where(is_monitor, 4)` failed ("fewer than 4 reference monitors"). Data tests catch problems that code tests can't.
+4. **Fixes:**
+   - the collector and Spark both read either name (`field("datetime_last", "datetimeLast")`)
+   - the collector now **fails loudly** when hundreds of locations yield 0 active sensors
+   - unit tests cover the new format
+   - a freshness test catches "no new data"
+
+**Lesson:** never trust an "ok" status alone. Check the *data*: its counts, its freshness, its ranges.
+
+### Decisions you can defend
+
+1. **Agreement weighs 60 %.** At first I used 30/30/40, and the CAMS model scored "High" because a model never misses an hour. Being always present but often wrong is not reliable, so agreement gets the most weight.
+2. **A reference monitor is judged against the low-cost consensus**, not against itself, so it gets no free 100 %.
+3. **No score without evidence.** With fewer than 72 compared hours in a month, the score is left empty ("Not enough data") rather than guessed.
+4. **Thresholds live in one place** (`vars` in `dbt_project.yml`): stuck hours, plausible maximum, outlier limits.
+
+### Interview questions
+
+1. *How do you detect a faulty sensor?* "Three rules: stuck (identical values 6+ hours, found with gaps-and-islands SQL), implausible (above 1000 µg/m³), and peer outlier (far from the city's other sensors by a median/MAD robust z-score). I use the median and MAD because the outliers I'm hunting would distort a mean and standard deviation."
+2. *What is your 'ground truth' when sources disagree?* "A hierarchy: reference-grade monitor first; if none, the median of at least three low-cost sensors. Every comparison row records which truth was used."
+3. *How is the reliability score built?* "20 % completeness, 20 % validity, 60 % agreement, per source, city and month. Agreement dominates because a source can be complete and still wrong. I raised it from 40 % after the model scored 'High' despite being off by about 50 %."
+4. *What's the difference between a code test and a data test?* "Code tests (pytest) check my logic on fixed examples. Data tests (dbt) check the real data on every run. The OpenAQ rename passed all code tests but was caught by a data test."
+5. *What happened when an upstream API changed?* Tell the OpenAQ story above: silent failure → caught by a data test → fixed both ways → made it fail loudly next time.

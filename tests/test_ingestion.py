@@ -123,6 +123,23 @@ def test_only_active_pm25_sensors_are_selected():
     assert active_pm25_sensors(LOCATIONS, NOW) == [{"sensor_id": 11, "location_id": 1}]
 
 
+def test_new_snake_case_location_fields_are_understood():
+    # OpenAQ renamed datetimeLast -> datetime_last on 12 Dec 2026
+    renamed = [
+        {k.replace("datetimeLast", "datetime_last"): v for k, v in loc.items()} for loc in LOCATIONS
+    ]
+    assert active_pm25_sensors(renamed, NOW) == [{"sensor_id": 11, "location_id": 1}]
+
+
+def test_openaq_fails_loudly_when_no_sensor_looks_active(tmp_path):
+    def handler(url, params):
+        # locations without any "last reported" field: the shape of an unknown API change
+        return FakeResponse({"results": [{"id": 9, "sensors": [{"id": 1}]}]})
+
+    with pytest.raises(RuntimeError, match="0 active PM2.5 sensors"):
+        collect_openaq(make_ctx(handler, tmp_path), pause_s=0, retry_wait_s=0)
+
+
 def test_openaq_one_bad_sensor_does_not_fail_the_run(tmp_path):
     locations = LOCATIONS + [
         {

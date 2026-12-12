@@ -53,12 +53,25 @@ def _fetch_locations(ctx: Context) -> list[dict]:
         page += 1
 
 
+def field(obj: dict, *names: str):
+    """First of `names` present in `obj`.
+
+    OpenAQ renamed its location fields from camelCase to snake_case on 12 Dec 2026
+    (`datetimeLast` -> `datetime_last`, `isMonitor` -> `is_monitor`). Reading both keeps
+    the collector working with either version (schema drift).
+    """
+    for name in names:
+        if obj.get(name) is not None:
+            return obj[name]
+    return None
+
+
 def active_pm25_sensors(locations: list[dict], now, active_days: int = 3) -> list[dict]:
     """PM2.5 sensors at locations that reported within the last `active_days`."""
     cutoff = (now - timedelta(days=active_days)).isoformat()
     sensors = []
     for loc in locations:
-        last = (loc.get("datetimeLast") or {}).get("utc")
+        last = (field(loc, "datetime_last", "datetimeLast") or {}).get("utc")
         if not last or last < cutoff:
             continue
         for sensor in loc.get("sensors", []):
@@ -86,6 +99,13 @@ def collect_openaq(
     ]
 
     sensors = active_pm25_sensors(locations, ctx.now)
+    if locations and not sensors:
+        # Hundreds of locations but no active sensor means we misread the response
+        # (this is how an API rename once made a run "succeed" with zero data).
+        raise RuntimeError(
+            f"{len(locations)} OpenAQ locations but 0 active PM2.5 sensors: "
+            "did the API response format change?"
+        )
     if max_sensors is not None:
         sensors = sensors[:max_sensors]
     window = {
