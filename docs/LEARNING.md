@@ -806,6 +806,28 @@ those files*, so what people see on the website is what they can download.
   - CAMS issues its forecast a day later than our models, so a "per lead day" table was half empty. Fixed by lining models up by the **day being forecast**.
   - Reference monitors stopped reporting in Feb 2026, so "this month" showed a blank. It now shows their **last month with data**, labelled.
 
+### Version 2 of the dashboard (your design choices)
+
+You asked for a new look, Urdu/English and more pages. What changed:
+
+| Change | How it works |
+|---|---|
+| **8 pages in a top menu** | Overview · City detail · Compare cities · Fires & smoke · Forecasts · Data reliability · Live alerts · Open data. `st.navigation` with fixed URLs (`/city`, `/compare`, …), so links still work in either language |
+| **English / اردو switch** | Every label lives once in `dashboard/i18n.py` as (English, Urdu). In Urdu the page flips **right-to-left** and uses the Nastaliq font. Numbers with units are wrapped in Unicode *isolate* marks, so "7.6 s" doesn't turn into "s 7.6" |
+| **City detail** | Today's value with its category badge and advice, 7-day average, × WHO limit, the trend, the next days' forecasts, today's smoke attribution, and a **heatmap** of month × hour of day |
+| **Compare cities** | Up to 4 cities: daily lines (labelled at their ends), days spent in each EPA category, summary table. Each city keeps its colour when you add or remove another |
+| **Live alerts** | The alerts the streaming runs sent, in the reader's language, with delivery time. Clearly marked as **test runs** with a simulated smog city. The streaming workflow now saves its alerts in the lake (`alerts/`), and the open dataset includes `alerts_recent` |
+| **Clean light look** | White cards, one blue accent, the official EPA colours only for air quality, and the category name always written next to the colour |
+
+**Found while checking it by eye:** in Urdu, mixed text like "PM2.5 226 · 12 Dec 18:42" came out in scrambled order.
+The fix was the Unicode bidirectional algorithm's isolates (`<bdi>` in HTML, U+2066/U+2069 in plain text). This is a real
+problem in every right-to-left product, so it's a good interview story.
+
+**Interview question:** *How do you add a second language to a data app?*
+Keep every string in one table keyed by name, never inside the page code. Translate data *values* too (categories,
+seasons, month names), not only labels. Test that every string has both versions with the same placeholders.
+For right-to-left scripts, flip the layout direction and isolate numbers, dates and units.
+
 ### Decisions you can defend
 
 - **The dashboard reads the open files, not the warehouse.** One source of truth for the site and the download; the app needs no credentials; it works even when BigQuery is off.

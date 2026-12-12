@@ -31,7 +31,7 @@ jobs:
       - name: Install project
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu  # CPU-only build, ~200 MB not ~2 GB
-          pip install -e ".[dev,spark,warehouse,ml]"
+          pip install -e ".[dev,spark,warehouse,ml,dashboard]"
 
       - name: Lint (ruff)
         run: |

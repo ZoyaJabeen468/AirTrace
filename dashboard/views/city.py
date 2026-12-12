@@ -1,0 +1,156 @@
+"""City detail: today, advice, trend, forecast, smoke and the hour-of-day heatmap."""
+
+from __future__ import annotations
+
+import html
+
+import altair as alt
+import pandas as pd
+import streamlit as st
+from i18n import MONTHS_UR
+from loader import has, hour_by_month, table
+from style import chart_theme
+from ui import (
+    advice,
+    badge,
+    band,
+    city_names,
+    day_label,
+    latest_day,
+    ltr,
+    model_name,
+    pm_fmt,
+    t,
+    ur,
+)
+
+from views.charts import pm_trend
+
+
+def pick_city(cities: pd.DataFrame) -> str:
+    names = city_names(cities)
+    codes = list(cities["city_code"])
+    default = st.session_state.get("city", "LHE")
+    code = st.selectbox(
+        t("choose_city"),
+        codes,
+        index=codes.index(default) if default in codes else 0,
+        format_func=names.get,
+    )
+    st.session_state["city"] = code
+    return code
+
+
+def render() -> None:
+    cities = table("cities")
+    daily = table("city_daily")
+    names = city_names(cities)
+    c1, _ = st.columns([1, 3])
+    with c1:
+        code = pick_city(cities)
+    latest = latest_day(daily)
+    mine = daily[daily["city_code"] == code]
+    row = mine[mine["local_date"] == latest]
+    pm = float(row["pm25_mean"].iloc[0]) if len(row) else None
+    # where the city has ground sensors they are the better truth
+    sensor = row["sensor_pm25_mean"].iloc[0] if len(row) else None
+    week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
+
+    left, right = st.columns([3, 2])
+    with left:
+        st.markdown(
+            f"""<div class='aq-card'>
+<h3>{html.escape(t("today_in", city=names[code], day=day_label(latest)))}</h3>
+<div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³ PM2.5</span></div>
+<div style='margin:.5rem 0'>{badge(pm, big=True)}</div>
+<div class='aq-muted'><b>{t("advice")}:</b> {html.escape(advice(pm))}</div>
+</div>""",
+            unsafe_allow_html=True,
+        )
+    with right:
+        m1, m2 = st.columns(2)
+        m1.metric(t("avg_7d"), pm_fmt(week["pm25_mean"].mean()))
+        m2.metric(t("x_who"), "–" if pm is None else ltr(f"{pm / 15:.0f}×"), help=t("who_help"))
+        m3, m4 = st.columns(2)
+        m3.metric(t("ground_sensors"), pm_fmt(sensor), help=t("sensors_7d_help"))
+        reporting = row["sensors_reporting"].iloc[0] if len(row) else None
+        m4.metric(t("sensors_reporting"), "–" if pd.isna(reporting) else f"{int(reporting)}")
+
+    st.subheader(t("trend"))
+    days = st.select_slider(
+        t("period"),
+        options=[30, 90, 180, 365, 730],
+        value=180,
+        format_func=lambda d: t("days_n", n=d),
+    )
+    d = mine[mine["local_date"] > latest - pd.Timedelta(days=days)]
+    st.altair_chart(pm_trend(d), use_container_width=True)
+    st.caption(t("trend_caption"))
+
+    fc_col, smoke_col = st.columns(2)
+    with fc_col:
+        st.subheader(t("next_days"))
+        fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
+        fc = fc[fc["city_code"] == code] if len(fc) else fc
+        fc = fc[fc["target_date"] >= latest] if len(fc) else fc
+        if fc.empty:
+            st.info(t("no_forecast"))
+        for day, g in fc.groupby("target_date"):
+            lines = "".join(
+                f"<div style='margin:.25rem 0'>{html.escape(model_name(r.model))}: "
+                f"<b>{pm_fmt(r.predicted_pm25)}</b> {badge(r.predicted_pm25)}</div>"
+                for r in g.sort_values("model").itertuples()
+            )
+            st.markdown(
+                f"<div class='aq-card'><h3>{day_label(day)}</h3>{lines}</div>",
+                unsafe_allow_html=True,
+            )
+    with smoke_col:
+        st.subheader(t("smoke_today"))
+        attr = table("fire_attribution_daily")
+        a = attr[(attr["city_code"] == code) & (attr["local_date"] == latest)]
+        if a.empty:
+            st.info(t("no_data"))
+        else:
+            r = a.iloc[0]
+            s1, s2 = st.columns(2)
+            s1.metric(t("attr_score"), ltr(f"{r['attribution_score']:.0f} / 100"))
+            s2.metric(t("band"), band(str(r["attribution_band"])))
+            s3, s4 = st.columns(2)
+            s3.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
+            wind = r["wind_from_deg_48h"]
+            s4.metric(t("wind_from"), "–" if pd.isna(wind) else ltr(f"{wind:.0f}°"))
+
+    st.subheader(t("heatmap_title"))
+    hm = hour_by_month()
+    hm = hm[hm["city_code"] == code].copy()
+    months = sorted(hm["month"].unique())
+    label = {
+        m: (f"{MONTHS_UR[m.month - 1]} {m.year}" if ur() else m.strftime("%b %Y"))
+        for m in map(pd.Timestamp, months)
+    }
+    hm["label"] = hm["month"].map(lambda m: label[pd.Timestamp(m)])
+    order = [label[pd.Timestamp(m)] for m in months]
+    heat = (
+        alt.Chart(hm)
+        .mark_rect(stroke="#ffffff", strokeWidth=1.5, cornerRadius=2)
+        .encode(
+            x=alt.X("local_hour:O", title=t("hour"), axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("label:O", title=None, sort=order, axis=alt.Axis(labelOverlap=False)),
+            color=alt.Color(
+                "pm25:Q",
+                title=t("pm25_axis"),
+                # sequential: one hue, light to dark
+                scale=alt.Scale(range=["#fdeee6", "#f47230", "#7e0023"]),
+                legend=alt.Legend(orient="right"),
+            ),
+            tooltip=[
+                alt.Tooltip("label:O", title=t("month")),
+                alt.Tooltip("local_hour:O", title=t("hour")),
+                alt.Tooltip("pm25:Q", format=".0f", title=t("pm25")),
+            ],
+        )
+        .properties(height=max(240, 26 * len(order)))
+    )
+    st.altair_chart(chart_theme(heat), use_container_width=True)
+    st.caption(t("heatmap_caption"))

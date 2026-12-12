@@ -57,3 +57,21 @@ def readme() -> str:
 def download_link(name: str) -> str | None:
     url = base_url()
     return f"{url}/{name}" if url else None
+
+
+@st.cache_data(ttl=3600, show_spinner="Loading hourly data…")
+def hour_by_month(days: int = 365) -> pd.DataFrame:
+    """Average PM2.5 per city, month and local hour over the last `days` days (small)."""
+    h = pd.read_parquet(
+        io.BytesIO(_fetch("city_hourly.parquet")),
+        columns=["city_code", "local_date", "local_hour", "pm25"],
+    )
+    h["local_date"] = pd.to_datetime(h["local_date"])
+    h = h[h["local_date"] > h["local_date"].max() - pd.Timedelta(days=days)]
+    h["month"] = h["local_date"].dt.to_period("M").dt.to_timestamp()
+    return h.groupby(["city_code", "month", "local_hour"], as_index=False)["pm25"].mean()
+
+
+def has(name: str) -> bool:
+    """Is this table part of the current export? (Some appear only once data exists.)"""
+    return name in metadata()["tables"]

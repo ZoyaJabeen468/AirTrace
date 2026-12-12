@@ -1,0 +1,251 @@
+"""English / Urdu text for the dashboard. One entry per string: key -> (English, Urdu).
+
+Urdu was written for this project; please have a native reader check it before the
+site goes public. Placeholders like {n} are filled in by t(key, n=...).
+"""
+
+from __future__ import annotations
+
+STR: dict[str, tuple[str, str]] = {
+    # header and navigation
+    "title": ("AirTrace · Pakistan air quality", "ایئر ٹریس · پاکستان کی فضائی کیفیت"),
+    "subtitle": (
+        "Updated {when} UTC · PM2.5 in µg/m³ · days in Pakistan time · "
+        "a student project, not an official advisory",
+        "تازہ کاری {when} UTC · PM2.5 مائیکروگرام فی مکعب میٹر میں · دن پاکستانی وقت کے مطابق · "
+        "طالب علم کا منصوبہ، سرکاری انتباہ نہیں",
+    ),
+    "page_overview": ("Overview", "جائزہ"),
+    "page_city": ("City detail", "شہر کی تفصیل"),
+    "page_compare": ("Compare cities", "شہروں کا موازنہ"),
+    "page_fires": ("Fires & smoke", "آگ اور دھواں"),
+    "page_forecasts": ("Forecasts", "پیش گوئیاں"),
+    "page_reliability": ("Data reliability", "ڈیٹا کی ساکھ"),
+    "page_alerts": ("Live alerts", "لائیو انتباہات"),
+    "page_open": ("Open data", "اوپن ڈیٹا"),
+    "footer": (
+        "AirTrace · open-source data engineering project · sources: Open-Meteo/CAMS, ERA5, "
+        "OpenAQ, NASA FIRMS · code: github.com/ZoyaJabeen468/AirTrace",
+        "ایئر ٹریس · اوپن سورس ڈیٹا انجینئرنگ منصوبہ · ذرائع: Open-Meteo/CAMS، ERA5، "
+        "OpenAQ، NASA FIRMS · کوڈ: github.com/ZoyaJabeen468/AirTrace",
+    ),
+    # common words
+    "city": ("City", "شہر"),
+    "province": ("Province", "صوبہ"),
+    "category": ("EPA category", "EPA درجہ"),
+    "day": ("Day", "دن"),
+    "period": ("Period", "مدت"),
+    "days_n": ("{n} days", "{n} دن"),
+    "pm25": ("PM2.5", "PM2.5"),
+    "pm25_axis": ("PM2.5 (µg/m³)", "PM2.5 (µg/m³)"),
+    "no_data": ("No data", "ڈیٹا دستیاب نہیں"),
+    "cams_model": ("CAMS model", "CAMS ماڈل"),
+    "ground_sensors": ("Ground sensors", "زمینی سینسر"),
+    # overview
+    "day_shown": ("Day shown", "دکھایا گیا دن"),
+    "most_polluted": ("Most polluted", "سب سے آلودہ"),
+    "unhealthy_cities": ("Cities Unhealthy or worse", "غیر صحت بخش یا بدتر شہر"),
+    "n_of_m": ("{n} of {m}", "{m} میں سے {n}"),
+    "who_vs": ("Median city vs WHO guideline", "اوسط شہر بمقابلہ عالمی ادارۂ صحت حد"),
+    "who_times": ("{x}× the limit", "حد سے {x} گنا"),
+    "who_help": (
+        "WHO 2021 guideline: 15 µg/m³ as a 24-hour mean",
+        "عالمی ادارۂ صحت (2021) کی حد: 24 گھنٹے کی اوسط 15 مائیکروگرام",
+    ),
+    "map_title": ("Map: daily average PM2.5", "نقشہ: یومیہ اوسط PM2.5"),
+    "map_caption": (
+        "Circle colour = EPA category, size = PM2.5. Hover a city for details.",
+        "دائرے کا رنگ = EPA درجہ، سائز = PM2.5۔ تفصیل کے لیے شہر پر کرسر رکھیں۔",
+    ),
+    "ranking": ("City ranking", "شہروں کی درجہ بندی"),
+    "pm_day": ("PM2.5 day", "PM2.5 دن"),
+    "avg_7d": ("7-day avg", "7 دن کی اوسط"),
+    "sensors_7d": ("Sensors 7-day", "سینسر 7 دن"),
+    "sensors_7d_help": (
+        "Average of ground sensors in the city (blank = none)",
+        "شہر کے زمینی سینسروں کی اوسط (خالی = کوئی سینسر نہیں)",
+    ),
+    "open_city": (
+        "Click a row to open that city's page.",
+        "کسی شہر کا صفحہ کھولنے کے لیے اس کی قطار پر کلک کریں۔",
+    ),
+    # city detail
+    "choose_city": ("City", "شہر منتخب کریں"),
+    "today_in": ("{city} on {day}", "{city}، {day}"),
+    "advice": ("What to do", "کیا کریں"),
+    "x_who": ("× WHO limit", "× عالمی حد"),
+    "sensors_reporting": ("Ground sensors reporting", "رپورٹ کرنے والے سینسر"),
+    "trend": ("Trend", "رجحان"),
+    "trend_caption": (
+        "The CAMS model is complete but reads low; ground sensors are the reality where "
+        "they exist (see Data reliability).",
+        "CAMS ماڈل مکمل ہے مگر کم پڑھتا ہے؛ جہاں زمینی سینسر ہیں وہ اصل صورتِ حال دکھاتے ہیں "
+        "(ڈیٹا کی ساکھ دیکھیں)۔",
+    ),
+    "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
+    "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
+    "smoke_today": ("Smoke from fires (last 48 h)", "آگ کا دھواں (پچھلے 48 گھنٹے)"),
+    "attr_score": ("Attribution score", "انتساب اسکور"),
+    "upwind_fires": ("Upwind fires", "ہوا کے رخ پر آگ"),
+    "wind_from": ("Wind from", "ہوا کا رخ"),
+    "heatmap_title": ("When is the air worst?", "ہوا کب سب سے زیادہ خراب ہوتی ہے؟"),
+    "heatmap_caption": (
+        "Average PM2.5 by month and hour of the day (Pakistan time), last 12 months. "
+        "Darker = dirtier air.",
+        "پچھلے 12 ماہ میں مہینے اور دن کے گھنٹے (پاکستانی وقت) کے لحاظ سے اوسط PM2.5۔ "
+        "گہرا رنگ = زیادہ آلودہ ہوا۔",
+    ),
+    "hour": ("Hour of day", "دن کا گھنٹہ"),
+    "month": ("Month", "مہینہ"),
+    # compare
+    "compare_pick": ("Cities (up to 4)", "شہر (زیادہ سے زیادہ 4)"),
+    "compare_need": ("Pick at least one city.", "کم از کم ایک شہر منتخب کریں۔"),
+    "compare_trend": ("Daily PM2.5", "یومیہ PM2.5"),
+    "compare_days": ("Days in each EPA category", "ہر EPA درجے میں دن"),
+    "compare_table": ("Summary", "خلاصہ"),
+    "mean": ("Average", "اوسط"),
+    "worst_day": ("Worst day", "بدترین دن"),
+    "days_unhealthy": ("Days Unhealthy or worse", "غیر صحت بخش یا بدتر دن"),
+    "days": ("Days", "دن"),
+    # fires
+    "fires_title": ("Fire hotspots, last 14 days", "آگ کے مقامات، پچھلے 14 دن"),
+    "detections": ("Detections", "نشاندہیاں"),
+    "high_conf": ("High confidence", "زیادہ یقینی"),
+    "fire_power": ("Total fire power", "آگ کی کل طاقت"),
+    "fires_caption": (
+        "Orange = a satellite fire detection (NASA FIRMS); black = a monitored city.",
+        "نارنجی = سیٹلائٹ سے آگ کی نشاندہی (NASA FIRMS)؛ سیاہ = زیرِ نگرانی شہر۔",
+    ),
+    "attr_title": (
+        "Smoke attribution: fires upwind in the last 48 hours",
+        "دھوئیں کا انتساب: پچھلے 48 گھنٹوں میں ہوا کے رخ پر آگ",
+    ),
+    "score_0_100": ("Score (0-100)", "اسکور (0 تا 100)"),
+    "band": ("Band", "درجہ"),
+    "all_fires": ("All fires ≤300 km", "300 کلومیٹر تک تمام آگ"),
+    "city_history": ("City history", "شہر کی تاریخ"),
+    "fire_finding": (
+        "In rice-stubble season (Oct–Nov), next-day PM2.5 averaged **{low} µg/m³ after days "
+        "with no upwind smoke** and **{high} after High/Severe smoke days** (all cities). "
+        "Within a single city the day-to-day link is weak: weather drives most changes.",
+        "دھان کی باقیات جلانے کے موسم (اکتوبر–نومبر) میں، جن دنوں ہوا کے رخ پر دھواں نہیں تھا "
+        "ان کے اگلے دن PM2.5 کی اوسط **{low}** رہی، اور شدید دھوئیں والے دنوں کے بعد **{high}** "
+        "(تمام شہر)۔ ایک ہی شہر میں روزانہ کا تعلق کمزور ہے: زیادہ تر تبدیلیاں موسم سے آتی ہیں۔",
+    ),
+    # forecasts
+    "fc_title": ("Latest forecasts: daily mean PM2.5", "تازہ ترین پیش گوئیاں: یومیہ اوسط PM2.5"),
+    "for_day": ("For day", "کس دن کے لیے"),
+    "fc_caption": (
+        "Our models forecast cities with ground sensors (their training truth); CAMS covers "
+        "all 20. CAMS reads ~30 µg/m³ below the sensors.",
+        "ہمارے ماڈل صرف زمینی سینسر والے شہروں کی پیش گوئی کرتے ہیں؛ CAMS تمام 20 شہروں کی۔ "
+        "CAMS سینسروں سے تقریباً 30 کم پڑھتا ہے۔",
+    ),
+    "scorecard": (
+        "Scorecard: how accurate is each forecast?",
+        "اسکور کارڈ: ہر پیش گوئی کتنی درست ہے؟",
+    ),
+    "fc_set": ("Forecasts", "پیش گوئیاں"),
+    "backtest": ("Backtest (Nov 2025 → now)", "بیک ٹیسٹ (نومبر 2025 سے اب تک)"),
+    "live": ("Live (stored since Dec 2026)", "لائیو (دسمبر 2026 سے محفوظ)"),
+    "no_scores": (
+        "No scored forecasts in this set yet: the truth for them isn't in.",
+        "اس سیٹ میں ابھی کوئی جانچی گئی پیش گوئی نہیں: اصل ڈیٹا ابھی نہیں آیا۔",
+    ),
+    "mae_axis": ("Mean absolute error (µg/m³), lower is better", "اوسط غلطی (µg/m³)، کم بہتر ہے"),
+    "tomorrow": ("Tomorrow", "کل"),
+    "day_after": ("Day after", "پرسوں"),
+    "skill_caption": (
+        "Skill = how much smaller the error is than 'tomorrow = today' on the same days.",
+        "مہارت = انہی دنوں میں 'کل = آج' کے مقابلے میں غلطی کتنی کم ہے۔",
+    ),
+    "by_season": ("By season", "موسم کے لحاظ سے"),
+    "by_city": ("By city", "شہر کے لحاظ سے"),
+    "days_ahead": ("Days ahead", "کتنے دن آگے"),
+    "season": ("Season", "موسم"),
+    # reliability
+    "rel_title": ("Source reliability, {month}", "ذرائع کی ساکھ، {month}"),
+    "rel_caption": (
+        "Score 0-100 = 20 % completeness + 20 % validity (not stuck / outlier) + 60 % "
+        "agreement with the best ground truth in the city.",
+        "اسکور 0 تا 100 = 20٪ مکمل پن + 20٪ درستی (اٹکا ہوا یا غیر معمولی نہیں) + 60٪ شہر کے "
+        "بہترین زمینی ڈیٹا سے مطابقت۔",
+    ),
+    "reference": ("Reference monitors", "معیاری مانیٹر"),
+    "low_cost": ("Low-cost sensors", "کم لاگت سینسر"),
+    "last_data": ("{label} ({month}, last data)", "{label} ({month}، آخری ڈیٹا)"),
+    "n_sources": ("{n} sources scored", "{n} ذرائع جانچے گئے"),
+    "bias_title": (
+        "How far off is the CAMS model? (mean bias vs ground truth)",
+        "CAMS ماڈل کتنا غلط ہے؟ (زمینی ڈیٹا کے مقابلے میں اوسط فرق)",
+    ),
+    "bias_axis": ("CAMS minus ground truth (µg/m³)", "CAMS منفی زمینی ڈیٹا (µg/m³)"),
+    "bias_caption": (
+        "Negative = the model reads lower than the sensors (it under-estimates smog).",
+        "منفی = ماڈل سینسروں سے کم پڑھتا ہے (یعنی اسموگ کو کم بتاتا ہے)۔",
+    ),
+    # alerts
+    "alerts_title": ("Alerts from the streaming pipeline", "اسٹریمنگ پائپ لائن کے انتباہات"),
+    "alerts_note": (
+        "These alerts come from **test runs** of the real-time pipeline (Kafka + Spark). "
+        "Each run mixes live readings with simulated street sensors, and one city gets a "
+        "**simulated smog episode** (marked below). They show how the system works; they "
+        "are not warnings about today's air.",
+        "یہ انتباہات ریئل ٹائم پائپ لائن (Kafka + Spark) کے **آزمائشی رن** سے ہیں۔ ہر رن میں "
+        "لائیو ریڈنگز کے ساتھ فرضی سینسر شامل ہوتے ہیں، اور ایک شہر میں **فرضی اسموگ** چلائی "
+        "جاتی ہے (نیچے نشان زد)۔ یہ نظام کا کام دکھاتے ہیں؛ آج کی ہوا کے بارے میں انتباہ نہیں۔",
+    ),
+    "no_alerts": (
+        "No alerts yet. Run the 'Streaming (Kafka + Spark)' workflow on GitHub.",
+        "ابھی کوئی انتباہ نہیں۔ GitHub پر 'Streaming (Kafka + Spark)' ورک فلو چلائیں۔",
+    ),
+    "alerts_n": ("Alerts", "انتباہات"),
+    "test_runs": ("Test runs", "آزمائشی رن"),
+    "median_latency": ("Median delay", "اوسط تاخیر"),
+    "max_latency": ("Slowest delivery", "سب سے سست ترسیل"),
+    "latency_help": (
+        "From the newest reading entering Kafka to the message being delivered. Target: "
+        "under 60 s.",
+        "Kafka میں تازہ ترین ریڈنگ آنے سے پیغام پہنچنے تک کا وقت۔ ہدف: 60 سیکنڈ سے کم۔",
+    ),
+    "hide_sim": ("Hide the simulated smog city", "فرضی اسموگ والا شہر چھپائیں"),
+    "simulated": ("simulated smog", "فرضی اسموگ"),
+    "all_clear": ("All clear", "فضا بہتر"),
+    "latency_s": ("delivered in {s} s", "{s} سیکنڈ میں پہنچا"),
+    "show_n": ("Showing the newest {n}", "تازہ ترین {n} دکھائے جا رہے ہیں"),
+    # open data
+    "download": ("Download the data", "ڈیٹا ڈاؤن لوڈ کریں"),
+    "table": ("Table", "ٹیبل"),
+    "rows": ("Rows", "قطاریں"),
+    "card": (
+        "Dataset card: every table and column, sources and licences",
+        "ڈیٹا سیٹ کارڈ: ہر ٹیبل اور کالم، ذرائع اور لائسنس",
+    ),
+    "open_caption": (
+        "The same files this website reads. Free to reuse under CC BY 4.0; please credit "
+        "AirTrace and the original sources.",
+        "یہی فائلیں یہ ویب سائٹ پڑھتی ہے۔ CC BY 4.0 کے تحت دوبارہ استعمال کی اجازت ہے؛ براہ کرم "
+        "ایئر ٹریس اور اصل ذرائع کا حوالہ دیں۔",
+    ),
+}
+
+MONTHS_UR = [
+    "جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون",
+    "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر",
+]  # fmt: skip
+
+# values that come from the data
+BANDS_UR = {
+    "None": "کوئی نہیں",
+    "Low": "کم",
+    "Moderate": "درمیانہ",
+    "High": "زیادہ",
+    "Severe": "شدید",
+}
+SEASONS_UR = {
+    "All year": "پورا سال",
+    "Spring (Mar-May)": "بہار (مارچ–مئی)",
+    "Winter (Dec-Feb)": "سردی (دسمبر–فروری)",
+    "Monsoon (Jun-Sep)": "مون سون (جون–ستمبر)",
+    "Smog season (Oct-Nov)": "اسموگ کا موسم (اکتوبر–نومبر)",
+}

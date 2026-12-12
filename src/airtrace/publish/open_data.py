@@ -112,6 +112,17 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
         """,
         True,
     ),
+    # alerts from the streaming test runs (Module 2), newest first
+    "alerts_recent": (
+        None,
+        """
+        select *
+        from read_parquet('{data}/alerts/**/*.parquet', union_by_name = true)
+        order by alert_created_at desc
+        limit 500
+        """,
+        True,
+    ),
     # fire detections of the last 14 days (for the hotspot map)
     "fires_recent": (
         "stg_fires",
@@ -129,6 +140,9 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
 EXTRA_DOCS = {
     "forecasts_latest": "The newest forecast of each model (LightGBM, LSTM, CAMS) per city "
     "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³.",
+    "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
+    "Module 2), newest first. These runs mix live readings with simulated street sensors; "
+    "`is_simulated_smog` marks the city given a simulated smog episode.",
     "fires_recent": "Satellite fire detections (NASA FIRMS, VIIRS + MODIS) of the last 14 days.",
 }
 
@@ -151,10 +165,9 @@ def export(data: Path, out: Path) -> dict:
     meta = {"refreshed_at_utc": datetime.now(UTC).isoformat(timespec="seconds"), "tables": {}}
     with _con(data) as con:
         for name, (_, sql, csv) in TABLES.items():
-            if name == "forecasts_latest" and not any(
-                (data / "forecast/issued").rglob("*.parquet")
-            ):
-                log.warning("No issued forecasts in %s yet: skipping %s", data, name)
+            needs = {"forecasts_latest": "forecast/issued", "alerts_recent": "alerts"}
+            if name in needs and not any((data / needs[name]).rglob("*.parquet")):
+                log.warning("No files in %s yet: skipping %s", data / needs[name], name)
                 continue
             rel = con.sql(sql.format(data=data.as_posix()))
             rel.write_parquet(str(out / f"{name}.parquet"), compression="zstd")

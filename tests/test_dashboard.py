@@ -1,0 +1,79 @@
+"""Dashboard (Module 9): translations, EPA categories and advice stay in step with the
+alert bot, and the streaming alerts archive. Runs without Streamlit's server."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("altair")
+pytest.importorskip("streamlit")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "dashboard"))
+
+import i18n  # noqa: E402
+import style  # noqa: E402
+
+from airtrace.streaming import alerts  # noqa: E402
+from airtrace.streaming.archive import load_alerts  # noqa: E402
+
+
+def test_every_string_has_english_and_urdu_with_the_same_placeholders():
+    for key, (en, ur) in i18n.STR.items():
+        assert en.strip() and ur.strip(), key
+        assert set(re.findall(r"{(\w+)}", en)) == set(re.findall(r"{(\w+)}", ur)), key
+    # Urdu text really is Urdu (Arabic script), not a copy of the English
+    assert re.search(r"[\u0600-\u06ff]", i18n.STR["title"][1])
+
+
+def test_categories_match_the_alert_bot():
+    for (_, lower, name_en, name_ur), cat in zip(alerts.LEVELS, style.CATEGORIES, strict=True):
+        assert cat[2] == lower
+        assert (cat[0], cat[1]) == (name_en, name_ur)
+
+
+def test_advice_matches_what_the_bot_sends():
+    for lv in (3, 4, 5):
+        assert style.ADVICE[lv] == (alerts.ADVICE_EN[lv], alerts.ADVICE_UR[lv])
+
+
+@pytest.mark.parametrize(
+    ("pm", "lv"), [(0, 0), (9.0, 0), (9.1, 1), (35.5, 2), (55.5, 3), (125.5, 4), (300, 5)]
+)
+def test_level_boundaries(pm, lv):
+    assert style.level(pm) == lv == alerts.level_of(pm)
+
+
+def test_missing_values_have_no_level():
+    assert style.level(None) is None
+    assert style.level(float("nan")) is None
+    assert style.color_rgb(None) == [158, 158, 158]
+
+
+def test_archive_keeps_the_message_and_marks_the_simulated_city():
+    raw = {
+        "alert_id": "LHE-1",
+        "kind": "alert",
+        "city_code": "LHE",
+        "level": 5,
+        "pm25_15min": 226.4,
+        "sensors": 4,
+        "alert_created_at": "2026-12-12T14:42:37.000+00:00",
+        "delivered_at": "2026-12-12T14:42:40.500+00:00",
+        "latency_s": 3.5,
+        "delivery": "dry_run",
+    }
+    clear = dict(raw, alert_id="ABT-1", kind="all_clear", city_code="ABT", level=2)
+    text = "\n".join(json.dumps(r, ensure_ascii=False) for r in (raw, clear)) + "\n\n"
+    names = {"LHE": ("Lahore", "لاہور"), "ABT": ("Abbottabad", "ایبٹ آباد")}
+    rows = load_alerts(text, run_id="42", smog_city="LHE", names=names)
+
+    assert [r["is_simulated_smog"] for r in rows] == [True, False]
+    assert rows[0]["run_id"] == "42"
+    assert rows[0]["message_ur"].startswith("🟣 لاہور")
+    assert "Lahore air quality: Hazardous" in rows[0]["message_en"]
+    assert "not an official advisory" in rows[0]["message_en"]
+    assert "Abbottabad" in rows[1]["message_en"] and "ایبٹ آباد" in rows[1]["message_ur"]

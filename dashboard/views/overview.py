@@ -1,0 +1,99 @@
+"""Overview (FE-1): today's map and ranking of all 20 cities."""
+
+from __future__ import annotations
+
+import nav
+import pandas as pd
+import pydeck as pdk
+import streamlit as st
+from loader import table
+from style import CATEGORIES, color_rgb
+from ui import cat_name, city_names, day_label, latest_day, t
+
+
+def render() -> None:
+    cities = table("cities")
+    daily = table("city_daily")
+    latest = latest_day(daily)
+    names = city_names(cities)
+
+    today = daily[daily["local_date"] == latest].merge(cities, on="city_code")
+    week = daily[daily["local_date"] > latest - pd.Timedelta(days=7)]
+    week = week.groupby("city_code", as_index=False).agg(
+        pm25_7d=("pm25_mean", "mean"), sensor_7d=("sensor_pm25_mean", "mean")
+    )
+    today = today.merge(week, on="city_code")
+    today["name"] = today["city_code"].map(names)
+    today["category"] = today["pm25_mean"].map(cat_name)
+    today["color"] = today["pm25_mean"].map(color_rgb)
+    today["radius"] = 12000 + today["pm25_mean"].clip(upper=300) * 250
+    today["pm_txt"] = today["pm25_mean"].round(0).astype("Int64").astype(str)
+
+    worst = today.sort_values("pm25_mean", ascending=False).iloc[0]
+    unhealthy = int((today["pm25_mean"] >= CATEGORIES[3][2]).sum())
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric(t("day_shown"), day_label(latest))
+    k2.metric(f"{t('most_polluted')} · {worst['pm25_mean']:.0f} µg/m³", worst["name"])
+    k3.metric(t("unhealthy_cities"), t("n_of_m", n=unhealthy, m=len(today)))
+    k4.metric(
+        t("who_vs"),
+        t("who_times", x=f"{(today['pm25_mean'] / 15).median():.0f}"),
+        help=t("who_help"),
+    )
+
+    left, right = st.columns([3, 2])
+    with left:
+        st.subheader(t("map_title"))
+        st.pydeck_chart(
+            pdk.Deck(
+                map_style=None,
+                initial_view_state=pdk.ViewState(latitude=30.0, longitude=69.5, zoom=4.3),
+                layers=[
+                    pdk.Layer(
+                        "ScatterplotLayer",
+                        today,
+                        get_position=["lon", "lat"],
+                        get_fill_color="color",
+                        get_radius="radius",
+                        opacity=0.85,
+                        stroked=True,
+                        get_line_color=[255, 255, 255],
+                        line_width_min_pixels=2,
+                        radius_min_pixels=6,
+                        pickable=True,
+                    )
+                ],
+                tooltip={"html": "<b>{name}</b><br/>PM2.5 {pm_txt} µg/m³<br/>{category}"},
+            ),
+            height=470,
+        )
+        st.caption(t("map_caption"))
+    with right:
+        st.subheader(t("ranking"))
+        rank = today.sort_values("pm25_mean", ascending=False).reset_index(drop=True)
+        province = "province"
+        view = rank[["name", province, "pm25_mean", "category", "pm25_7d", "sensor_7d"]]
+        event = st.dataframe(
+            view,
+            hide_index=True,
+            height=430,
+            on_select="rerun",
+            selection_mode="single-row",
+            key="rank_table",
+            column_config={
+                "name": t("city"),
+                province: t("province"),
+                "pm25_mean": st.column_config.NumberColumn(t("pm_day"), format="%.0f"),
+                "category": t("category"),
+                "pm25_7d": st.column_config.NumberColumn(t("avg_7d"), format="%.0f"),
+                "sensor_7d": st.column_config.NumberColumn(
+                    t("sensors_7d"), format="%.0f", help=t("sensors_7d_help")
+                ),
+            },
+        )
+        st.caption(t("open_city"))
+        rows = event.selection.rows if event else []
+        if rows:
+            code = rank.loc[rows[0], "city_code"]
+            st.session_state.pop("rank_table", None)
+            nav.go("city", city=code)

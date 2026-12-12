@@ -77,9 +77,11 @@ with DAG(
 
     pull_lake = step(
         "pull_lake",
-        # Bronze to rebuild Silver; earlier forecasts so dbt can score them
+        # Bronze to rebuild Silver; earlier forecasts so dbt can score them;
+        # streaming alerts for the open dataset / dashboard
         f"{PY} -m airtrace.common.lake_sync pull bronze && "
-        f"{PY} -m airtrace.common.lake_sync pull forecast",
+        f"{PY} -m airtrace.common.lake_sync pull forecast && "
+        f"{PY} -m airtrace.common.lake_sync pull alerts",
         retries=2,
     )
 

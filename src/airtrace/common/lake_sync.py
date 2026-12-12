@@ -25,8 +25,8 @@ from airtrace.common.config import get_settings
 from airtrace.common.logging import get_logger
 
 log = get_logger("lake_sync")
-LAYERS = ("bronze", "silver", "gold", "runs", "forecast")
-APPEND_ONLY = {"runs", "forecast"}  # history: add new files, never delete old ones
+LAYERS = ("bronze", "silver", "gold", "runs", "forecast", "alerts")
+APPEND_ONLY = {"runs", "forecast", "alerts"}  # history: add new files, never delete old ones
 
 
 def pull(layer: str) -> None:

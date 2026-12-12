@@ -129,6 +129,10 @@ no personal data), but once public, others can copy it.
    Deploy. The app reads the public files, so it needs no token, and it refreshes by
    itself (cached 1 hour) after every pipeline run.
 
+   The language switch (English / اردو) is at the top right. Before going public, ask a
+   native Urdu reader to check `dashboard/i18n.py` and the advice texts in
+   `dashboard/style.py`.
+
 ## 8. GitHub Student Pack ✅
 
 Active until **1 December 2027**. It gives GitHub Pro: 180 Codespaces core-hours and 20 GB of Codespaces storage per month. Always **stop** a Codespace when you finish (it also auto-stops after 30 minutes idle), so hours aren't wasted.

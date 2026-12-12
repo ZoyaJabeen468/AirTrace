@@ -100,6 +100,16 @@ jobs:
         if: always()
         run: python -m airtrace.streaming.report --expect-alert
 
+      - name: Save the delivered alerts in the lake (for the dashboard)
+        if: always() && hashFiles('data/stream/alerts_sent.jsonl') != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        run: |
+          python -m airtrace.streaming.archive
+          python -m airtrace.common.lake_sync push alerts
+
       - name: Upload logs and results
         if: always()
         uses: actions/upload-artifact@v4
