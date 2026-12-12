@@ -9,6 +9,8 @@
 name: Pipeline (Airflow)
 
 on:
+  schedule:
+    - cron: "15 3,15 * * *" # 08:15 and 20:15 PKT, same as the DAG's own schedule
   workflow_dispatch:
 
 permissions:

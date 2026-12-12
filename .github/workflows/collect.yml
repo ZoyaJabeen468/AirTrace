@@ -6,16 +6,16 @@
 # Each run re-fetches about 3 days back, so one missed run loses nothing.
 name: Collect (Bronze)
 
+# Since Module 8 the scheduled run is the Airflow pipeline (pipeline.yml), which
+# includes this step. This workflow stays as a manual fallback.
 on:
-  schedule:
-    - cron: "15 3,15 * * *" # 03:15 and 15:15 UTC = 08:15 and 20:15 PKT
-  workflow_dispatch: # also allows a manual "Run workflow" button on GitHub
+  workflow_dispatch: # manual "Run workflow" button on GitHub
 
 permissions:
   contents: read
 
 concurrency:
-  group: collect # never let two collection runs overlap
+  group: lake-writer # never overlap with another job that writes the lake
   cancel-in-progress: false
 
 jobs:

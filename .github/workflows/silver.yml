@@ -2,17 +2,16 @@
 # Pull Bronze -> Spark -> push Silver -> dbt on DuckDB (always) -> BigQuery (if the key is set).
 name: Build Silver + Gold
 
+# Since Module 8 the scheduled run is the Airflow pipeline (pipeline.yml), which
+# includes these steps. This workflow stays as a manual fallback.
 on:
-  workflow_run:
-    workflows: ["Collect (Bronze)"] # start when a collection run finishes
-    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: silver
+  group: lake-writer
   cancel-in-progress: false
 
 jobs:

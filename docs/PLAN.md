@@ -17,7 +17,7 @@
 | Component | Chapter 1 plan | Zero-budget version | Why |
 |---|---|---|---|
 | Code + CI | GitHub, GitHub Actions | **Same** (public repo, which gets unlimited Actions minutes) | Public also fits the "open and reproducible" vision. API keys live in GitHub Secrets, never in code. |
-| Scheduled pipeline runs | Airflow scheduler | **GitHub Actions cron** runs the **Airflow DAG** with Airflow's CLI (`airflow dags test`) | The pipeline is defined once, as an Airflow DAG. Actions only provides the always-on clock and machine (4 CPU / 16 GB, Java preinstalled). *To verify in Phase 4.* |
+| Scheduled pipeline runs | Airflow scheduler | **GitHub Actions cron** runs the **Airflow DAG** with Airflow's CLI (`airflow dags test`) | The pipeline is defined once, as an Airflow DAG. Actions only provides the always-on clock and machine (4 CPU / 16 GB, Java preinstalled). Verified: Airflow 3.4.1, all 9 tasks green in 14 min (12 Dec 2026). |
 | Data lake (Bronze/Silver) | Google Cloud Storage | **Hugging Face Hub dataset repo** (free object storage, versioned, Parquet-native) | GCS needs a card. HF is free, built for datasets, readable directly by DuckDB/pandas/Spark, and doubles as the **open dataset** (BO-7). Storage sits behind one interface (`fsspec`), so moving to GCS later is a config change. |
 | Warehouse (Gold) | BigQuery | **BigQuery sandbox** (Google login only, no card) | Same SQL and tools. Limits: 10 GB storage, 1 TB queries/month, tables expire after 60 days, no `MERGE`/`INSERT`. dbt rebuilds every table in full each day, which is fine at our data size. |
 | Development warehouse | — | **DuckDB** on the laptop (a single file, no install) | Fast, offline, free. The same dbt project targets both DuckDB and BigQuery. |
@@ -61,7 +61,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 | 3 | **M4 Data Warehouse & Transformation** (dbt → Gold) | FE-1 load to BigQuery ✅ · FE-2 staging/intermediate/Gold models ✅ · FE-3 docs + lineage ✅ | ✅ |
 | 4 | **M5 Data Quality & Source Reconciliation** | FE-1 56 dbt tests ✅ · FE-2 cross-source comparison ✅ · FE-3 stuck/missing/outlier detection ✅ · FE-4 reliability score ✅ | ✅ |
 | 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ✅ |
-| 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order · FE-2 retries + run status · FE-3 CI ✅ | 🔄 |
+| 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order ✅ · FE-2 retries + run status ✅ · FE-3 CI ✅ | ✅ |
 | 7 | **M7 Forecasting & Forecast Scorecard** | FE-1 store forecasts ✅ (snapshots running) · FE-2 XGBoost + LSTM · FE-3 vs persistence (MAE/RMSE) · FE-4 by city/season/horizon | 🔄 |
 | 8 | **M2 Real-Time Streaming & Alerts** | FE-1 Kafka topics · FE-2 rolling averages · FE-3 alert events · FE-4 Urdu/English Telegram | ⬜ |
 | 9 | **M9 Dashboard & Open Data** | FE-1 map/rankings/trends · FE-2 fires/attribution/forecasts · FE-3 reliability + scorecard · FE-4 open dataset | ⬜ |

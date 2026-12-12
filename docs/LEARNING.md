@@ -631,3 +631,15 @@ On **12 Dec 2026**, OpenAQ renamed its location fields from camelCase to snake_c
 3. *How do you know your retries actually work?* "CI runs a small DAG whose task fails on purpose on the first try, then checks Airflow recorded 2 tries and success."
 4. *Airflow vs cron?* "Cron only starts things on time. Airflow knows dependencies, retries, skips, timeouts and history, and shows them in one place. Here cron (GitHub's schedule) starts Airflow, and Airflow does the rest."
 5. *Why separate environments for Airflow and the project?* "Dependency conflicts. Airflow pins its dependencies with a constraints file; dbt and Spark have their own. Separate venvs mean upgrading one can't break the other."
+
+### What happened on the first runs (a good interview story)
+
+1. **Run 1 failed in 12 seconds:** OpenAQ's API returned **HTTP 500** (their server error). `check_keys` treated that as "key broken" and failed, and Airflow marked all 8 later tasks **upstream_failed**. The monitoring worked exactly as designed: the status table showed the red task and that nothing else had run.
+2. **The fix was a design change, not a retry:** an outage says nothing about whether a key is valid.
+   - `check_keys` now fails only on a **missing or rejected** key (401/403); a server error, rate limit (429) or no connection is a **warning**.
+   - The collector got `--allow-partial`: if at least one source worked, the pipeline goes on, so fresh weather, fire and CAMS data still reach Gold. The outage is flagged as a yellow warning.
+3. **Run 2 succeeded:** all 9 tasks green in **14 minutes** (pull 5.6 min, Spark 2.8 min, push 1.8 min, BigQuery load + dbt 2.4 min), with OpenAQ still down.
+
+**Lesson:** decide on purpose which failures should **stop** a pipeline and which should **degrade** it. Failing on everything makes a pipeline fragile; ignoring everything hides problems.
+
+Since this module, **the scheduled job is the Airflow pipeline** (`pipeline.yml`, 08:15 and 20:15 PKT). The old `collect.yml` and `silver.yml` stay as manual fallbacks, and all three share one concurrency group (`lake-writer`), so two jobs never write the lake at once.
