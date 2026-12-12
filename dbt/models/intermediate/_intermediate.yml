@@ -1,0 +1,11 @@
+version: 2
+
+models:
+  - name: int_city_hourly
+    description: Air quality joined with weather for the same city and hour, with Pakistan local date and hour.
+  - name: int_fires_city_daily
+    description: Fire counts and fire power around each city per local day, in 50/100/300 km rings (cumulative).
+  - name: int_sensor_daily
+    description: Daily PM2.5 per ground sensor; only days with at least 18 hours of readings.
+  - name: int_city_sensor_hourly
+    description: Hourly average PM2.5 of the ground sensors linked to each city (the ground truth).

@@ -407,3 +407,64 @@ GitHub Actions (cron 03:15 & 15:15 UTC)
 3. *How do you handle missing data?* "I first make gaps explicit with a complete hourly grid, so they can't hide. Short gaps of up to 3 hours are linearly interpolated, longer gaps stay null, and every row has `is_imputed` / `is_missing` flags so analysts can filter."
 4. *What's a broadcast join?* "When one side is small, like 20 cities, Spark copies it to every worker, so the big side stays where it is with no shuffle. I used it to pair fires with cities, plus a cheap bounding-box filter before the haversine maths."
 5. *Why is the bearing important?* "It's the direction from the city to the fire. In Module 6, if the wind comes *from* that direction, smoke from the fire is carried towards the city: that's the 'wind-aware' part of the attribution score."
+
+---
+
+## Module 4: Data Warehouse & Transformation (Silver → Gold with dbt)
+
+**In one sentence:** dbt turns the Silver tables into ready-to-use **Gold** tables with plain SQL, runs checks on them, and documents every table and column. The same project runs on **DuckDB** (laptop) and **BigQuery** (cloud).
+
+### The three dbt layers
+
+| Layer | Stored as | What it does | Example |
+|---|---|---|---|
+| **staging** (`stg_`) | views | 1:1 with Silver: clear names, chosen columns, no logic | `nitrogen_dioxide` → `no2`, `wind_direction_10m` → `wind_from_deg` |
+| **intermediate** (`int_`) | views | joins and totals reused by several Gold tables | air quality + weather per city-hour; fires per city-day in 50/100/300 km rings |
+| **Gold** (`dim_`, `fct_`) | tables | what the dashboard, alerts and analytics read | `fct_city_daily`, `fct_sensor_daily`, `fct_forecast_eval` |
+
+**`dim_` vs `fct_` (star schema):** a **dimension** describes things (cities, sensors), and a **fact** records measurements of those things over time (PM2.5 per city per day). Facts link to dimensions by keys (`city_code`, `sensor_id`).
+
+### Gold tables
+
+| Table | One row per | Used by |
+|---|---|---|
+| `dim_city` | city | everything |
+| `dim_sensor` | ground sensor (+ provider, reference grade, data coverage) | M5 reliability |
+| `fct_city_hourly` | city × hour: air quality, weather and the EPA category | M2 alerts, M7 features |
+| `fct_city_daily` | city × Pakistan-local day: PM2.5, weather, fires nearby, sensor average | dashboard, M6 |
+| `fct_sensor_daily` | sensor × day, next to the CAMS model value for its city | M5 cross-source comparison |
+| `fct_forecast_eval` | past forecast × target hour, next to ground-sensor truth | M7 scorecard |
+
+### Key ideas
+
+| Term | Meaning, and where it appears |
+|---|---|
+| **ELT** | Extract → Load → Transform: load the data into the warehouse first, then transform it there with SQL (dbt). The older ETL transformed before loading |
+| **`ref()` and the DAG** | Models refer to each other with `{{ ref('stg_fires') }}`, so dbt knows the order to build them in and draws the **lineage graph** (which table feeds which) |
+| **Materialization** | How a model is stored: a `view` (just a saved query, no storage) or a `table` (data stored, fast to read). Gold tables are tables because the dashboard reads them often |
+| **Jinja macros** | Reusable SQL snippets. `local_date()` converts UTC to Pakistan time, and `pm25_category()` holds the EPA breakpoints in one place |
+| **Adapter dispatch** | One macro with different SQL per database (DuckDB `ts + interval 5 hour` vs BigQuery `timestamp_add(...)`), so the same project runs on both |
+| **dbt tests** | SQL that returns the rows breaking a rule: `unique`, `not_null`, `relationships` (every `city_code` exists in `dim_city`), `accepted_values`, and our own `unique_combination` (composite key). Module 5 adds many more |
+| **dbt docs** | `dbt docs generate` builds a website listing every table, column description and the lineage graph |
+| **Targets / profiles** | `dev` = DuckDB file, `prod` = BigQuery. Same code, different warehouse |
+| **Load job** | The free way to put files into BigQuery. Queries and storage are what count against the sandbox limits |
+
+### Decisions you can defend
+
+1. **Local days in Pakistan time.** A "daily average" uses the Pakistan calendar day (UTC+5). Pakistan has no daylight saving, so a fixed offset is exact.
+2. **Daily sensor values need ≥ 18 of 24 hours.** Otherwise a sensor that worked for 2 hours would stand for the whole day.
+3. **Forecasts are checked against ground sensors, not the model's own past hours.** We found that Open-Meteo's "past hours" come from the same CAMS run as the forecast. Comparing them gave an error of exactly 0, which is fake accuracy. Truth must be independent of the thing being checked.
+4. **Full rebuilds, no `MERGE`.** The BigQuery sandbox doesn't allow DML (`INSERT`, `MERGE`), so every Gold table is rebuilt in full (`CREATE OR REPLACE TABLE`). At our size that takes seconds.
+
+### First findings from Gold
+
+- **Lahore, Aug 2022 – Dec 2026:** 659 "Unhealthy" days, 175 "Very unhealthy", 9 "Hazardous" and only 2 "Good" days.
+- **Ground sensors read about 30 µg/m³ higher than the CAMS model** on average, and even reference-grade monitors read +32. The model *under*-estimates pollution, which is the core argument for Module 5 (source reconciliation).
+
+### Interview questions
+
+1. *Why dbt instead of Python scripts?* "Transformations are SQL in version control, with dependencies (`ref`), tests and documentation built in. Anyone who knows SQL can read the pipeline, and the lineage graph shows exactly where a number comes from."
+2. *What's the difference between staging, intermediate and marts?* "Staging is a clean 1:1 copy of each source; intermediate holds reusable joins; marts (Gold) are shaped for the people who use them. Logic lives in exactly one place, so a fix propagates everywhere."
+3. *How does one project run on DuckDB and BigQuery?* "Two targets in `profiles.yml`, and adapter dispatch for the few SQL functions that differ, like timestamp arithmetic."
+4. *How do you know the Gold tables are right?* "dbt tests on every build: primary keys are unique, foreign keys exist in their dimensions, categories are from an allowed list. A failing test stops the pipeline before bad data reaches the dashboard."
+5. *Tell me about a data bug you found.* "The forecast error came out as exactly zero, which was too good to be true. It turned out the 'actual' values came from the same model run as the forecast, so I switched the truth to ground sensors."

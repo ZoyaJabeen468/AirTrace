@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: dim_city
+    description: The 20 monitored cities with Urdu names, province and coordinates.
+    columns:
+      - name: city_code
+        data_tests: [unique, not_null]
+
+  - name: dim_sensor
+    description: Ground sensors with provider, nearest city and how much data we hold.
+    columns:
+      - name: sensor_id
+        data_tests: [unique, not_null]
+      - name: is_reference_grade
+        description: True for regulatory-grade monitors (e.g. US Embassy), false for low-cost sensors.
+      - name: city_code
+        description: Nearest monitored city if within 25 km, otherwise null.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_city'), field: city_code}
+
+  - name: fct_city_hourly
+    description: One row per city and hour since Aug 2022, with air quality, weather and the US EPA PM2.5 category.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [city_code, ts_utc]
+    columns:
+      - name: city_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_city'), field: city_code}
+      - name: local_date
+        description: Calendar day in Pakistan time (UTC+5).
+
+  - name: fct_city_daily
+    description: >
+      The main daily table: one row per city and Pakistan-local day. Daily PM2.5 (CAMS),
+      weather, fires nearby and the average of ground sensors in the city.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [city_code, local_date]
+    columns:
+      - name: pm25_mean
+        description: 24-hour average PM2.5 (µg/m³) from CAMS.
+      - name: pm25_category
+        description: US EPA category of the daily average (Good … Hazardous).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Good, Moderate, Unhealthy for sensitive groups, Unhealthy, Very unhealthy, Hazardous]
+      - name: fires_within_100km
+        description: Satellite fire detections within 100 km of the city that day.
+      - name: sensor_pm25_mean
+        description: Average daily PM2.5 of the city's ground sensors (null when none reported).
+
+  - name: fct_sensor_daily
+    description: Each ground sensor's daily PM2.5 next to the CAMS value for its city (basis for Module 5).
+
+  - name: fct_forecast_eval
+    description: >
+      Past forecasts next to the ground-sensor average for the same city and hour (the real
+      check) and Open-Meteo's past-hours model value. lead_day 1 = 1–24 hours ahead.
+    columns:
+      - name: lead_hours
+        description: Hours between forecast issue time and target hour.
+      - name: error_vs_sensors
+        description: Forecast minus ground-sensor PM2.5 (positive = forecast too high).
+      - name: model_pm25
+        description: >
+          Open-Meteo past-hours value. Not independent truth: it comes from the same CAMS run
+          as recent forecasts.

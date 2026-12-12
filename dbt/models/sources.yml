@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: silver
+    description: >
+      Clean Parquet tables written by the Spark job (Module 3). On DuckDB they are read
+      straight from the files; on BigQuery they are loaded into the `airtrace_silver`
+      dataset first (`python -m airtrace.warehouse.load_bq`).
+    schema: "{{ 'airtrace_silver' if target.type == 'bigquery' else 'main' }}"
+    meta:
+      external_location: >-
+        read_parquet('{{ env_var('AIRTRACE_DATA_DIR', 'data') }}/silver/{name}/**/*.parquet',
+        union_by_name = true)
+    tables:
+      - name: cities
+        description: The 20 monitored cities from config/cities.yaml.
+      - name: air_quality_hourly
+        description: CAMS air quality per city and hour, complete hourly grid with gap flags.
+      - name: air_quality_forecasts
+        description: CAMS forecasts per city, issue time and target hour.
+      - name: weather_hourly
+        description: ERA5 / forecast-model weather per city and hour, complete hourly grid.
+      - name: fires
+        description: NASA FIRMS fire detections (VIIRS + MODIS), deduplicated.
+      - name: fire_city
+        description: Each fire paired with every city within 300 km, with distance and bearing.
+      - name: openaq_hourly
+        description: OpenAQ ground-sensor PM2.5 per sensor and hour.
+      - name: openaq_sensors
+        description: OpenAQ PM2.5 sensors with location, provider and nearest monitored city.

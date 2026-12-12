@@ -1,6 +1,6 @@
-# Build the Silver layer (Module 3) right after each Bronze collection.
-# Pull Bronze from the lake -> Spark (local mode, 4 cores) -> push Silver.
-name: Build Silver
+# Build Silver (Module 3) and Gold (Module 4) right after each Bronze collection.
+# Pull Bronze -> Spark -> push Silver -> dbt on DuckDB (always) -> BigQuery (if the key is set).
+name: Build Silver + Gold
 
 on:
   workflow_run:
@@ -33,7 +33,7 @@ jobs:
           java-version: "21"
 
       - name: Install project
-        run: pip install -e ".[spark]"
+        run: pip install -e ".[spark,warehouse]"
 
       - name: Pull Bronze from the lake
         run: python -m airtrace.common.lake_sync pull bronze
@@ -50,3 +50,32 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+
+      # ---- Module 4: warehouse ------------------------------------------------
+      - name: dbt build on DuckDB (checks every model and test on real data)
+        run: python -m airtrace.warehouse.dbt_run build
+
+      - name: dbt docs (lineage graph + column descriptions)
+        run: python -m airtrace.warehouse.dbt_run docs generate --static
+
+      - name: Upload dbt docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt/target/static_index.html
+          retention-days: 14
+
+      - name: Load Silver into BigQuery and build Gold there
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+        run: |
+          if [ -z "$GCP_SA_KEY" ]; then
+            echo "::notice::GCP_SA_KEY secret not set yet, skipping BigQuery."
+            exit 0
+          fi
+          export GCP_SA_KEYFILE="$RUNNER_TEMP/gcp-sa.json"
+          printf '%s' "$GCP_SA_KEY" > "$GCP_SA_KEYFILE"
+          python -m airtrace.warehouse.load_bq
+          python -m airtrace.warehouse.dbt_run build --target prod
+          rm -f "$GCP_SA_KEYFILE"

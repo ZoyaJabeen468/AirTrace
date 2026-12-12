@@ -46,7 +46,32 @@ GitHub Actions can't read your `.env`. On GitHub open the repo, then **Settings 
 | Run tests | `.venv\Scripts\python -m pytest` |
 | Check code style | `.venv\Scripts\python -m ruff check .` |
 | Auto-format code | `.venv\Scripts\python -m ruff format .` |
+| Download the lake (Bronze) | `.venv\Scripts\python -m airtrace.common.lake_sync pull bronze` |
+| Build Silver (Spark, ~12 min) | `.venv\Scripts\python -m airtrace.silver.build` |
+| Build Gold (dbt on DuckDB, seconds) | `.venv\Scripts\python -m airtrace.warehouse.dbt_run build` |
+| dbt docs + lineage page | `.venv\Scripts\python -m airtrace.warehouse.dbt_run docs generate --static`, then open `dbt\target\static_index.html` |
 
-## 5. GitHub Student Pack ✅
+## 5. BigQuery access for GitHub Actions (Module 4, one time, about 5 minutes)
+
+GitHub needs its own login to put tables into your BigQuery sandbox. That login is a
+**service account** (a robot user) with a **JSON key**. It's free and needs no card.
+
+1. Open console.cloud.google.com and make sure the project at the top is **airtrace-517413**.
+2. Menu → **IAM & Admin → Service Accounts** → **Create service account**. Name: `airtrace-ci`. Click **Create and continue**.
+3. Add two roles: **BigQuery Data Editor** and **BigQuery Job User**. Click **Done**.
+4. Click the new account → **Keys** tab → **Add key → Create new key → JSON**. A `.json` file downloads.
+   Treat it like a password: don't put it in the project folder, don't screenshot it, don't paste it in chat.
+5. Put it in GitHub Secrets from PowerShell in the project folder (replace the path with yours):
+
+   ```powershell
+   Get-Content "$HOME\Downloads\airtrace-517413-xxxxxxxx.json" -Raw | gh secret set GCP_SA_KEY
+   ```
+
+6. Delete the downloaded file (or keep it outside the repo and set `GCP_SA_KEYFILE` to its path in `.env` if you want to load BigQuery from the laptop).
+
+From the next "Build Silver + Gold" run, the workflow loads Silver into the `airtrace_silver`
+dataset and dbt builds `airtrace_staging`, `airtrace_intermediate` and `airtrace_gold` in BigQuery.
+
+## 6. GitHub Student Pack ✅
 
 Active until **1 December 2027**. It gives GitHub Pro: 180 Codespaces core-hours and 20 GB of Codespaces storage per month. Always **stop** a Codespace when you finish (it also auto-stops after 30 minutes idle), so hours aren't wasted.

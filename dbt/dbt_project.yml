@@ -1,0 +1,23 @@
+# AirTrace warehouse (Chapter 1, Module 4): Silver -> staging -> intermediate -> Gold
+name: airtrace
+version: "0.4.0"
+config-version: 2
+profile: airtrace
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  airtrace:
+    staging: # 1:1 with Silver: rename, pick columns, no business logic
+      +materialized: view
+      +schema: staging
+    intermediate: # joins and aggregations reused by several marts
+      +materialized: view
+      +schema: intermediate
+    gold: # what the dashboard, alerts and analytics read
+      +materialized: table
+      +schema: gold

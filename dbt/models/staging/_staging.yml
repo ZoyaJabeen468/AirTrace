@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: stg_cities
+    description: Monitored cities. One row per city.
+    columns:
+      - name: city_code
+        description: Three-letter city code (LHE = Lahore).
+        data_tests: [unique, not_null]
+  - name: stg_air_quality_hourly
+    description: Hourly CAMS air quality per city, renamed to short pollutant names (µg/m³).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [city_code, ts_utc]
+  - name: stg_air_quality_forecasts
+    description: CAMS forecasts. One row per city, issue time and target hour.
+  - name: stg_weather_hourly
+    description: Hourly weather per city in SI units (°C, %, mm, hPa, m/s, metres).
+    columns:
+      - name: wind_from_deg
+        description: Direction the wind blows FROM, in degrees (0 = north, 90 = east).
+  - name: stg_fires
+    description: Satellite fire detections, one row per fire.
+    columns:
+      - name: fire_id
+        data_tests: [unique, not_null]
+      - name: frp_mw
+        description: Fire radiative power in megawatts, a measure of how intensely it burns.
+  - name: stg_fire_city
+    description: Fire–city pairs within 300 km.
+    columns:
+      - name: bearing_deg
+        description: Compass direction from the city to the fire.
+  - name: stg_openaq_hourly
+    description: Ground-sensor PM2.5 per sensor and hour.
+  - name: stg_openaq_sensors
+    description: OpenAQ PM2.5 sensors.
+    columns:
+      - name: sensor_id
+        data_tests: [unique, not_null]

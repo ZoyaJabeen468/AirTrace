@@ -118,6 +118,7 @@ class Settings:
     storage_backend: str
     gcp_project_id: str | None
     data_dir: Path
+    gcp_sa_keyfile: str | None = None  # path to a BigQuery service-account JSON key
 
     def require(self, name: str) -> str:
         """Return a setting, or explain clearly which key is missing."""
@@ -149,4 +150,5 @@ def get_settings() -> Settings:
         storage_backend=backend,
         gcp_project_id=env("GCP_PROJECT_ID"),
         data_dir=Path(env("AIRTRACE_DATA_DIR") or PROJECT_ROOT / "data"),
+        gcp_sa_keyfile=env("GCP_SA_KEYFILE"),
     )

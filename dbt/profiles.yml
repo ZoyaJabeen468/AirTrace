@@ -1,0 +1,23 @@
+# Two targets, one project:
+#   dev  = DuckDB file on the laptop (free, offline)
+#   prod = BigQuery sandbox (GitHub Actions; service-account key from a secret)
+airtrace:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('AIRTRACE_DATA_DIR', 'data') }}/warehouse.duckdb"
+      schema: airtrace
+      threads: 4
+      settings:
+        TimeZone: UTC
+    prod:
+      type: bigquery
+      method: service-account
+      keyfile: "{{ env_var('GCP_SA_KEYFILE', '') }}"
+      project: "{{ env_var('GCP_PROJECT_ID', '') }}"
+      dataset: airtrace
+      location: US
+      threads: 4
+      job_execution_timeout_seconds: 600
+      priority: interactive

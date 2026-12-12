@@ -30,7 +30,7 @@ jobs:
           java-version: "21"
 
       - name: Install project
-        run: pip install -e ".[dev,spark]"
+        run: pip install -e ".[dev,spark,warehouse]"
 
       - name: Lint (ruff)
         run: |
@@ -39,3 +39,6 @@ jobs:
 
       - name: Tests (pytest)
         run: pytest
+
+      - name: Check the dbt project compiles (no data needed)
+        run: python -m airtrace.warehouse.dbt_run parse

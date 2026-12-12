@@ -3,6 +3,8 @@
 *.key
 credentials*.json
 service-account*.json
+gcp-sa*.json
+*-sa-key.json
 
 # Python
 .venv/
