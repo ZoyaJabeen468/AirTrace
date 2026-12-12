@@ -7,7 +7,8 @@ Spark processes local files, so a Silver build is three steps:
 pull Bronze → run Spark locally → push Silver. On GitHub Actions the same
 three steps run on a fresh machine every day.
 
-`push runs` is different: run records only ever get added, so nothing is deleted.
+`push runs` and `push forecast` are different: run records and issued forecasts only
+ever get added (a forecast must never be rewritten after the fact), so nothing is deleted.
 
 `push` **replaces** the whole layer in one commit. Silver is rebuilt in full
 from Bronze each time, so the old files must go, otherwise stale partitions
@@ -24,8 +25,8 @@ from airtrace.common.config import get_settings
 from airtrace.common.logging import get_logger
 
 log = get_logger("lake_sync")
-LAYERS = ("bronze", "silver", "gold", "runs")
-APPEND_ONLY = {"runs"}  # history: add new files, never delete old ones
+LAYERS = ("bronze", "silver", "gold", "runs", "forecast")
+APPEND_ONLY = {"runs", "forecast"}  # history: add new files, never delete old ones
 
 
 def pull(layer: str) -> None:

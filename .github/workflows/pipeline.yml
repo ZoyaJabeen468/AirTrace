@@ -39,7 +39,8 @@ jobs:
 
       - name: Install project (Spark + dbt)
         run: |
-          pip install -e ".[spark,warehouse]"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu  # CPU-only build, ~200 MB not ~2 GB
+          pip install -e ".[spark,warehouse,ml]"
           echo "AIRTRACE_PYTHON=$(which python)" >> "$GITHUB_ENV"
 
       - uses: ./.github/actions/setup-airflow

@@ -18,6 +18,8 @@ vars:
   # Module 6 fire attribution
   upwind_cone_deg: 45      # a fire is upwind if the wind comes from within ±45° of it
   smoke_decay_km: 100      # a fire's weight falls to 37% every 100 km (exp(-d/100))
+  # Module 7 forecasting
+  min_truth_hours: 18      # a day of ground truth needs at least 18 hourly values
 
 clean-targets: ["target", "dbt_packages"]
 

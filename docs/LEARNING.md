@@ -643,3 +643,70 @@ On **12 Dec 2026**, OpenAQ renamed its location fields from camelCase to snake_c
 **Lesson:** decide on purpose which failures should **stop** a pipeline and which should **degrade** it. Failing on everything makes a pipeline fragile; ignoring everything hides problems.
 
 Since this module, **the scheduled job is the Airflow pipeline** (`pipeline.yml`, 08:15 and 20:15 PKT). The old `collect.yml` and `silver.yml` stay as manual fallbacks, and all three share one concurrency group (`lake-writer`), so two jobs never write the lake at once.
+
+---
+
+## Module 7: Forecasting & Forecast Scorecard
+
+**In one sentence:** AirTrace forecasts the **daily PM2.5 for tomorrow and the day after** in each city with two models (LightGBM and an LSTM), stores every forecast **before** the truth is known, and scores every forecast (ours and CAMS) against the ground sensors and the simplest possible baseline.
+
+### The four features
+
+| Feature | How it works | Where |
+|---|---|---|
+| **FE-1** store forecasts daily | CAMS forecasts are stored twice a day since M1 (`air_quality_forecasts`). Now our models also **issue** forecasts on every pipeline run, saved append-only in the lake (`forecast/issued/issue_date=…/`). A forecast is never overwritten after the fact | `forecast/predict.py`, `int_cams_forecast_daily` |
+| **FE-2** train + evaluate models (24–48 h) | **LightGBM** (gradient-boosted trees) and an **LSTM** (PyTorch). Target = observed daily mean PM2.5 on D+1 and D+2. Evaluated with a **walk-forward backtest**: Nov 2025 → Dec 2026, retrained every month on past data only | `forecast/models.py`, `forecast/backtest.py` |
+| **FE-3** compare vs observed + persistence, MAE / RMSE | Every forecast is joined to the observed value of its target day **and** to the persistence forecast ("tomorrow = today") for the very same rows | `fct_forecast_scorecard_daily` |
+| **FE-4** accuracy by city, season, horizon | MAE, RMSE, bias and **skill vs persistence** per model × city (or ALL) × season × lead day | `fct_forecast_scorecard` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Ground truth ("observed")** | The Module 5 best truth: the reference monitor if there is one, else the median of 3+ low-cost sensors, averaged over a local day with 18+ hours |
+| **Persistence baseline** | "Tomorrow will be like today." Free, and surprisingly hard to beat for air pollution, because smog lasts for days. Any model must beat it to be worth anything |
+| **MAE** (mean absolute error) | The average miss in µg/m³. Easy to explain: "on average we're 15 µg/m³ off" |
+| **RMSE** (root mean squared error) | Squares the misses first, so big misses count more. A 100 µg/m³ miss on a smog day matters more than ten small ones |
+| **Skill score** | 100 × (1 − model MAE / persistence MAE). 10 % = the model's misses are 10 % smaller than persistence's. Negative = worse than doing nothing clever |
+| **Feature** | An input column: yesterday's PM2.5, the 7-day mean, CAMS, weather, fire smoke, day of year… |
+| **Lag feature** | A past value used as input: `truth_lag1` = PM2.5 the day before the issue day |
+| **Data leakage** | Accidentally letting a model see the future during training. The #1 reason forecasts look great in a notebook and fail in real life |
+| **Walk-forward backtest** | Pretend to live through the past: train on everything before month M, forecast month M, move on. The honest way to test a time-series model (a random train/test split would leak the future) |
+| **Gradient boosting (LightGBM)** | Many small decision trees, each one fixing the errors of the ones before. The usual winner on tabular data |
+| **LSTM** | A neural network that reads a sequence (here the last 14 days) and remembers what matters. Needs much more data than trees |
+| **Log transform** | Models train on log(1 + PM2.5) so a few 400+ days don't dominate; predictions are converted back |
+| **Early stopping** | Stop adding trees when the error on the most recent 60 days (held out) stops improving: prevents over-fitting |
+
+### Results (walk-forward backtest, Nov 2025 – Dec 2026, 14 cities, ~4,600 forecasts per horizon)
+
+| Model | Next day: MAE | RMSE | Skill | Day after: MAE | RMSE | Skill |
+|---|---|---|---|---|---|---|
+| Persistence | 16.7 | 27.6 | 0 % | 22.3 | 36.2 | 0 % |
+| **LightGBM** | **15.3** | **25.1** | **+8 %** | **19.8** | **32.1** | **+11 %** |
+| LSTM | 17.3 | 28.4 | −4 % | 20.3 | 33.2 | +9 % |
+
+- **LightGBM beats persistence** in every season (+7 to +15 %) and in 13 of 15 city groups. It helps most two days ahead, where "same as today" gets worse.
+- **The LSTM loses to persistence for the next day**, but beats it two days ahead. With ~9,000 days of truth, deep learning has too little data. A known result: on small tabular data, gradient boosting usually wins.
+- **Hardest season: winter** (MAE 28 µg/m³ next day); easiest: monsoon (6 µg/m³).
+- **CAMS** forecasts are stored since 11 Dec 2026, so their scorecard row grows day by day. CAMS reads about 30 µg/m³ too low against sensors (Module 5), so expect a poor score until bias-corrected.
+
+### Decisions you can defend
+
+1. **Target = ground sensors, not CAMS.** People breathe the real air. Scoring CAMS against itself would be circular (it was 0 error in M4).
+2. **Only information known by the end of day D.** Tomorrow's real weather is NOT a feature (not known yet). Using a weather *forecast* would be the next improvement.
+3. **Persistence on the same rows.** Every skill number compares models on exactly the same city-days.
+4. **Live forecasts are append-only.** Storing them before the truth exists makes the scorecard honest: no re-writing history.
+5. **Backtest weekly, forecast every run.** Retraining LightGBM takes seconds; the 2-model backtest ~5 minutes, so Sundays only (an Airflow skip + `none_failed` trigger rule).
+6. **LightGBM's core API, no scikit-learn.** Windows' Application Control blocks scikit-learn's compiled files on this laptop. LightGBM's own API works the same on Windows and Linux, with no security setting changed.
+
+### A bug worth telling: the time-zone trap
+
+My first quick check gave different errors from the dbt scorecard (persistence 17.9 vs 16.7). The cause: DuckDB converts a timestamp to a **date in the session's time zone**. dbt runs in UTC, but my ad-hoc connection used Pakistan time, so every "local day" shifted by 5 more hours. The scorecard was right and the check was wrong. Now every connection sets `TimeZone = 'UTC'` first.
+
+### Interview questions
+
+1. *How did you avoid data leakage?* "Features only use data up to the issue day. Targets are shifted forward. The backtest is walk-forward: for each test month the model is retrained on earlier data only, and any training row whose target falls in the test month has its target hidden. There's a unit test for exactly that."
+2. *Why compare with persistence?* "Because PM2.5 is very persistent. A model that's 15 µg/m³ off sounds fine until you see 'tomorrow = today' is 16.7 off. Skill vs persistence shows the real value added."
+3. *MAE or RMSE?* "Both. MAE is the typical miss and easy to explain. RMSE punishes big misses, which matter most on smog days. LightGBM improves both."
+4. *Why did the LSTM lose to LightGBM?* "About 9,000 labelled days is small for a neural network. Trees handle missing values and mixed features natively and need little tuning. I kept the LSTM because the comparison itself is a result."
+5. *How would you improve it?* "Add weather forecasts for the target day (wind, rain, boundary layer), correct CAMS's bias and use its forecast as a feature, train on hourly data, and forecast all 20 cities using nearby cities' sensors."

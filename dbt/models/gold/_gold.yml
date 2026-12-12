@@ -140,3 +140,41 @@ models:
       - name: corr_load_next_pm25
         data_tests:
           - value_between: {arguments: {min_value: -1, max_value: 1}}
+
+  - name: fct_forecast_features
+    description: >
+      Module 7. One row per city and local day with everything known by the end of that
+      day (ground truth, CAMS, weather, fire smoke), the input of the forecasting models.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+
+  - name: fct_forecast_scorecard_daily
+    description: >
+      Module 7 FE-3. Each daily forecast (backtest or live; LightGBM, LSTM, CAMS or
+      persistence) with the observed PM2.5 of its target day and the persistence value.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [forecast_set, model, city_code, issue_date, lead_day]}
+    columns:
+      - name: model
+        data_tests:
+          - accepted_values: {arguments: {values: [lightgbm, lstm, cams, persistence]}}
+      - name: lead_day
+        description: 1 = next day (24 h ahead), 2 = the day after (48 h ahead).
+        data_tests:
+          - accepted_values: {arguments: {values: [1, 2], quote: false}}
+      - name: predicted_pm25
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 2000}}
+
+  - name: fct_forecast_scorecard
+    description: >
+      Module 7 FE-3/FE-4. MAE, RMSE, bias and skill versus persistence per forecast set,
+      model, city (or ALL), season (or All year) and lead day.
+    data_tests:
+      - unique_combination:
+          arguments: {columns: [forecast_set, model, city_code, season, lead_day]}
+      - min_rows_where:
+          arguments: {condition: "forecast_set = 'backtest' and model = 'lightgbm' and city_code = 'ALL'", min_rows: 2}
+          description: The backtest must be present (both lead days).

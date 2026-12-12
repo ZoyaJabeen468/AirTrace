@@ -28,3 +28,21 @@ sources:
         description: OpenAQ ground-sensor PM2.5 per sensor and hour.
       - name: openaq_sensors
         description: OpenAQ PM2.5 sensors with location, provider and nearest monitored city.
+
+  - name: forecast
+    description: >
+      Module 7. Forecasts made by the Python models (airtrace.forecast). On BigQuery they are
+      loaded into `airtrace_silver` as forecast_backtest and forecast_issued.
+    schema: "{{ 'airtrace_silver' if target.type == 'bigquery' else 'main' }}"
+    tables:
+      - name: forecast_backtest
+        description: Walk-forward backtest forecasts (one row per model, city, issue day, lead day).
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var('AIRTRACE_DATA_DIR', 'data') }}/forecast/backtest/*.parquet')
+      - name: forecast_issued
+        description: Live forecasts issued by every pipeline run, kept forever (append-only).
+        meta:
+          external_location: >-
+            read_parquet('{{ env_var('AIRTRACE_DATA_DIR', 'data') }}/forecast/issued/**/*.parquet',
+            union_by_name = true)

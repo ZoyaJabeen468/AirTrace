@@ -29,7 +29,9 @@ jobs:
           java-version: "21"
 
       - name: Install project
-        run: pip install -e ".[dev,spark,warehouse]"
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu  # CPU-only build, ~200 MB not ~2 GB
+          pip install -e ".[dev,spark,warehouse,ml]"
 
       - name: Lint (ruff)
         run: |

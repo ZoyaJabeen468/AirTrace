@@ -1,14 +1,17 @@
 """AirTrace batch pipeline (Module 8): every batch step, in order, as one Airflow DAG.
 
-    check_keys -> collect_bronze -> pull_bronze -> build_silver -> push_silver
-                                                    build_silver -> dbt_build_duckdb
+    check_keys -> collect_bronze -> pull_lake -> build_silver -> push_silver
+                                                build_silver -> dbt_build_duckdb
     dbt_build_duckdb -> dbt_docs
-    dbt_build_duckdb -> load_bigquery -> dbt_build_bigquery
+    dbt_build_duckdb -> forecast_issue, forecast_backtest -> push_forecast
+                        forecast_issue, forecast_backtest -> load_bigquery -> dbt_build_bigquery
 
 * Each box is a task. An arrow means "only start after the previous task succeeded".
 * Network steps retry automatically (APIs and the lake sometimes fail for a minute).
 * dbt on DuckDB is a quality gate: if a data test fails, nothing is sent to BigQuery.
 * No GCP key configured -> the BigQuery tasks are SKIPPED (exit code 99), not failed.
+* The forecast backtest re-runs on Sundays only; other days it is skipped, and the
+  tasks after it use the trigger rule "none_failed" so a skip doesn't stop them.
 
 Airflow only orchestrates. The real work runs as `python -m airtrace...` commands in
 the project's own environment (AIRTRACE_PYTHON), so Airflow's many pinned
@@ -72,7 +75,13 @@ with DAG(
         execution_timeout=timedelta(minutes=45),
     )
 
-    pull_bronze = step("pull_bronze", f"{PY} -m airtrace.common.lake_sync pull bronze", retries=2)
+    pull_lake = step(
+        "pull_lake",
+        # Bronze to rebuild Silver; earlier forecasts so dbt can score them
+        f"{PY} -m airtrace.common.lake_sync pull bronze && "
+        f"{PY} -m airtrace.common.lake_sync pull forecast",
+        retries=2,
+    )
 
     build_silver = step(
         "build_silver",
@@ -88,17 +97,38 @@ with DAG(
         "dbt_docs", f"{PY} -m airtrace.warehouse.dbt_run docs generate --static", retries=0
     )
 
+    # Module 7: issue tomorrow's and the day after's forecasts on every run ...
+    forecast_issue = step("forecast_issue", f"{PY} -m airtrace.forecast.predict")
+
+    # ... and re-test the models on the past (walk-forward backtest) once a week
+    forecast_backtest = step(
+        "forecast_backtest",
+        'if [ "$(date -u +%u)" != "7" ] && [ -f data/forecast/backtest/predictions.parquet ]; '
+        'then echo "The backtest runs on Sundays"; exit 99; fi; '
+        f"{PY} -m airtrace.forecast.backtest",
+        execution_timeout=timedelta(minutes=60),
+    )
+
+    push_forecast = step(
+        "push_forecast",
+        f"{PY} -m airtrace.common.lake_sync push forecast",
+        retries=2,
+        trigger_rule="none_failed",  # run even when the weekly backtest was skipped
+    )
+
     load_bigquery = step(
         "load_bigquery",
         'if [ -z "${GCP_SA_KEYFILE:-}" ]; then echo "No GCP key: skipping BigQuery"; exit 99; fi; '
         f"{PY} -m airtrace.warehouse.load_bq",
         retries=2,
+        trigger_rule="none_failed",
     )
 
     dbt_build_bigquery = step(
         "dbt_build_bigquery", f"{PY} -m airtrace.warehouse.dbt_run build --target prod"
     )
 
-    check_keys >> collect_bronze >> pull_bronze >> build_silver >> [push_silver, dbt_build_duckdb]
-    dbt_build_duckdb >> [dbt_docs, load_bigquery]
-    load_bigquery >> dbt_build_bigquery
+    check_keys >> collect_bronze >> pull_lake >> build_silver >> [push_silver, dbt_build_duckdb]
+    dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]
+    [forecast_issue, forecast_backtest] >> push_forecast
+    [forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery

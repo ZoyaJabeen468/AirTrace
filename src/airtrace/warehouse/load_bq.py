@@ -41,6 +41,11 @@ TABLES = [
     "openaq_hourly",
     "openaq_sensors",
 ]
+# Module 7: the forecasts made in Python, scored by dbt next to everything else
+EXTRA_TABLES = {
+    "forecast_backtest": "forecast/backtest",
+    "forecast_issued": "forecast/issued",
+}
 DATASET = "airtrace_silver"
 LOCATION = "US"  # BigQuery sandbox default; dbt's prod target uses the same
 
@@ -77,11 +82,11 @@ def make_client(settings):
     return bigquery.Client(project=settings.require("gcp_project_id"), credentials=creds)
 
 
-def load_table(client, silver: Path, name: str, workdir: Path) -> int:
+def load_table(client, base: Path, name: str, workdir: Path, folder: Path | None = None) -> int:
     from google.cloud import bigquery
 
     local = workdir / f"{name}.parquet"
-    rows = combine_parquet(silver / name, local)
+    rows = combine_parquet(folder or base / name, local)
     job_config = bigquery.LoadJobConfig(
         source_format=bigquery.SourceFormat.PARQUET,
         write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
@@ -96,12 +101,15 @@ def load_table(client, silver: Path, name: str, workdir: Path) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--tables", nargs="+", default=TABLES, choices=TABLES)
+    every = TABLES + list(EXTRA_TABLES)
+    parser.add_argument("--tables", nargs="+", default=every, choices=every)
     args = parser.parse_args(argv)
 
     settings = get_settings()
     silver = settings.data_dir / "silver"
-    missing = [t for t in args.tables if not (silver / t).exists()]
+    folders = {t: silver / t for t in TABLES}
+    folders.update({t: settings.data_dir / sub for t, sub in EXTRA_TABLES.items()})
+    missing = [t for t in args.tables if not folders[t].exists()]
     if missing:
         log.error("Silver tables not found: %s. Build Silver first.", ", ".join(missing))
         return 1
@@ -118,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
         for name in args.tables:
             t0 = time.monotonic()
             try:
-                rows = load_table(client, silver, name, Path(tmp))
+                rows = load_table(client, silver, name, Path(tmp), folders[name])
                 log.info("%-22s %10s rows loaded (%.0fs)", name, f"{rows:,}", time.monotonic() - t0)
             except Exception as exc:  # keep loading the other tables
                 failed.append(name)

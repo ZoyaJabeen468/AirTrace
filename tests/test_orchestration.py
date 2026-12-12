@@ -71,11 +71,12 @@ def test_batch_dag_declares_every_step_in_order():
     src = (DAGS / "airtrace_batch.py").read_text(encoding="utf-8")
     ast.parse(src)
     assert (
-        "check_keys >> collect_bronze >> pull_bronze >> build_silver >> "
+        "check_keys >> collect_bronze >> pull_lake >> build_silver >> "
         "[push_silver, dbt_build_duckdb]"
     ) in src
-    assert "dbt_build_duckdb >> [dbt_docs, load_bigquery]" in src
-    assert "load_bigquery >> dbt_build_bigquery" in src
+    assert "dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]" in src
+    assert "[forecast_issue, forecast_backtest] >> push_forecast" in src
+    assert "[forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery" in src
 
 
 def test_a_service_outage_does_not_fail_the_key_check(monkeypatch, capsys):

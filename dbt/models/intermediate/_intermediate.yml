@@ -42,3 +42,15 @@ models:
       - name: smoke_weight
         data_tests:
           - value_between: {arguments: {min_value: 0}}
+  - name: int_city_truth_daily
+    description: >
+      Module 7. Daily observed PM2.5 per city: the Module 5 best truth averaged over the
+      local day, kept only with 18+ hours.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+
+  - name: int_cams_forecast_daily
+    description: >
+      Module 7. Latest CAMS forecast issued each local day, averaged per target day (lead 1-2).
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, issue_date, target_date]}}
