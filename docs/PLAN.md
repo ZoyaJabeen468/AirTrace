@@ -63,7 +63,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 | 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ✅ |
 | 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order ✅ · FE-2 retries + run status ✅ · FE-3 CI ✅ | ✅ |
 | 7 | **M7 Forecasting & Forecast Scorecard** | FE-1 store forecasts (CAMS + ours, append-only) ✅ · FE-2 LightGBM + LSTM, walk-forward backtest ✅ · FE-3 vs persistence (MAE/RMSE) ✅ · FE-4 by city/season/horizon ✅ | ✅ |
-| 8 | **M2 Real-Time Streaming & Alerts** | FE-1 Kafka topics · FE-2 rolling averages · FE-3 alert events · FE-4 Urdu/English Telegram | ⬜ |
+| 8 | **M2 Real-Time Streaming & Alerts** | FE-1 Kafka topics ✅ · FE-2 rolling averages ✅ · FE-3 alert events ✅ · FE-4 Urdu/English Telegram ✅ (dry-run until the bot secrets are set) | ✅ |
 | 9 | **M9 Dashboard & Open Data** | FE-1 map/rankings/trends · FE-2 fires/attribution/forecasts · FE-3 reliability + scorecard · FE-4 open dataset | ⬜ |
 
 **Why this order:**

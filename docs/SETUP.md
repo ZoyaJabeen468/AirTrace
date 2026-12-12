@@ -72,6 +72,30 @@ GitHub needs its own login to put tables into your BigQuery sandbox. That login 
 From the next "Build Silver + Gold" run, the workflow loads Silver into the `airtrace_silver`
 dataset and dbt builds `airtrace_staging`, `airtrace_intermediate` and `airtrace_gold` in BigQuery.
 
-## 6. GitHub Student Pack ✅
+## 6. Telegram alerts (Module 2, optional, about 5 minutes)
+
+Without these two secrets the alert bot runs in **dry-run** mode: it builds every message
+and measures latency, but sends nothing. To receive real alerts:
+
+1. In Telegram, open **@BotFather** (the blue tick one) → send `/newbot` → choose a name
+   (e.g. *AirTrace Alerts*) and a username ending in `bot`. BotFather replies with a
+   **token**. Treat it like a password: don't paste it in chat or commit it.
+2. Create a Telegram **channel** (e.g. *AirTrace Smog Alerts*), open its settings →
+   Administrators → add your bot as an admin (it only needs "Post messages").
+3. The chat ID of a public channel is its username, e.g. `@airtrace_alerts`.
+4. Save both as GitHub secrets (in PowerShell, from the project folder):
+
+   ```powershell
+   gh secret set TELEGRAM_BOT_TOKEN
+   ```
+
+   ```powershell
+   gh secret set TELEGRAM_CHAT_ID
+   ```
+
+   Each command asks you to paste the value; it isn't shown or saved in history.
+5. Run **Actions → Streaming (Kafka + Spark) → Run workflow**. Alerts arrive in the channel.
+
+## 7. GitHub Student Pack ✅
 
 Active until **1 December 2027**. It gives GitHub Pro: 180 Codespaces core-hours and 20 GB of Codespaces storage per month. Always **stop** a Codespace when you finish (it also auto-stops after 30 minutes idle), so hours aren't wasted.

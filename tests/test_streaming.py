@@ -38,6 +38,19 @@ def test_alerts_fire_on_rises_not_on_every_batch():
     assert s.decide("KHI", 70, T0) == "alert"  # cities are independent
 
 
+def test_hovering_at_the_threshold_does_not_flap():
+    # First streaming run: Abbottabad got "alert" at 56 and "all clear" at 55, 5 s apart.
+    s = AlertState()
+    assert s.decide("ABT", 56, T0) == "alert"
+    assert s.decide("ABT", 55, T0 + timedelta(seconds=5)) is None  # within 10 %: same level
+    assert s.decide("ABT", 51, T0 + timedelta(minutes=1)) is None
+    assert s.decide("ABT", 49, T0 + timedelta(minutes=2)) == "all_clear"  # clearly better
+    s2 = AlertState()
+    s2.decide("LHE", 130, T0)  # Very unhealthy (from 125.5)
+    assert s2.decide("LHE", 120, T0 + timedelta(minutes=1)) is None  # 120 > 113: holds
+    assert s2.decide("LHE", 140, T0 + timedelta(minutes=2)) is None  # no repeat alert
+
+
 def test_state_survives_a_restart():
     s = AlertState()
     s.decide("LHE", 150, T0)

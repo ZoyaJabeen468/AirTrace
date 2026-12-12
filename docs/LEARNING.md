@@ -710,3 +710,60 @@ My first quick check gave different errors from the dbt scorecard (persistence 1
 3. *MAE or RMSE?* "Both. MAE is the typical miss and easy to explain. RMSE punishes big misses, which matter most on smog days. LightGBM improves both."
 4. *Why did the LSTM lose to LightGBM?* "About 9,000 labelled days is small for a neural network. Trees handle missing values and mixed features natively and need little tuning. I kept the LSTM because the comparison itself is a result."
 5. *How would you improve it?* "Add weather forecasts for the target day (wind, rain, boundary layer), correct CAMS's bias and use its forecast as a feature, train on hourly data, and forecast all 20 cities using nearby cities' sensors."
+
+---
+
+## Module 2: Real-Time Streaming & Alerts
+
+**In one sentence:** readings flow through **Kafka** as they happen. **Spark Structured Streaming** keeps rolling 15-minute and 1-hour averages per city, raises an **alert event** when the air crosses an EPA danger level, and a bot turns each alert into an **Urdu + English** message with practical advice, in about **7 seconds**.
+
+### The four features
+
+| Feature | How it works | Where |
+|---|---|---|
+| **FE-1** live + simulated readings → Kafka | Live: Open-Meteo's current PM2.5 for all 20 cities (one request every 5 min) → topic `airtrace.readings.live`. Simulated: 3 virtual street sensors per city, a reading every 5 s, drifting around the live value → `airtrace.readings.sim`. A `--smog CITY:SECONDS` switch starts a fake smog episode to test the whole path | `streaming/producer.py`, `kafka_io.py` |
+| **FE-2** rolling averages | Spark reads both topics, parses the JSON and computes per-city **sliding windows** on event time: 15 min (updated every minute) and 1 hour (every 5 min), with a watermark. Every update → topic `airtrace.rolling` (+ Parquet) | `streaming/stream_job.py` |
+| **FE-3** threshold breaches → alerts topic | Every 5-second micro-batch, each city's trailing 15-min average is checked against EPA levels (Unhealthy 55.5, Very unhealthy 125.5, Hazardous 225.5). New alerts → topic `airtrace.alerts` | `stream_job.py`, `alerts.py` |
+| **FE-4** Urdu + English bot | A Kafka consumer reads `airtrace.alerts` and sends one message per alert, **Urdu first, then English**, with advice per level, via the Telegram Bot API (dry-run without its secrets). It records the latency | `streaming/alert_bot.py`, `report.py` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Kafka** | A durable, ordered message log. Producers append messages; consumers read at their own pace and Kafka remembers how far each **consumer group** has read |
+| **Topic / partition / key** | A topic is a named stream. It is split into partitions for parallelism. Messages with the same **key** (here the city) always go to the same partition, so each city stays in order |
+| **Producer / consumer** | Writer / reader of a topic. Ours: the reading producer, Spark (consumer + producer), the bot (consumer) |
+| **Batch vs streaming** | Batch = process yesterday's pile of data at once. Streaming = process each piece within seconds of its arrival |
+| **Micro-batch** | Spark Structured Streaming collects what arrived in the last 5 seconds and processes it as a tiny batch. Same DataFrame code as batch |
+| **Event time vs processing time** | When the reading was *measured* vs when Spark *saw* it. Windows use event time, so a late message still lands in the right window |
+| **Sliding window** | "Last 15 minutes", recomputed every minute: 10:00–10:15, 10:01–10:16, … (a *tumbling* window would not overlap) |
+| **Watermark** | How long Spark waits for late data before forgetting a window. Bounds memory. Ours is 70 min because live readings carry the model's hourly timestamp |
+| **Output mode `update`** | Only windows that changed in this micro-batch are emitted |
+| **`foreachBatch`** | Run normal batch code on each micro-batch: here write to Kafka and Parquet and apply the alert rules |
+| **Checkpoint** | Spark saves its progress (Kafka offsets, window state), so a restarted job continues where it stopped |
+| **Hysteresis** | A level must fall 10 % below its threshold before it counts as dropped, so a value hovering on the line doesn't flip alert / all-clear every few seconds |
+| **End-to-end latency** | Time from a reading entering Kafka to the message being delivered (BO-4: under 60 s) |
+
+### First run (GitHub Actions, Kafka 4.3.2 as a service container)
+
+- **8,700 readings** in 12 minutes (60 live + 8,640 simulated), **78,900** rolling-window updates.
+- **19 alerts**: on 12 Dec, 16 cities were really at Unhealthy or worse in the first batch (it's smog season). The simulated Lahore episode escalated in order: Unhealthy (93) → Very unhealthy (127) → Hazardous (226).
+- **Latency: median 7.5 s, max 7.6 s**, so **BO-4 is met** with a big margin. Most of it is the 5-second trigger interval.
+- **Flaw found:** Abbottabad hovered at 55–56 µg/m³ and got "alert" then "all clear" 5 seconds apart. Fixed with **hysteresis**, plus a unit test.
+
+### Decisions you can defend
+
+1. **Kafka in a GitHub Actions service container, on demand.** An always-on broker needs a paid server. Streaming runs as a demo or test (with a latency report), and the batch pipeline keeps everything else fresh. `docker-compose.yml` runs the same broker in a Codespace.
+2. **Simulated sensors next to real data.** Real readings update hourly at best, too slow to show streaming. The simulator anchors on the live values and can inject a smog episode, so the alert path is tested end to end every time.
+3. **The 15-minute average for alerts, not single readings:** one spike from one sensor shouldn't alarm a city. It's stricter than the official 24-hour average on purpose (an early warning).
+4. **Alert on rises, cool-down for repeats, hysteresis for drops:** useful alerts without spam.
+5. **The same Spark functions run on batch data in unit tests**, so the window logic is tested without Kafka.
+6. **Urdu first:** most people affected read Urdu. The footer says it is not an official advisory (Chapter 1 scope).
+
+### Interview questions
+
+1. *Why Kafka between the producer and Spark?* "It decouples them. Producers don't wait for Spark, Spark can restart and continue from its checkpointed offsets, and several consumers (Spark, a dashboard) can read the same stream."
+2. *Event time vs processing time?* "Windows use when a reading was measured. If a message arrives late, it still counts in the right 15 minutes, as long as it's within the watermark."
+3. *What is a watermark for?* "Spark can't keep every window open forever. The watermark says how late data may be; older windows are finalised and their state freed."
+4. *How do you avoid alert spam?* "Alert only when the level rises, repeat the same level only after 3 hours, and use hysteresis so a value on the line doesn't flap. I found the flapping in the first real run."
+5. *How did you measure latency?* "Each reading carries `produced_at`. The alert carries the newest `produced_at` of its window. The bot subtracts that from the delivery time: median 7.5 s against a 60 s target."

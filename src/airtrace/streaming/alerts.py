@@ -7,6 +7,10 @@ an early warning should fire while a smog episode is building, not a day later.
 To avoid spamming subscribers, a city is alerted when its level RISES. The same level is
 repeated only after a cool-down, and an "all clear" is sent when the air falls back below
 the alert levels.
+
+Hysteresis: a level only counts as "dropped" once PM2.5 is 10 % below that level's lower
+bound. Without it, a value hovering at 55-56 µg/m³ flips between "alert" and "all clear"
+every few seconds (seen in the first streaming run: Abbottabad, 56 then 55).
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ LEVELS = [
 ]
 ALERT_FROM = 3  # alerts start at "Unhealthy"
 COOLDOWN = timedelta(hours=3)
+HYSTERESIS = 0.9  # must fall 10 % below a level's lower bound to leave it
 
 ADVICE_EN = {
     3: "Limit time outdoors. Wear an N95 mask outside. Keep windows closed.",
@@ -62,6 +67,8 @@ class AlertState:
         """'alert', 'all_clear' or None (nothing new to say)."""
         level = level_of(pm25)
         previous = self.last_level.get(city, 0)
+        if level < previous and pm25 >= LEVELS[previous][1] * HYSTERESIS:
+            level = previous  # just under the line: not a real improvement yet
         kind = None
         if level >= ALERT_FROM:
             stale = now - self.last_sent.get(city, datetime.min.replace(tzinfo=now.tzinfo))
