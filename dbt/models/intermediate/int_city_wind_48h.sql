@@ -1,3 +1,7 @@
+-- Saved as a table: it is reused by several models and tests, and as a view BigQuery
+-- re-ran the whole join for each of them (tests timed out after 10 minutes).
+{{ config(materialized='table') }}
+
 -- The wind at each city over the 48 hours ending at the end of each local day
 -- (that day and the day before): the "transport window" smoke could arrive in.
 --

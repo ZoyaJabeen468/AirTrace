@@ -1,3 +1,7 @@
+-- Saved as a table: it is reused by several models and tests, and as a view BigQuery
+-- re-ran the whole join for each of them (tests timed out after 10 minutes).
+{{ config(materialized='table') }}
+
 -- Module 6 FE-2: which fires were UPWIND of each city in the previous 24-48 hours.
 --
 -- A fire detected on local day F can affect the city on day F (it burned within the last
