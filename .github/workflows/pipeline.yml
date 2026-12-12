@@ -61,6 +61,7 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          HF_OPEN_REPO: ${{ vars.HF_OPEN_REPO }}  # public open-data repo; empty = don't publish
           HF_HUB_DISABLE_PROGRESS_BARS: "1"
         # the next step decides success or failure from the recorded task states
         run: '"$AF/airflow" dags test airtrace_batch || echo "::warning::dags test exited $?"'
@@ -87,6 +88,17 @@ jobs:
         with:
           name: airflow-logs
           path: ${{ env.AIRFLOW_HOME }}/logs
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload the open dataset's card
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-data-card
+          path: |
+            data/open/README.md
+            data/open/metadata.json
           retention-days: 14
           if-no-files-found: ignore
 

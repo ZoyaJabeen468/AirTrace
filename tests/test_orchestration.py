@@ -77,6 +77,7 @@ def test_batch_dag_declares_every_step_in_order():
     assert "dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]" in src
     assert "[forecast_issue, forecast_backtest] >> push_forecast" in src
     assert "[forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery" in src
+    assert "[forecast_issue, forecast_backtest] >> export_open_data >> publish_open_data" in src
 
 
 def test_a_service_outage_does_not_fail_the_key_check(monkeypatch, capsys):

@@ -96,6 +96,39 @@ and measures latency, but sends nothing. To receive real alerts:
    Each command asks you to paste the value; it isn't shown or saved in history.
 5. Run **Actions → Streaming (Kafka + Spark) → Run workflow**. Alerts arrive in the channel.
 
-## 7. GitHub Student Pack ✅
+## 7. Publish the open dataset and the dashboard (Module 9, about 10 minutes)
+
+Until you do this, the pipeline still builds the open dataset every run (`data/open/`),
+but the **publish** task is skipped, and the dashboard only runs on your laptop:
+
+```powershell
+.venv\Scripts\python -m streamlit run dashboard/app.py
+```
+
+Making the data public is your decision. It contains only public-source data (no keys,
+no personal data), but once public, others can copy it.
+
+1. **Public dataset repo.** On huggingface.co → **New dataset** → name `airtrace-open` →
+   **Public** → Create. (Keep `airtrace-lake` private: it is the working lake.)
+2. **Tell the pipeline its name** (a GitHub *variable*, not a secret, because it is public):
+
+   ```powershell
+   gh variable set HF_OPEN_REPO --body "ZoyaJabeen/airtrace-open"
+   ```
+
+   The next pipeline run uploads every table + the dataset card (`README.md`) in one
+   commit. Your existing `HF_TOKEN` secret needs **write** access to this repo too.
+3. **Dashboard.** Go to share.streamlit.io → sign in with GitHub → **Create app** →
+   repository `ZoyaJabeen468/AirTrace`, branch `main`, file `dashboard/app.py`.
+   Under **Advanced settings → Secrets** paste:
+
+   ```toml
+   AIRTRACE_DATA_URL = "https://huggingface.co/datasets/ZoyaJabeen/airtrace-open/resolve/main"
+   ```
+
+   Deploy. The app reads the public files, so it needs no token, and it refreshes by
+   itself (cached 1 hour) after every pipeline run.
+
+## 8. GitHub Student Pack ✅
 
 Active until **1 December 2027**. It gives GitHub Pro: 180 Codespaces core-hours and 20 GB of Codespaces storage per month. Always **stop** a Codespace when you finish (it also auto-stops after 30 minutes idle), so hours aren't wasted.

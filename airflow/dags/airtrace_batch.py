@@ -128,7 +128,22 @@ with DAG(
         "dbt_build_bigquery", f"{PY} -m airtrace.warehouse.dbt_run build --target prod"
     )
 
+    # Module 9: export Gold as the open dataset (what the dashboard reads) and publish it.
+    # Publishing is skipped (exit 99) until the HF_OPEN_REPO variable names a public repo.
+    export_open_data = step(
+        "export_open_data",
+        f"{PY} -m airtrace.publish.open_data export",
+        retries=0,
+        trigger_rule="none_failed",
+    )
+    publish_open_data = step(
+        "publish_open_data",
+        f"{PY} -m airtrace.publish.open_data push",
+        retries=2,
+    )
+
     check_keys >> collect_bronze >> pull_lake >> build_silver >> [push_silver, dbt_build_duckdb]
     dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]
     [forecast_issue, forecast_backtest] >> push_forecast
     [forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery
+    [forecast_issue, forecast_backtest] >> export_open_data >> publish_open_data

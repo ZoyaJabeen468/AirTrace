@@ -767,3 +767,63 @@ My first quick check gave different errors from the dbt scorecard (persistence 1
 3. *What is a watermark for?* "Spark can't keep every window open forever. The watermark says how late data may be; older windows are finalised and their state freed."
 4. *How do you avoid alert spam?* "Alert only when the level rises, repeat the same level only after 3 hours, and use hysteresis so a value on the line doesn't flap. I found the flapping in the first real run."
 5. *How did you measure latency?* "Each reading carries `produced_at`. The alert carries the newest `produced_at` of its window. The bot subtracts that from the delivery time: median 7.5 s against a 60 s target."
+
+## Module 9: Dashboard & Open Data
+
+**In one sentence:** every pipeline run exports the Gold tables as a documented **open
+dataset** (Parquet + CSV + a dataset card), and a **Streamlit** dashboard reads *exactly
+those files*, so what people see on the website is what they can download.
+
+### The four features
+
+| Feature | What you see | Where |
+|---|---|---|
+| **FE-1** map, rankings, trends | **Overview** tab: a map of the 20 cities coloured by EPA category, a ranking table (English + Urdu names, today and 7-day average), and a trend chart per city with the CAMS model and ground sensors over the EPA colour bands | `dashboard/app.py` |
+| **FE-2** fires, attribution, forecasts | **Fires & smoke**: 14 days of satellite fire hotspots, today's attribution score per city, a 120-day score history, and the seasonal finding. **Forecasts**: tomorrow's and the day after's PM2.5 from LightGBM, LSTM and CAMS side by side | `app.py` |
+| **FE-3** reliability + scorecard | **Data reliability**: this month's score for reference monitors, low-cost sensors and CAMS, per city, and how far CAMS reads below the sensors. **Forecasts → Scorecard**: error of every model vs persistence, by season and city | `app.py` |
+| **FE-4** open dataset | 13 tables, ~33 MB: Parquet for all, CSV for the smaller ones. `README.md` is a Hugging Face **dataset card**: every table and column with type and description, sources, licences, last refresh time. **Open data** tab links to every file | `publish/open_data.py`, DAG tasks `export_open_data` → `publish_open_data` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Streamlit** | A Python library that turns a script into a web app. Every click re-runs the script top to bottom; `st.cache_data` stops it re-downloading data each time |
+| **Streamlit Community Cloud** | Free hosting: point it at a GitHub repo and a file, it installs `requirements.txt` and gives a public URL. No server to manage |
+| **Serving layer** | The part of a data platform that users touch (dashboards, files, APIs). Here: the open dataset + the dashboard on top of it |
+| **Dataset card** | The README of a dataset on Hugging Face: what it is, how it was made, licence, columns. The YAML at the top lets HF show a table preview for each file |
+| **Data contract (light)** | The published column names, types and meanings are a promise to users. Changing them silently breaks someone's notebook |
+| **Single source of documentation** | Column descriptions are written once in dbt's YAML and copied into the dataset card from `manifest.json`, so the two can't disagree |
+| **Parquet vs CSV** | Parquet: compressed, typed, columnar, ~6× smaller here (city_daily: 1.1 MB vs 6.6 MB). CSV: opens in Excel. We give both where the file is small |
+| **Atomic publish** | `upload_folder(delete_patterns="**")` replaces every file in **one** commit, so nobody ever downloads half-old, half-new tables |
+| **Attribution / licence** | CAMS, ERA5, OpenAQ and FIRMS data are free but must be credited (CC BY 4.0). Re-publishing means passing that credit on |
+
+### What the first version showed (data of 11 Dec 2026)
+
+- **11 of 20 cities Unhealthy or worse**; Faisalabad the worst at **110 µg/m³**, the median city **4×** the WHO daily guideline.
+- **4,266 fire detections** in the last 14 days, mostly Punjab.
+- Forecasts for 12–13 Dec from all three models side by side (ours for the 11 cities with ground sensors, CAMS for all 20).
+- **Two dashboard problems caught by looking at it, not by tests:**
+  - CAMS issues its forecast a day later than our models, so a "per lead day" table was half empty. Fixed by lining models up by the **day being forecast**.
+  - Reference monitors stopped reporting in Feb 2026, so "this month" showed a blank. It now shows their **last month with data**, labelled.
+
+### Decisions you can defend
+
+- **The dashboard reads the open files, not the warehouse.** One source of truth for the site and the download; the app needs no credentials; it works even when BigQuery is off.
+- **Hugging Face for the open data.** Free, versioned, built for datasets, readable by pandas/DuckDB straight from a URL. The private lake and the public dataset are separate repos, so working files never leak.
+- **Publishing is opt-in.** The export runs on every pipeline run; publishing waits for one variable (`HF_OPEN_REPO`). Making data public is a human decision.
+- **Colour is never alone.** Every EPA colour on the map also appears as a category name (tooltip, table), so colour-blind users lose nothing.
+- **Honest labels.** The site says "not an official advisory", gives units and time zone, and the scorecard compares every model against the simplest baseline.
+
+### Interview questions
+
+1. *Why does the dashboard read exported files instead of querying BigQuery?*
+   One source of truth for the site and the download; no credentials in the app; no query cost; the site keeps working if the warehouse is down. The trade-off: data is as fresh as the last pipeline run (twice a day), which is fine for daily air quality.
+2. *How do you keep documentation in sync with the data?*
+   Descriptions live once in dbt YAML. The export reads dbt's `manifest.json` and writes them into the dataset card, and the types come from the exported files themselves.
+3. *What can go wrong when you publish a dataset that others use?*
+   Renamed or retyped columns break users (so treat columns as a contract), half-updated files (so publish atomically), and missing licence credit (so cite every source).
+4. *Why both Parquet and CSV?*
+   Parquet is typed, compressed and fast for analysts. CSV opens anywhere, for journalists and students. CSV is skipped for the hourly tables (764,000 rows), where it would be many times bigger than the 16 MB Parquet file.
+5. *How would you scale this to many users?*
+   Static files on a CDN-backed hub already scale. Next steps: partition big tables by month, add a small API (DuckDB over Parquet), and pre-aggregate what the site shows.
+

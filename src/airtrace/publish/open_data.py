@@ -1,0 +1,282 @@
+"""Export the Gold layer as a documented open dataset (Module 9 FE-4).
+
+    python -m airtrace.publish.open_data export        # -> data/open/ (files + README.md)
+    python -m airtrace.publish.open_data push          # data/open/ -> HF_OPEN_REPO
+
+* Every table is written as Parquet (fast, typed); the smaller ones also as CSV, which
+  opens in Excel.
+* README.md is a Hugging Face "dataset card": what each table is, every column with
+  its type and description (taken from the dbt docs, so documentation is written once),
+  sources and licences, and when the data was last refreshed.
+* `push` replaces the files in the public repo in one commit. The repo itself is
+  created only with --create (making data public is a deliberate decision).
+
+The dashboard (dashboard/app.py) reads these same files, so the website and the
+download are always identical.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from airtrace.common.config import PROJECT_ROOT, get_settings
+from airtrace.common.logging import get_logger
+
+log = get_logger("open_data")
+
+G = "airtrace_gold"
+# file name -> (dbt model it comes from, SQL, also write CSV?)
+TABLES: dict[str, tuple[str | None, str, bool]] = {
+    "cities": ("dim_city", f"select * from {G}.dim_city order by city_code", True),
+    "sensors": ("dim_sensor", f"select * from {G}.dim_sensor order by sensor_id", True),
+    "city_daily": (
+        "fct_city_daily",
+        f"select * from {G}.fct_city_daily order by city_code, local_date",
+        True,
+    ),
+    "city_hourly": (
+        "fct_city_hourly",
+        f"select * from {G}.fct_city_hourly order by city_code, ts_utc",
+        False,
+    ),
+    "sensor_daily": (
+        "fct_sensor_daily",
+        f"select * from {G}.fct_sensor_daily order by sensor_id, local_date",
+        False,
+    ),
+    "fire_attribution_daily": (
+        "fct_fire_attribution_daily",
+        f"select * from {G}.fct_fire_attribution_daily order by city_code, local_date",
+        True,
+    ),
+    "attribution_vs_pm25": (
+        "fct_attribution_vs_pm25",
+        f"select * from {G}.fct_attribution_vs_pm25 order by city_code, season",
+        True,
+    ),
+    "source_reliability": (
+        "fct_source_reliability",
+        f"select * from {G}.fct_source_reliability order by city_code, month, source_id",
+        True,
+    ),
+    "source_comparison_hourly": (
+        "fct_source_comparison_hourly",
+        f"select * from {G}.fct_source_comparison_hourly order by city_code, ts_utc",
+        False,
+    ),
+    "forecast_scorecard": (
+        "fct_forecast_scorecard",
+        f"select * from {G}.fct_forecast_scorecard "
+        "order by forecast_set, model, city_code, season, lead_day",
+        True,
+    ),
+    "forecast_scorecard_daily": (
+        "fct_forecast_scorecard_daily",
+        f"select * from {G}.fct_forecast_scorecard_daily "
+        "order by forecast_set, model, city_code, issue_date, lead_day",
+        True,
+    ),
+    # the newest forecasts of every model (ours and CAMS) for the coming days
+    "forecasts_latest": (
+        None,
+        """
+        with ours as (
+            select model, city_code, cast(issue_date as date) as issue_date,
+                   cast(target_date as date) as target_date, lead_day, predicted_pm25,
+                   row_number() over (partition by model, city_code, lead_day
+                                      order by issue_date desc, issued_at_utc desc) as rn
+            from read_parquet('{data}/forecast/issued/**/*.parquet', union_by_name = true)
+        ),
+        cams as (
+            select 'cams' as model, city_code, issue_date, target_date, lead_day,
+                   predicted_pm25,
+                   row_number() over (partition by city_code, target_date
+                                      order by issue_date desc) as rn
+            from airtrace_intermediate.int_cams_forecast_daily
+            -- CAMS issues a day later than our models, so keep its newest forecast for
+            -- every day from our oldest target onwards: then all models share target days
+            where target_date >= (select min(target_date) from ours where rn = 1)
+        )
+        select model, city_code, issue_date, target_date, lead_day,
+               round(predicted_pm25, 1) as predicted_pm25
+        from ours where rn = 1
+        union all
+        select model, city_code, issue_date, target_date, lead_day,
+               round(predicted_pm25, 1)
+        from cams where rn = 1
+        order by city_code, lead_day, model
+        """,
+        True,
+    ),
+    # fire detections of the last 14 days (for the hotspot map)
+    "fires_recent": (
+        "stg_fires",
+        """
+        select fire_id, acq_ts_utc, lat, lon, frp_mw, confidence, instrument, daynight
+        from airtrace_staging.stg_fires
+        where acq_ts_utc >= (select max(acq_ts_utc) from airtrace_staging.stg_fires)
+                            - interval 14 day
+        order by acq_ts_utc
+        """,
+        True,
+    ),
+}
+
+EXTRA_DOCS = {
+    "forecasts_latest": "The newest forecast of each model (LightGBM, LSTM, CAMS) per city "
+    "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³.",
+    "fires_recent": "Satellite fire detections (NASA FIRMS, VIIRS + MODIS) of the last 14 days.",
+}
+
+LICENCE_NOTE = (Path(__file__).parent / "licences.md").read_text(encoding="utf-8")
+
+
+def _con(data: Path):
+    import duckdb
+
+    con = duckdb.connect(str(data / "warehouse.duckdb"), read_only=True)
+    con.execute("SET TimeZone = 'UTC'")  # local dates are computed in UTC+5 by dbt
+    return con
+
+
+def export(data: Path, out: Path) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*"):
+        if old.is_file():
+            old.unlink()
+    meta = {"refreshed_at_utc": datetime.now(UTC).isoformat(timespec="seconds"), "tables": {}}
+    with _con(data) as con:
+        for name, (_, sql, csv) in TABLES.items():
+            if name == "forecasts_latest" and not any(
+                (data / "forecast/issued").rglob("*.parquet")
+            ):
+                log.warning("No issued forecasts in %s yet: skipping %s", data, name)
+                continue
+            rel = con.sql(sql.format(data=data.as_posix()))
+            rel.write_parquet(str(out / f"{name}.parquet"), compression="zstd")
+            if csv:
+                rel.write_csv(str(out / f"{name}.csv"))
+            cols = [[c, str(t)] for c, t in zip(rel.columns, rel.types, strict=True)]
+            path = (out / f"{name}.parquet").as_posix()
+            rows = con.execute(f"select count(*) from read_parquet('{path}')").fetchall()[0][0]
+            meta["tables"][name] = {"rows": rows, "columns": cols, "csv": csv}
+            log.info("%-26s %10s rows", name, f"{rows:,}")
+    (out / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    return meta
+
+
+def dbt_docs(manifest_path: Path) -> dict[str, dict]:
+    """Model and column descriptions from dbt's manifest.json, by model name."""
+    if not manifest_path.exists():
+        return {}
+    nodes = json.loads(manifest_path.read_text(encoding="utf-8"))["nodes"]
+    return {
+        n["name"]: {
+            "description": " ".join(n.get("description", "").split()),
+            "columns": {
+                c: " ".join(v.get("description", "").split()) for c, v in n["columns"].items()
+            },
+        }
+        for n in nodes.values()
+        if n["resource_type"] == "model"
+    }
+
+
+def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
+    configs = "\n".join(
+        f"  - config_name: {t}\n    data_files: {t}.parquet" for t in meta["tables"]
+    )
+    parts = [
+        "---",
+        "license: cc-by-4.0",
+        "language: [en, ur]",
+        "pretty_name: AirTrace Pakistan air quality",
+        "tags: [air-quality, pm2.5, pakistan, smog, wildfires, forecasting]",
+        "configs:",
+        configs,
+        "---",
+        "",
+        "# AirTrace: open air quality data for Pakistan",
+        "",
+        "Hourly and daily PM2.5 for 20 Pakistani cities with weather, satellite fires, "
+        "ground-sensor reliability scores, wind-aware fire attribution and next-day "
+        "forecasts. Rebuilt automatically twice a day by the "
+        "[AirTrace pipeline](https://github.com/ZoyaJabeen468/AirTrace).",
+        "",
+        f"**Last refreshed:** {meta['refreshed_at_utc']} (UTC). "
+        "Times are UTC (`ts_utc`); `local_date` is Pakistan time (UTC+5). "
+        "PM2.5 is in µg/m³.",
+        "",
+        "## Quick start",
+        "",
+        "```python",
+        "import pandas as pd",
+        "url = 'https://huggingface.co/datasets/<this-repo>/resolve/main/city_daily.parquet'",
+        "df = pd.read_parquet(url)",
+        "```",
+        "",
+        "## Tables",
+        "",
+        "| Table | Rows | Formats | What it is |",
+        "|---|---|---|---|",
+    ]
+    for name, t in meta["tables"].items():
+        model = TABLES[name][0]
+        desc = EXTRA_DOCS.get(name) or docs.get(model or "", {}).get("description", "")
+        fmts = "Parquet, CSV" if t["csv"] else "Parquet"
+        parts.append(f"| `{name}` | {t['rows']:,} | {fmts} | {desc} |")
+    parts += ["", "## Columns", ""]
+    for name, t in meta["tables"].items():
+        cols = docs.get(TABLES[name][0] or "", {}).get("columns", {})
+        parts += [f"### `{name}`", "", "| Column | Type | Description |", "|---|---|---|"]
+        parts += [f"| `{c}` | {typ} | {cols.get(c, '')} |" for c, typ in t["columns"]]
+        parts.append("")
+    parts.append(LICENCE_NOTE)
+    return "\n".join(parts)
+
+
+def push(out: Path, repo: str, token: str, create: bool = False) -> None:
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=token)
+    if create:
+        api.create_repo(repo, repo_type="dataset", private=False, exist_ok=True)
+    api.upload_folder(
+        repo_id=repo,
+        repo_type="dataset",
+        folder_path=out,
+        delete_patterns="**",  # one commit: old files out, new files in
+        commit_message=f"Refresh {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
+    )
+    log.info("Published %s to https://huggingface.co/datasets/%s", out, repo)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=["export", "push"])
+    parser.add_argument("--create", action="store_true", help="create the public repo")
+    args = parser.parse_args(argv)
+
+    s = get_settings()
+    out = s.data_dir / "open"
+    if args.action == "export":
+        meta = export(s.data_dir, out)
+        docs = dbt_docs(PROJECT_ROOT / "dbt" / "target" / "manifest.json")
+        (out / "README.md").write_text(dataset_card(meta, docs), encoding="utf-8")
+        return 0
+    import os
+
+    repo = os.environ.get("HF_OPEN_REPO", "").strip()
+    if not repo:
+        log.warning("HF_OPEN_REPO is not set: nothing published")
+        return 99  # Airflow treats exit code 99 as "skipped"
+    push(out, repo, s.require("hf_token"), create=args.create)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
