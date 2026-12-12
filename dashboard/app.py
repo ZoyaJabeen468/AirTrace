@@ -15,6 +15,7 @@ import pydeck as pdk
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
+from loader import download_link, metadata, readme, table  # noqa: E402
 from style import (  # noqa: E402
     CAT_COLORS,
     CAT_NAMES,
@@ -24,8 +25,6 @@ from style import (  # noqa: E402
     category_bands,
     color_of,
 )
-
-from data import download_link, metadata, readme, table  # noqa: E402
 
 st.set_page_config(page_title="AirTrace · Pakistan air quality", page_icon="🌫️", layout="wide")
 
