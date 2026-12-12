@@ -1,0 +1,14 @@
+# Module 2: a single-node Kafka broker for the streaming demo.
+# Use it in a GitHub Codespace (or any Linux machine with Docker):
+#   docker compose up -d
+#   pip install -e ".[spark,streaming]"
+#   python -m airtrace.streaming.kafka_io            # create the topics
+#   python -m airtrace.streaming.stream_job &         # Spark: rolling averages + alerts
+#   python -m airtrace.streaming.alert_bot &          # Urdu/English messages
+#   python -m airtrace.streaming.producer --smog LHE:120
+# GitHub Actions runs the same steps in .github/workflows/streaming.yml.
+services:
+  kafka:
+    image: apache/kafka:4.3.2 # KRaft mode: no ZooKeeper needed
+    ports:
+      - "9092:9092"

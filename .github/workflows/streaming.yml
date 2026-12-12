@@ -1,0 +1,114 @@
+# Module 2: real-time streaming, end to end, on a fresh Linux machine.
+#
+#   Kafka broker (service container)
+#   producer   -> airtrace.readings.live / airtrace.readings.sim
+#   Spark      -> rolling 15-min / 1-hour averages -> airtrace.rolling
+#              -> threshold breaches               -> airtrace.alerts
+#   alert bot  -> Urdu + English messages (Telegram if its secrets are set, else dry run)
+#   report     -> latency from reading to message (BO-4: under 60 s)
+#
+# Streaming runs on demand (a demo or test), not 24/7: an always-on broker would need a
+# paid server. The batch pipeline keeps everything else up to date.
+name: Streaming (Kafka + Spark)
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long the producer runs (minutes)
+        default: "12"
+      smog_city:
+        description: City where a simulated smog episode starts after 2 minutes
+        default: "LHE"
+
+permissions:
+  contents: read
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      kafka:
+        image: apache/kafka:4.3.2
+        ports:
+          - 9092:9092
+    env:
+      KAFKA_BOOTSTRAP: localhost:9092
+      TZ: UTC
+      MINUTES: ${{ inputs.minutes || '12' }}
+      SMOG_CITY: ${{ inputs.smog_city || 'LHE' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project (Spark + Kafka client)
+        run: pip install -e ".[spark,streaming]"
+
+      - name: Wait for Kafka and create the topics
+        run: |
+          for i in $(seq 1 30); do
+            python -m airtrace.streaming.kafka_io && exit 0
+            echo "Kafka not ready yet ($i)"; sleep 4
+          done
+          exit 1
+
+      - name: Start the Spark streaming job (background)
+        run: |
+          RUN=$(( MINUTES * 60 + 120 ))
+          nohup python -m airtrace.streaming.stream_job --run-seconds $RUN > stream.log 2>&1 &
+          echo $! > stream.pid
+          for i in $(seq 1 90); do
+            grep -q "STREAM READY" stream.log && { echo "Spark is streaming"; exit 0; }
+            kill -0 "$(cat stream.pid)" 2>/dev/null || { cat stream.log; exit 1; }
+            sleep 4
+          done
+          cat stream.log; exit 1
+
+      - name: Start the alert bot (background)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          RUN=$(( MINUTES * 60 + 150 ))
+          nohup python -m airtrace.streaming.alert_bot --run-seconds $RUN > bot.log 2>&1 &
+          echo $! > bot.pid
+          for i in $(seq 1 30); do grep -q "BOT READY" bot.log && exit 0; sleep 2; done
+          cat bot.log; exit 1
+
+      - name: Produce live + simulated readings
+        run: python -m airtrace.streaming.producer --minutes "$MINUTES" --smog "$SMOG_CITY:120"
+
+      - name: Let Spark and the bot finish
+        run: |
+          for p in stream bot; do
+            while kill -0 "$(cat $p.pid)" 2>/dev/null; do sleep 5; done
+          done
+          echo "---- Spark ----"; grep -E "ALERT|ERROR|rolling_|Exception" stream.log | tail -40 || true
+          echo "---- Bot ----"; tail -60 bot.log
+
+      - name: Report (latency vs the 60 s target)
+        if: always()
+        run: python -m airtrace.streaming.report --expect-alert
+
+      - name: Upload logs and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streaming-run
+          path: |
+            stream.log
+            bot.log
+            data/stream/alerts_sent.jsonl
+            data/stream/rolling
+          retention-days: 14
+          if-no-files-found: ignore

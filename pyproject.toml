@@ -31,6 +31,11 @@ warehouse = [
     "google-cloud-bigquery>=3.20",
     "pyarrow>=15",
 ]
+# Module 2 streaming: Kafka client (pure Python). Spark's Kafka connector is downloaded
+# by Spark itself (spark.jars.packages).
+streaming = [
+    "kafka-python>=2.2",
+]
 # Module 7 forecasting. On Linux install the CPU-only torch first, otherwise pip fetches
 # the ~2 GB CUDA build:  pip install torch --index-url https://download.pytorch.org/whl/cpu
 ml = [
