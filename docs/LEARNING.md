@@ -586,3 +586,48 @@ On **12 Dec 2026**, OpenAQ renamed its location fields from camelCase to snake_c
 3. *Does your score predict pollution?* "Across cities in fire season, yes (r ≈ 0.5). Day to day within one city, only weakly (r ≈ 0.06), because weather dominates and in peak season there are upwind fires almost every day. I report both, honestly."
 4. *What is a confounder here?* "Winter. Fire season coincides with temperature inversions and low wind, which raise PM2.5 on their own. That's why I also test against the day-to-day change, not just the level."
 5. *How would you improve it?* "Use real back-trajectories (HYSPLIT), add rain washout and boundary-layer height, and train a model where the score is one feature next to weather, which is Module 7."
+
+---
+
+## Module 8: Orchestration & Monitoring
+
+**In one sentence:** one **Airflow DAG** now describes the whole batch pipeline: which steps exist, in what order, how often to retry. Every run leaves a **status record**, and every code change is checked by **CI**.
+
+### The three features
+
+| Feature | How it works | Where |
+|---|---|---|
+| **FE-1** DAG in the right order | `airtrace_batch` has 9 tasks: check_keys → collect_bronze → pull_bronze → build_silver → (push_silver, dbt_build_duckdb) → (dbt_docs, load_bigquery → dbt_build_bigquery) | `airflow/dags/airtrace_batch.py` |
+| **FE-2** retries + run status | Every task retries once, waiting longer each time (exponential backoff); network tasks retry twice (collect waits 5 min). After each run, `record_run.py` reads Airflow's database and saves every task's state, tries and duration as JSON in the lake (`runs/pipeline/`) and as a table in the GitHub job summary. A CI check proves retries work: a task fails on purpose on try 1 and must succeed on try 2 | `airflow/record_run.py`, `airtrace_retry_check.py` |
+| **FE-3** CI on every change | Every push (any branch) and pull request runs ruff, pytest, the dbt parse check and the Airflow checks (DAGs import, retry test) | `.github/workflows/ci.yml` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Orchestration** | Deciding *what runs when, in which order, and what happens on failure*. The orchestrator doesn't do the work itself; it directs it, like a conductor |
+| **DAG** (directed acyclic graph) | The pipeline as boxes and arrows. "Directed" = arrows have a direction; "acyclic" = no loops, so it always finishes |
+| **Task / operator** | A task is one box. An operator is the kind of box: `BashOperator` runs a shell command |
+| **`>>`** | Airflow's arrow: `a >> b` means "b starts only after a succeeded" |
+| **Retry with exponential backoff** | Try again after 1 min, then 2, then 4…: gives a busy API time to recover |
+| **Trigger rule / upstream_failed** | If a task fails, the tasks after it are marked `upstream_failed` and don't run, so no half-finished data is published |
+| **Skip (exit code 99)** | Without a BigQuery key, `load_bigquery` exits 99, which Airflow treats as *skipped* (grey), not failed (red) |
+| **Quality gate** | dbt on DuckDB must pass all tests *before* anything goes to BigQuery |
+| **Idempotent** | Running a task twice gives the same result. Our steps rebuild or overwrite instead of appending, so a retry can't create duplicates |
+| **Metadata database** | Where Airflow stores every run, task state and try count. Here it's a throw-away SQLite file, so we copy the status out to the lake after every run |
+| **CI** (continuous integration) | Automatic checks on every code change, so a broken change is caught within minutes |
+
+### Why Airflow runs on GitHub Actions (a design decision to defend)
+
+- Airflow needs Linux, and an always-on Airflow server costs money. Instead, **GitHub Actions is the clock and the machine** (a free 4-CPU / 16 GB Linux runner, twice a day), and **Airflow is the brain**: `airflow dags test airtrace_batch` runs one complete DAG run inside the job.
+- The same DAG file runs unchanged under a full Airflow scheduler + web UI (e.g. in a Codespace) for a demo.
+- **Airflow lives in its own virtual environment.** Airflow pins hundreds of package versions; Spark and dbt need others. Tasks call the project with `$AIRTRACE_PYTHON -m airtrace...`, so they can never break each other. This is the same idea as Airflow's `ExternalPythonOperator` or running tasks in containers.
+- **Trade-off:** no permanent Airflow UI or history database. That's why FE-2 saves each run record to the lake.
+
+### Interview questions
+
+1. *What is a DAG and why acyclic?* "A graph of tasks with arrows for dependencies. Acyclic means no loops, so Airflow can always work out an order and the run is guaranteed to end."
+2. *How do you handle a flaky API?* "Retries with exponential backoff at task level, plus retries inside the collector for single requests. The collect task also re-fetches 3 days back, so a missed run loses nothing. All steps are idempotent, so retrying is safe."
+3. *How do you know your retries actually work?* "CI runs a small DAG whose task fails on purpose on the first try, then checks Airflow recorded 2 tries and success."
+4. *Airflow vs cron?* "Cron only starts things on time. Airflow knows dependencies, retries, skips, timeouts and history, and shows them in one place. Here cron (GitHub's schedule) starts Airflow, and Airflow does the rest."
+5. *Why separate environments for Airflow and the project?* "Dependency conflicts. Airflow pins its dependencies with a constraints file; dbt and Spark have their own. Separate venvs mean upgrading one can't break the other."

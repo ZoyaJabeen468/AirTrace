@@ -5,6 +5,10 @@ Run:  .venv\\Scripts\\python -m airtrace.check_keys
 Each check makes one tiny request to the real service and reports OK / FAIL.
 Error messages are kept generic on purpose: an exception can contain the
 request URL, and for FIRMS the key is part of the URL.
+
+A service that is DOWN (HTTP 5xx, 429 or no connection) is only a warning: it says
+nothing about the key, and the collector already copes with one source failing.
+Only a missing or rejected key fails the check (exit code 1).
 """
 
 from __future__ import annotations
@@ -19,11 +23,18 @@ from airtrace.common.config import get_settings
 TIMEOUT = 20
 
 
+class ServiceDown(RuntimeError):
+    """The service didn't answer properly; the key may still be fine."""
+
+
 def _get(url: str, **kwargs) -> requests.Response:
     try:
-        return requests.get(url, timeout=TIMEOUT, **kwargs)
+        r = requests.get(url, timeout=TIMEOUT, **kwargs)
     except requests.RequestException as exc:  # never echo the URL (may hold a key)
-        raise RuntimeError(f"network error ({type(exc).__name__})") from None
+        raise ServiceDown(f"network error ({type(exc).__name__})") from None
+    if r.status_code >= 500 or r.status_code == 429:
+        raise ServiceDown(f"service unavailable (HTTP {r.status_code})")
+    return r
 
 
 def check_open_meteo(_settings) -> str:
@@ -105,14 +116,22 @@ CHECKS = [
 
 def main() -> int:
     settings = get_settings()
-    failures = 0
+    failures = down = 0
     for name, check in CHECKS:
         try:
             print(f"  OK    {name:<13} {check(settings)}")
+        except ServiceDown as exc:
+            down += 1
+            print(f"  WARN  {name:<13} {exc}; key not checked, continuing")
         except Exception as exc:  # report and keep checking the others
             failures += 1
             print(f"  FAIL  {name:<13} {exc}")
-    print("\nAll keys work." if not failures else f"\n{failures} check(s) failed.")
+    if failures:
+        print(f"\n{failures} check(s) failed.")
+    elif down:
+        print(f"\nNo key problems; {down} service(s) unavailable right now.")
+    else:
+        print("\nAll keys work.")
     return 1 if failures else 0
 
 

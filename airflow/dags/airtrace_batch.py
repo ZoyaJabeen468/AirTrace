@@ -61,11 +61,12 @@ with DAG(
     tags=["airtrace", "batch"],
     doc_md=__doc__,
 ) as dag:
-    check_keys = step("check_keys", f"{PY} -m airtrace.check_keys", retries=0)
+    # Fails only for a missing/rejected key; a source that is down is just a warning
+    check_keys = step("check_keys", f"{PY} -m airtrace.check_keys")
 
     collect_bronze = step(
         "collect_bronze",
-        f"{PY} -m airtrace.ingestion.run --storage hf",
+        f"{PY} -m airtrace.ingestion.run --storage hf --allow-partial",
         retries=2,  # public APIs: rate limits and timeouts are common
         retry_delay=timedelta(minutes=5),
         execution_timeout=timedelta(minutes=45),

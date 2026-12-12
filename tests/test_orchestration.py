@@ -76,3 +76,37 @@ def test_batch_dag_declares_every_step_in_order():
     ) in src
     assert "dbt_build_duckdb >> [dbt_docs, load_bigquery]" in src
     assert "load_bigquery >> dbt_build_bigquery" in src
+
+
+def test_a_service_outage_does_not_fail_the_key_check(monkeypatch, capsys):
+    # Found in the first Airflow run: OpenAQ returned HTTP 500 and check_keys
+    # blocked the whole pipeline. An outage says nothing about the key.
+    from airtrace import check_keys
+
+    def down(_settings):
+        raise check_keys.ServiceDown("service unavailable (HTTP 500)")
+
+    def rejected(_settings):
+        raise RuntimeError("key rejected (HTTP 401)")
+
+    monkeypatch.setattr(check_keys, "get_settings", lambda: None)
+    monkeypatch.setattr(check_keys, "CHECKS", [("OpenAQ", down)])
+    assert check_keys.main() == 0
+    assert "WARN  OpenAQ" in capsys.readouterr().out
+
+    monkeypatch.setattr(check_keys, "CHECKS", [("OpenAQ", down), ("FIRMS", rejected)])
+    assert check_keys.main() == 1
+
+
+def test_server_errors_become_service_down(monkeypatch):
+    import pytest
+    import requests
+
+    from airtrace import check_keys
+
+    class R:
+        status_code = 503
+
+    monkeypatch.setattr(requests, "get", lambda *a, **k: R())
+    with pytest.raises(check_keys.ServiceDown):
+        check_keys._get("https://example.invalid")

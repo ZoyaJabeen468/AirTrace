@@ -119,6 +119,11 @@ def main(argv: list[str] | None = None) -> int:
         "--sources", nargs="+", choices=sorted(COLLECTORS), default=list(COLLECTORS)
     )
     parser.add_argument("--storage", choices=["local", "hf"], help="override STORAGE_BACKEND")
+    parser.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="exit 0 if at least one source worked (the pipeline goes on with what it has)",
+    )
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -132,7 +137,22 @@ def main(argv: list[str] | None = None) -> int:
     log.info("Run started: %d source(s) -> %s", len(args.sources), storage.describe())
     manifest = run(args.sources, storage, ctx)
     log.info("Run %s finished: %s", manifest["run_id"], manifest["status"])
-    return 0 if manifest["status"] == "ok" else 1
+    return exit_code(manifest, args.allow_partial)
+
+
+def exit_code(manifest: dict, allow_partial: bool = False) -> int:
+    """0 = all sources ok; 1 = failure. With allow_partial, only "every source failed"
+    is a failure: one API being down shouldn't stop Silver/Gold from refreshing."""
+    failed = [s["source"] for s in manifest["sources"] if s["status"] != "ok"]
+    if not failed:
+        return 0
+    if allow_partial and len(failed) < len(manifest["sources"]):
+        msg = f"Sources failed this run: {', '.join(failed)} (continuing with the others)"
+        log.warning(msg)
+        if os.getenv("GITHUB_ACTIONS"):
+            print(f"::warning::{msg}")  # shows as a yellow note on the GitHub run
+        return 0
+    return 1
 
 
 if __name__ == "__main__":

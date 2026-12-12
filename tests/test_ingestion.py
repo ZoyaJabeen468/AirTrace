@@ -225,3 +225,15 @@ def test_openaq_second_pass_recovers_temporary_failure(tmp_path):
     assert hours.meta["sensors_failed"] == 0 and hours.records == 2
     doc = json.loads(hours.data)
     assert doc["response"][0]["retried"] is True
+
+
+def test_partial_failure_exit_code():
+    from airtrace.ingestion.run import exit_code
+
+    def m(*statuses):
+        return {"sources": [{"source": f"s{i}", "status": st} for i, st in enumerate(statuses)]}
+
+    assert exit_code(m("ok", "ok")) == 0
+    assert exit_code(m("ok", "failed")) == 1  # strict by default
+    assert exit_code(m("ok", "failed"), allow_partial=True) == 0  # one API down: go on
+    assert exit_code(m("failed", "failed"), allow_partial=True) == 1  # nothing worked
