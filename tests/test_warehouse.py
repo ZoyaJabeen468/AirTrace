@@ -29,6 +29,16 @@ def test_combine_parquet_merges_partitions_and_skips_markers(tmp_path):
     assert table.num_rows == 5 and table.column_names == ["city_code", "pm2_5"]
 
 
+def test_combine_parquet_writes_microsecond_timestamps(tmp_path):
+    d = tmp_path / "t"
+    d.mkdir()
+    ts = pa.array([1_700_000_000_123_456_789], type=pa.timestamp("ns", tz="UTC"))
+    pq.write_table(pa.table({"ts_utc": ts}), d / "part-0.parquet")
+    out = tmp_path / "one.parquet"
+    load_bq.combine_parquet(d, out)
+    assert pq.read_schema(out).field("ts_utc").type == pa.timestamp("us", tz="UTC")
+
+
 class FakeJob:
     def result(self):
         return None

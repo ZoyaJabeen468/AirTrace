@@ -56,6 +56,8 @@ def get_spark(app: str = "airtrace-silver", cores: str = "*", memory: str = "4g"
         .config("spark.ui.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
         .config("spark.driver.maxResultSize", "2g")
+        # Standard Parquet timestamps (not the legacy INT96) that BigQuery and DuckDB read
+        .config("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
         .config("spark.sql.parquet.compression.codec", "zstd")
         .getOrCreate()
     )

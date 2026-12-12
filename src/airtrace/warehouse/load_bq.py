@@ -53,7 +53,15 @@ def combine_parquet(table_dir: Path, out_file: Path) -> int:
     """
     dataset = ds.dataset(table_dir, format="parquet")  # skips _SUCCESS and .crc files
     rows = 0
-    with pq.ParquetWriter(out_file, dataset.schema, compression="zstd") as writer:
+    # BigQuery reads microsecond timestamps as TIMESTAMP, but nanosecond ones as plain
+    # INT64 numbers, so times are always written in microseconds.
+    with pq.ParquetWriter(
+        out_file,
+        dataset.schema,
+        compression="zstd",
+        coerce_timestamps="us",
+        allow_truncated_timestamps=True,
+    ) as writer:
         for batch in dataset.to_batches(batch_size=200_000):
             writer.write_batch(batch)
             rows += batch.num_rows
