@@ -35,3 +35,4 @@ airflow/logs/
 .DS_Store
 Thumbs.db
 ~$*.docx
+dbt/.user.yml
