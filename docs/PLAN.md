@@ -60,7 +60,7 @@ Legend: ✅ done · 🔄 in progress · ⬜ not started
 | 2 | **M3 Distributed Data Processing** (Spark → Silver) | FE-1 clean/units/types · FE-2 dedup + missing hours · FE-3 fire–city geospatial join · FE-4 Parquet Silver | ✅ |
 | 3 | **M4 Data Warehouse & Transformation** (dbt → Gold) | FE-1 load to BigQuery ✅ · FE-2 staging/intermediate/Gold models ✅ · FE-3 docs + lineage ✅ | ✅ |
 | 4 | **M5 Data Quality & Source Reconciliation** | FE-1 56 dbt tests ✅ · FE-2 cross-source comparison ✅ · FE-3 stuck/missing/outlier detection ✅ · FE-4 reliability score ✅ | ✅ |
-| 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ⬜ |
+| 5 | **M6 Wind-Aware Fire Attribution** | FE-1 fires within 50/100/300 km · FE-2 upwind fires (24–48 h) · FE-3 daily attribution score · FE-4 score vs next-day PM2.5 | ✅ |
 | 6 | **M8 Orchestration & Monitoring** (Airflow) | FE-1 DAGs in order · FE-2 retries + run status · FE-3 CI ✅ | 🔄 |
 | 7 | **M7 Forecasting & Forecast Scorecard** | FE-1 store forecasts ✅ (snapshots running) · FE-2 XGBoost + LSTM · FE-3 vs persistence (MAE/RMSE) · FE-4 by city/season/horizon | 🔄 |
 | 8 | **M2 Real-Time Streaming & Alerts** | FE-1 Kafka topics · FE-2 rolling averages · FE-3 alert events · FE-4 Urdu/English Telegram | ⬜ |

@@ -37,3 +37,16 @@
 {% macro local_hour(ts) -%}
   extract(hour from {{ local_ts(ts) }})
 {%- endmacro %}
+
+{#- A DATE shifted by n days, still a DATE on both engines. -#}
+{% macro add_days(d, n) -%}
+  {{ return(adapter.dispatch('add_days', 'airtrace')(d, n)) }}
+{%- endmacro %}
+
+{% macro default__add_days(d, n) -%}
+  cast({{ d }} + to_days(cast({{ n }} as integer)) as date)
+{%- endmacro %}
+
+{% macro bigquery__add_days(d, n) -%}
+  date_add({{ d }}, interval {{ n }} day)
+{%- endmacro %}

@@ -16,3 +16,29 @@ models:
       sensors by a robust median/MAD rule).
     data_tests:
       - unique_combination: {arguments: {columns: [sensor_id, ts_utc]}}
+  - name: int_city_wind_48h
+    description: >
+      Module 6. Vector-mean wind over the 48 hours ending at the end of each local day
+      (that day plus the day before), with a steadiness ratio (1 = constant direction).
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+    columns:
+      - name: wind_from_deg_48h
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 360}}
+      - name: wind_steadiness
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 1.000001}}
+
+  - name: int_fire_upwind
+    description: >
+      Module 6 FE-2. Each fire paired with the two target days it can affect (0 and 1 day
+      later), with the angle between the fire and the 48 h wind, an is_upwind flag and its
+      smoke weight (FRP x cos(angle) x exp(-distance / 100 km)).
+    columns:
+      - name: off_axis_deg
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 180}}
+      - name: smoke_weight
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}

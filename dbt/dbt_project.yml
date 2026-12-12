@@ -15,6 +15,9 @@ vars:
   outlier_mads: 4          # robust z-score limit vs the city's other sensors
   outlier_min_gap: 50      # ...and at least this far (µg/m³) from their median
   min_compared_hours: 72   # a reliability score needs at least 3 days of comparisons
+  # Module 6 fire attribution
+  upwind_cone_deg: 45      # a fire is upwind if the wind comes from within ±45° of it
+  smoke_decay_km: 100      # a fire's weight falls to 37% every 100 km (exp(-d/100))
 
 clean-targets: ["target", "dbt_packages"]
 

@@ -531,3 +531,58 @@ On **12 Dec 2026**, OpenAQ renamed its location fields from camelCase to snake_c
 3. *How is the reliability score built?* "20 % completeness, 20 % validity, 60 % agreement, per source, city and month. Agreement dominates because a source can be complete and still wrong. I raised it from 40 % after the model scored 'High' despite being off by about 50 %."
 4. *What's the difference between a code test and a data test?* "Code tests (pytest) check my logic on fixed examples. Data tests (dbt) check the real data on every run. The OpenAQ rename passed all code tests but was caught by a data test."
 5. *What happened when an upstream API changed?* Tell the OpenAQ story above: silent failure → caught by a data test → fixed both ways → made it fail loudly next time.
+
+---
+
+## Module 6: Wind-Aware Fire Attribution
+
+**In one sentence:** counting fires near a city isn't enough. Smoke only reaches the city if the **wind blows from the fire towards the city**, so AirTrace checks the wind for every fire and gives each city a daily **smoke attribution score**.
+
+### The four features
+
+| Feature | How it works | Where |
+|---|---|---|
+| **FE-1** fires within 50 / 100 / 300 km | Spark measures the distance and compass bearing from every city to every fire (haversine), done in M3/M4 | `stg_fire_city`, `int_fires_city_daily` |
+| **FE-2** upwind fires, previous 24–48 h | A fire seen on day F can affect the city on day F and day F+1. It counts as **upwind** if (1) the 48-hour mean wind comes from the fire's direction, within **±45°**, and (2) that wind could carry smoke that far in 48 h (distance ≤ speed × 48 h) | `int_city_wind_48h`, `int_fire_upwind` |
+| **FE-3** daily smoke attribution score | Each upwind fire adds a **smoke weight** = fire power (FRP, MW) × cos(angle off the wind) × e^(−distance/100 km). The day's sum is the **smoke load**. The **score (0–100)** is the load's percentile among all city-days with upwind fire. Bands: None / Low / Moderate / High / Severe | `fct_fire_attribution_daily` |
+| **FE-4** score vs next-day PM2.5 | Per city and season: correlation of ln(1 + load) with **tomorrow's** PM2.5, and with the **change** from today to tomorrow, plus average PM2.5 tomorrow on no-smoke vs high-smoke days | `fct_attribution_vs_pm25` |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Upwind / downwind** | Upwind = the side the wind comes *from*. Smoke travels downwind, so only upwind fires can send smoke to the city |
+| **Wind "from" direction** | Weather data gives where the wind comes FROM (a "north wind" blows from the north). So a fire is upwind when the wind's from-direction ≈ the bearing from the city to the fire |
+| **Vector averaging** | You can't average angles directly: the mean of 350° and 10° is north (0°), not south (180°). Turn each hour's wind into an arrow (u = east–west, v = north–south), average the arrows, turn the result back into an angle with `atan2` |
+| **Wind steadiness** | Length of the average arrow ÷ average speed. 1 = the wind kept one direction; near 0 = it kept changing (smoke direction is unclear) |
+| **FRP** (fire radiative power) | How much heat a fire gives off, measured by satellite. A rough stand-in for how much smoke it makes |
+| **Exponential decay** | The weight falls to 37 % every 100 km, so near fires matter more than far ones |
+| **Percentile score** | Score 90 = more upwind smoke than 90 % of the days that had any. Easy to explain, and no arbitrary units |
+| **Persistence** | Polluted today usually means polluted tomorrow. Comparing against tomorrow's **change** removes this |
+| **Confounder** | A third thing that drives both. Fire season (Oct–Nov) is also when winter inversions trap air, so fires and smog rise together even on days the wind blows the smoke away |
+
+### What the data says (honest results)
+
+- **Between cities, it works:** in rice-stubble season (Oct–Nov), across all cities, the smoke load correlates with next-day PM2.5 at **r = 0.52**. Average PM2.5 the next day is **34 µg/m³ with no upwind smoke vs 87 on High/Severe days**. The cities with the most upwind smoke (Kasur, Faisalabad, Lahore) are also the most polluted.
+- **Day to day within one city, it's weak:** average within-city r ≈ **0.06**. In Lahore in Oct–Nov, 301 of 305 days have *some* upwind fire, so the score barely separates days, and the weather (inversions, low wind) drives most daily change.
+- **Example:** Lahore, 1 Nov 2024: 1,483 upwind fires in 48 h with a north-westerly wind (300°, from Indian and Pakistani Punjab). PM2.5 jumped from 45 to 94 µg/m³ the next day.
+- **Limits:**
+  - The "truth" PM2.5 here is the CAMS model, which itself includes fire emissions.
+  - The straight-line wind is a simplification of real smoke paths (HYSPLIT trajectories would be better).
+  - Fires beyond 300 km are not counted.
+
+### Decisions you can defend
+
+1. **Straight-line wind rule instead of a full trajectory model:** free, fast, explainable SQL that runs on both DuckDB and BigQuery. Thresholds (±45°, 100 km decay) live in `dbt_project.yml` `vars` to tune.
+2. **48-hour vector mean wind:** matches the "previous 24–48 hours" requirement and smooths hour-to-hour noise.
+3. **Low-confidence fire detections left out:** they're often false alarms (hot roofs, sun glint).
+4. **Log scale for the correlation:** a few gigantic fire days would otherwise dominate.
+5. **Reporting both "level" and "change" correlations:** separates "fires happen in polluted season" from "fires made tomorrow worse".
+
+### Interview questions
+
+1. *How do you decide if a fire affected a city?* "It must be upwind: the 48-hour mean wind comes from within 45° of the fire's bearing, and the wind is fast enough to carry smoke that distance in 48 hours. Each upwind fire is weighted by its power, alignment and distance."
+2. *Why not just average the wind direction?* "Angles wrap around, so the average of 350° and 10° would come out as 180°. I average wind vectors instead and convert back with atan2."
+3. *Does your score predict pollution?* "Across cities in fire season, yes (r ≈ 0.5). Day to day within one city, only weakly (r ≈ 0.06), because weather dominates and in peak season there are upwind fires almost every day. I report both, honestly."
+4. *What is a confounder here?* "Winter. Fire season coincides with temperature inversions and low wind, which raise PM2.5 on their own. That's why I also test against the day-to-day change, not just the level."
+5. *How would you improve it?* "Use real back-trajectories (HYSPLIT), add rain washout and boundary-layer height, and train a model where the score is one feature next to weather, which is Module 7."

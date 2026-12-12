@@ -111,3 +111,32 @@ models:
       - name: reliability_band
         data_tests:
           - accepted_values: {arguments: {values: [High, Medium, Low, Not enough data]}}
+
+  - name: fct_fire_attribution_daily
+    description: >
+      Module 6 FE-3. Daily smoke attribution per city: fires in the last 48 h, how many were
+      upwind, their smoke load and a 0-100 attribution score (percentile of the smoke load
+      among all city-days with upwind fire), plus today's and tomorrow's PM2.5.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+    columns:
+      - name: attribution_score
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
+      - name: attribution_band
+        data_tests:
+          - accepted_values: {arguments: {values: [None, Low, Moderate, High, Severe]}}
+      - name: upwind_fires_48h
+        description: Never more than all fires within 300 km in the same 48 hours.
+
+  - name: fct_attribution_vs_pm25
+    description: >
+      Module 6 FE-4. Per city (and ALL) and season: correlation between ln(1 + smoke load)
+      and next-day PM2.5 (and its day-to-day change), and mean next-day PM2.5 by smoke band.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, season]}}
+    columns:
+      - name: corr_load_next_pm25
+        data_tests:
+          - value_between: {arguments: {min_value: -1, max_value: 1}}
