@@ -1,0 +1,97 @@
+# Module 8: the whole batch pipeline as ONE Airflow DAG (airflow/dags/airtrace_batch.py).
+#
+# GitHub Actions is the clock and the machine; Airflow decides the order, the retries
+# and records what happened. `airflow dags test` runs every task of one DAG run inside
+# this job, using a throw-away SQLite metadata database.
+#
+# After the run, the status of every task is written to the job summary and saved in
+# the lake (runs/pipeline/), and Airflow's task logs are uploaded as an artifact.
+name: Pipeline (Airflow)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lake-writer # never overlap with another job that writes the lake
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install project (Spark + dbt)
+        run: |
+          pip install -e ".[spark,warehouse]"
+          echo "AIRTRACE_PYTHON=$(which python)" >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/setup-airflow
+
+      - name: Write the BigQuery key to a temporary file (if the secret is set)
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+        run: |
+          if [ -n "$GCP_SA_KEY" ]; then
+            printf '%s' "$GCP_SA_KEY" > "$RUNNER_TEMP/gcp-sa.json"
+            echo "GCP_SA_KEYFILE=$RUNNER_TEMP/gcp-sa.json" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run the DAG (airflow dags test airtrace_batch)
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        # the next step decides success or failure from the recorded task states
+        run: '"$AF/airflow" dags test airtrace_batch || echo "::warning::dags test exited $?"'
+
+      - name: Remove the BigQuery key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gcp-sa.json"
+
+      - name: Record the status of every task
+        id: record
+        if: always()
+        run: '"$AF/python" airflow/record_run.py airtrace_batch'
+
+      - name: Save the run record in the lake (runs/pipeline/)
+        if: always() && hashFiles('data/runs/**') != ''
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_DATASET_REPO: ${{ secrets.HF_DATASET_REPO }}
+        run: python -m airtrace.common.lake_sync push runs
+
+      - name: Upload Airflow task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: airflow-logs
+          path: ${{ env.AIRFLOW_HOME }}/logs
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload dbt docs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: dbt/target/static_index.html
+          retention-days: 14
+          if-no-files-found: ignore

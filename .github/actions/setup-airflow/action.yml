@@ -1,0 +1,32 @@
+# Installs Apache Airflow in its OWN virtual environment and prepares a fresh metadata DB.
+# Airflow pins hundreds of packages; keeping it apart from the project (Spark, dbt) means
+# the two can never break each other. DAG tasks call the project via $AIRTRACE_PYTHON.
+name: Set up Airflow
+description: Airflow in a separate venv, SQLite metadata DB, DAGs from airflow/dags
+inputs:
+  airflow-version:
+    default: "3.4.1"
+runs:
+  using: composite
+  steps:
+    - name: Install Airflow (pinned with the official constraints file)
+      shell: bash
+      run: |
+        python -m venv "$RUNNER_TEMP/airflow-venv"
+        AF="$RUNNER_TEMP/airflow-venv/bin"
+        PYV=$(python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
+        "$AF/pip" install --quiet "apache-airflow==${{ inputs.airflow-version }}" \
+          apache-airflow-providers-standard \
+          --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${{ inputs.airflow-version }}/constraints-${PYV}.txt"
+        {
+          echo "AF=$AF"
+          echo "AIRFLOW_HOME=$RUNNER_TEMP/airflow"
+          echo "AIRFLOW__CORE__DAGS_FOLDER=$GITHUB_WORKSPACE/airflow/dags"
+          echo "AIRFLOW__CORE__LOAD_EXAMPLES=False"
+          echo "AIRTRACE_HOME=$GITHUB_WORKSPACE"
+        } >> "$GITHUB_ENV"
+    - name: Create the Airflow metadata database
+      shell: bash
+      run: |
+        "$AF/airflow" db migrate > /dev/null
+        "$AF/airflow" version

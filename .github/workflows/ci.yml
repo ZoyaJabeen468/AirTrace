@@ -42,3 +42,32 @@ jobs:
 
       - name: Check the dbt project compiles (no data needed)
         run: python -m airtrace.warehouse.dbt_run parse
+
+  # Module 8: the Airflow DAGs load without errors, and automatic retries really work.
+  airflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: ./.github/actions/setup-airflow
+
+      - name: DAGs import without errors
+        run: |
+          "$AF/airflow" dags list
+          errors=$("$AF/airflow" dags list-import-errors -o plain)
+          if [ -n "$errors" ] && ! echo "$errors" | grep -q "No data found"; then
+            echo "$errors"; exit 1
+          fi
+
+      - name: The batch DAG has every task, in the right order
+        run: '"$AF/airflow" tasks list airtrace_batch --tree || "$AF/airflow" tasks list airtrace_batch'
+
+      - name: A failing task is retried automatically (fails once, then succeeds)
+        run: |
+          "$AF/airflow" dags test airtrace_retry_check || true
+          "$AF/python" airflow/record_run.py airtrace_retry_check \
+            --out "$RUNNER_TEMP/runs" --expect-try flaky_step=2
