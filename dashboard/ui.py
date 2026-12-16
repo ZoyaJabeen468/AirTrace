@@ -157,7 +157,9 @@ CSS_UR = """
 [data-testid="stMarkdownContainer"] p, .aq-msg, .aq-hero p, .aq-card div, .aq-list li {
   line-height: 2.3;
 }
-.aq-card, .aq-card div, .aq-list li {font-family: 'Noto Nastaliq Urdu', 'Source Sans Pro', sans-serif;}
+.aq-card, .aq-card div, .aq-list li {
+  font-family: 'Noto Nastaliq Urdu', 'Source Sans Pro', sans-serif;
+}
 .aq-hero h1 {line-height: 2;}
 .aq-badge {line-height: 2.3; padding: 0 12px 2px 12px;}
 .aq-badge-big {line-height: 2.4;}
