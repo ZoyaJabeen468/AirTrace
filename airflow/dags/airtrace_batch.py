@@ -5,6 +5,8 @@
     dbt_build_duckdb -> dbt_docs
     dbt_build_duckdb -> forecast_issue, forecast_backtest -> push_forecast
                         forecast_issue, forecast_backtest -> load_bigquery -> dbt_build_bigquery
+                        forecast_issue, forecast_backtest -> export_open_data -> publish_open_data
+    push_silver, push_forecast, publish_open_data -> compact_repos (Sundays)
 
 * Each box is a task. An arrow means "only start after the previous task succeeded".
 * Network steps retry automatically (APIs and the lake sometimes fail for a minute).
@@ -144,8 +146,22 @@ with DAG(
         retries=2,
     )
 
+    # Fix 5: every run adds a commit and the Hub keeps every old file version. On Sundays,
+    # after all pushes, squash the history of the lake and of the open dataset (its monthly
+    # snapshot tags survive). Skipped (exit 99) on other days.
+    compact_repos = step(
+        "compact_repos",
+        'if [ "$(date -u +%u)" != "7" ]; then echo "Compaction runs on Sundays"; exit 99; fi; '
+        f"{PY} -m airtrace.common.lake_sync compact lake && "
+        f"({PY} -m airtrace.common.lake_sync compact open; rc=$?; "
+        '[ $rc -eq 0 ] || [ $rc -eq 99 ] || exit $rc)',
+        retries=1,
+        trigger_rule="none_failed",
+    )
+
     check_keys >> collect_bronze >> pull_lake >> build_silver >> [push_silver, dbt_build_duckdb]
     dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]
     [forecast_issue, forecast_backtest] >> push_forecast
     [forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery
     [forecast_issue, forecast_backtest] >> export_open_data >> publish_open_data
+    [push_silver, push_forecast, publish_open_data] >> compact_repos

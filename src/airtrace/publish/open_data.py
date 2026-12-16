@@ -285,6 +285,10 @@ def dataset_card(meta: dict, docs: dict[str, dict], sensors=None) -> str:
         "df = pd.read_parquet(url)",
         "```",
         "",
+        "Refreshed twice a day. Each month's first version is kept as a tag "
+        "(`snapshot-YYYY-MM`); to pin one, use `/resolve/snapshot-2026-12/` in the URL. "
+        "Older daily versions are not kept.",
+        "",
         "## Tables",
         "",
         "| Table | Rows | Formats | What it is |",
@@ -317,7 +321,7 @@ def push(out: Path, repo: str, token: str, create: bool = False) -> None:
     api = HfApi(token=token)
     if create:
         api.create_repo(repo, repo_type="dataset", private=False, exist_ok=True)
-    api.upload_folder(
+    commit = api.upload_folder(
         repo_id=repo,
         repo_type="dataset",
         folder_path=out,
@@ -325,6 +329,17 @@ def push(out: Path, repo: str, token: str, create: bool = False) -> None:
         commit_message=f"Refresh {datetime.now(UTC):%Y-%m-%d %H:%M} UTC",
     )
     log.info("Published %s to https://huggingface.co/datasets/%s", out, repo)
+    # Fix 5: the first publish of each month is tagged, so users can pin a version even
+    # after the weekly history squash (a tag keeps its commit).
+    tag = snapshot_tag(datetime.now(UTC))
+    tags = {t.name for t in api.list_repo_refs(repo, repo_type="dataset").tags}
+    if tag not in tags:
+        api.create_tag(repo, tag=tag, revision=commit.oid, repo_type="dataset")
+        log.info("Tagged this version as %s", tag)
+
+
+def snapshot_tag(when: datetime) -> str:
+    return f"snapshot-{when:%Y-%m}"
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -15,7 +15,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).parent))
 
 import nav  # noqa: E402
-from loader import metadata  # noqa: E402
+from loader import STALE_AFTER_HOURS, data_age_hours, metadata  # noqa: E402
 from ui import apply_theme, t  # noqa: E402
 from views import (  # noqa: E402
     alerts,
@@ -46,6 +46,7 @@ except Exception:  # the open dataset isn't reachable (not published yet, or a h
     st.stop()
 
 head, switch = st.columns([5, 1], vertical_alignment="center")
+age_h = data_age_hours(metadata()["refreshed_at_utc"])
 with head:
     # <bdi> keeps the date in its own left-to-right order inside Urdu text
     when = "<bdi dir='ltr'>" + metadata()["refreshed_at_utc"].replace("T", " ")[:16] + "</bdi>"
@@ -85,6 +86,8 @@ page = st.navigation(list(nav.PAGES.values()), position="top")
 with st.container(horizontal=True, key="mobile_nav"):
     for p in nav.PAGES.values():
         st.page_link(p, label=p.title, icon=p.icon)
+if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
+    st.warning(t("stale", hours=f"{age_h:.0f}"), icon="⏳")
 page.run()
 
 st.divider()

@@ -125,7 +125,7 @@ checked against data, tested, documented and deployed before the next.
 | 2 | Native-speaker review of Urdu text; doctor review of health advice | ⬜ (needs people) |
 | 3 | **Upwind smoke risk:** rename "fire attribution", measure what it adds beyond today's PM2.5, state its limits on the site; old tables deprecated until 31 Mar 2027 | ✅ 16 Dec 2026 |
 | 4 | **Licences:** each provider's licence recorded (seed), checked against OpenAQ every run (export stops on a change), unlicensed readings not republished per sensor, required Copernicus / Open-Meteo / OpenAQ / FIRMS notices in card and site | ✅ 16 Dec 2026 |
-| 5 | Incremental loads instead of full rebuilds; alert on stale data | ⬜ |
+| 5 | **Growth + freshness:** measured first (compute steady; storage and downloads grow); deterministic Silver files (unchanged partitions cost nothing), Bronze cached between runs, weekly history squash + monthly snapshot tags; freshness check every 3 h opens/closes a GitHub issue; dashboard warns when data is old | ✅ 16 Dec 2026 |
 | 6 | Turn on Telegram alerts | ⬜ (needs the bot) |
 | 7 | Forecasts: fix the LSTM (worse than persistence for day 1) or drop it | ⬜ |
 

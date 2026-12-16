@@ -1,0 +1,62 @@
+# Fix 5: is the public data fresh? Every 3 hours, check the open dataset (what users and
+# the dashboard see) and keep ONE GitHub issue labelled `stale-data` in step with it:
+# opened (GitHub e-mails you) when something is stale, updated while it stays stale,
+# closed when everything is fresh again. Needs no secrets: it reads public files only.
+name: Data freshness
+
+on:
+  schedule:
+    - cron: "40 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: freshness
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install (no Spark, no dbt)
+        run: pip install -e . pandas pyarrow requests
+
+      - name: Check the open dataset
+        id: check
+        env:
+          HF_OPEN_REPO: ${{ vars.HF_OPEN_REPO }}
+        run: |
+          set +e
+          python -m airtrace.orchestration.freshness --out "$RUNNER_TEMP"
+          echo "stale=$([ $? -eq 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/freshness.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open, update or close the stale-data issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STALE: ${{ steps.check.outputs.stale }}
+        run: |
+          gh label create stale-data --color B60205 \
+            --description "Opened and closed automatically by the freshness check" 2>/dev/null || true
+          issue=$(gh issue list --label stale-data --state open --json number -q '.[0].number')
+          body="$RUNNER_TEMP/freshness.md"
+          if [ "$STALE" = "true" ]; then
+            if [ -z "$issue" ]; then
+              gh issue create --label stale-data --title "Data is stale" --body-file "$body"
+            else
+              gh issue comment "$issue" --body-file "$body"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Fresh again: $(head -1 "$body")"
+          fi

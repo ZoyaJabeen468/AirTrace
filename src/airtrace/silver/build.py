@@ -18,6 +18,11 @@ Silver tables (Parquet, zstd-compressed, Hive-partitioned):
 The build is a **full rebuild**: Silver is recomputed from all of Bronze every
 time. At our size (a few million rows) that takes minutes, and it means Silver
 can never drift from Bronze. Fixing a bug is just "re-run the build".
+
+Fix 5 measured where the cost grows: not the compute (steady ~2.5-3.5 min) but
+storage and transfer. So the output is deterministic (see `write_parquet`): a
+partition whose rows did not change is byte-identical, and the lake keeps only
+what changed. Bronze is cached between runs, so only new Bronze is downloaded.
 """
 
 from __future__ import annotations
@@ -235,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.monotonic()
         df = df.cache()  # computed once, then reused for the checks and the write
         stats = profile(df, keys, tcol)
-        write_parquet(df, silver / name, parts)
+        write_parquet(df, silver / name, parts, sort_by=keys)
         df.unpersist()
         stats["seconds"] = round(time.monotonic() - t0, 1)
         manifest["tables"][name] = stats

@@ -50,6 +50,12 @@ STR: dict[str, tuple[str, str]] = {
     "no_data": ("No data", "ڈیٹا دستیاب نہیں"),
     "cams_model": ("CAMS model", "CAMS ماڈل"),
     "best_estimate": ("Best estimate", "بہترین اندازہ"),
+    "stale": (
+        "These numbers are **{hours} hours old**: the data normally updates twice a day, so "
+        "an update is overdue. Treat today's values with care.",
+        "یہ اعداد **{hours} گھنٹے پرانے** ہیں: ڈیٹا عام طور پر دن میں دو بار تازہ ہوتا ہے، اس لیے "
+        "تازہ کاری میں تاخیر ہے۔ آج کی قدروں کو احتیاط سے دیکھیں۔",
+    ),
     "source": ("Source", "ذریعہ"),
     "how_title": ("How these numbers are made", "یہ اعداد کیسے بنتے ہیں"),
     "how_text": (

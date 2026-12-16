@@ -120,3 +120,15 @@ def smoke_daily() -> pd.DataFrame:
         {"Moderate": "Elevated", "Severe": "Very high"}
     )
     return old
+
+
+# Same limit as airtrace.orchestration.freshness: two missed pipeline runs in a row.
+STALE_AFTER_HOURS = 26
+
+
+def data_age_hours(refreshed_at_utc: str, now=None) -> float:
+    from datetime import UTC, datetime
+
+    then = datetime.fromisoformat(refreshed_at_utc)
+    then = then if then.tzinfo else then.replace(tzinfo=UTC)
+    return ((now or datetime.now(UTC)) - then).total_seconds() / 3600

@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# It also saves delivered alerts to the lake, so it shares the "one writer at a time" group
+# with the pipeline (Fix 5: the weekly history squash must never run during a push).
+concurrency:
+  group: lake-writer
+  cancel-in-progress: false
+
 jobs:
   stream:
     runs-on: ubuntu-latest

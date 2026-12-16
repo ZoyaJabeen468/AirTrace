@@ -45,6 +45,18 @@ jobs:
 
       - uses: ./.github/actions/setup-airflow
 
+      # Fix 5: Bronze files never change once written, so keep them between runs. The pull
+      # then downloads only files added since (snapshot_download skips files whose stored
+      # metadata matches). The key changes every run so the cache is saved each time.
+      - name: Restore Bronze from the previous run
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/bronze
+            data/.cache/huggingface/download/bronze
+          key: bronze-${{ github.run_id }}
+          restore-keys: bronze-
+
       - name: Write the BigQuery key to a temporary file (if the secret is set)
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}

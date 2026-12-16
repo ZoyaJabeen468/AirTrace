@@ -63,20 +63,37 @@ def get_spark(app: str = "airtrace-silver", cores: str = "*", memory: str = "4g"
     )
 
 
-def write_parquet(df: DataFrame, path: Path | str, partition_by: list[str] | None = None) -> int:
-    """Write `df` as a Parquet dataset (replacing it). Returns the row count."""
+def write_parquet(
+    df: DataFrame,
+    path: Path | str,
+    partition_by: list[str] | None = None,
+    sort_by: list[str] | None = None,
+) -> int:
+    """Write `df` as a Parquet dataset (replacing it). Returns the row count.
+
+    The output is **deterministic** (Fix 5): one file per partition, rows sorted by
+    `sort_by`, stable file names. The same rows always give byte-identical files, so when
+    Silver is pushed to the lake, partitions that did not change (e.g. past years) are
+    recognised by their hash and cost no new storage or upload.
+    """
     path = Path(path)
     if path.exists():
         shutil.rmtree(path)
 
     if not ON_WINDOWS or os.environ.get("HADOOP_HOME"):
-        writer = df.write.mode("overwrite")
+        out = df.repartition(*partition_by) if partition_by else df.coalesce(1)
+        out = out.sortWithinPartitions(*(partition_by or []), *(sort_by or []))
+        writer = out.write.mode("overwrite")
         if partition_by:
             writer = writer.partitionBy(*partition_by)
         writer.parquet(str(path))
+        stable_names(path)
         return df.count()
 
     import pyarrow.dataset as ds
+
+    if sort_by:
+        df = df.sortWithinPartitions(*sort_by)
 
     # toArrow() copies data into this Python process (the "driver"), so a big
     # table is written one partition value at a time to keep memory bounded.
@@ -108,3 +125,14 @@ def write_parquet(df: DataFrame, path: Path | str, partition_by: list[str] | Non
             file_options=options,
         )
     return rows
+
+
+def stable_names(path: Path) -> None:
+    """Rename Spark's part-00003-<random id>.c000.zstd.parquet files to part-00000.parquet,
+    part-00001.parquet ... in each folder, so file names don't change between builds."""
+    folders = {f.parent for f in path.rglob("part-*.parquet")}
+    for folder in folders:
+        for i, f in enumerate(sorted(folder.glob("part-*.parquet"))):
+            f.rename(folder / f"part-{i:05d}.parquet")
+    for junk in [*path.rglob("*.crc"), *path.rglob("_SUCCESS")]:
+        junk.unlink()

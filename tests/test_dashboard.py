@@ -113,3 +113,16 @@ def test_every_smoke_band_has_an_urdu_name_and_none_reuses_an_epa_name():
     assert set(i18n.BANDS_UR) == set(bands)
     epa = {c[0] for c in style.CATEGORIES}
     assert not set(bands) & epa, "a smoke band must not look like an air-quality category"
+
+
+def test_data_age_and_stale_limit_match_the_freshness_check():
+    from datetime import UTC, datetime
+
+    import loader
+
+    from airtrace.orchestration import freshness
+
+    now = datetime(2026, 12, 16, 12, tzinfo=UTC)
+    assert loader.data_age_hours("2026-12-15T10:00:00+00:00", now) == 26
+    assert loader.data_age_hours("2026-12-16T10:00:00", now) == 2  # naive = UTC
+    assert freshness.LIMITS["published"].total_seconds() / 3600 == loader.STALE_AFTER_HOURS

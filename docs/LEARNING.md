@@ -997,3 +997,51 @@ are recorded, checked on every run, and the dataset only republishes what each l
    and refuses to publish until a person re-reviews: "fail closed".
 3. *What about data with no licence?* No licence is not permission. Keep it out of what you republish.
 
+## Fix 5: Growth and stale-data alerts
+
+**In one sentence:** measure what really grows before optimising: it was storage and downloads, not
+computing, so those were fixed, and the pipeline now raises an alarm when the public data goes stale.
+
+### What the measurement showed (last 8 runs)
+
+| Step | Time | Growing? |
+|---|---|---|
+| Build Silver (Spark, full rebuild) | 2.5–3.5 min | no, steady |
+| dbt on DuckDB | ~20 s | no |
+| Pull Bronze from the lake | 1.7–6.4 min | **yes**: downloads all of Bronze every run |
+| Lake storage on the Hub | **1.7 GB used for 356 MB of files** after 5 days | **yes**: every run's commit keeps old file versions |
+| Open dataset storage | ~30 MB more per publish | **yes** |
+
+So a full Silver rebuild was kept on purpose: it's cheap, and it can never drift from Bronze.
+
+### What was built
+
+| Problem | Fix |
+|---|---|
+| Unchanged Silver partitions re-uploaded every run | Spark output made **deterministic**: one file per partition, rows sorted by key, stable names. Same rows → identical bytes → the Hub stores it once (content-addressed) |
+| All Bronze downloaded every run | GitHub Actions **cache** keeps Bronze between runs; only new files are downloaded (Bronze is immutable, so a cache can't go wrong) |
+| History growing forever | Sunday task `compact_repos` **squashes** the history of both repos; the first publish of each month is **tagged** (`snapshot-2026-12`) so users can still pin a version |
+| Nobody told when data stops | `freshness.yml` every 3 h reads the *public* dataset: published age, newest CAMS hour, newest sensor reading, share of sensors reporting, newest fire. Stale → opens a GitHub issue (you get an e-mail), fresh again → closes it |
+| Old numbers shown as today's | Dashboard shows a warning when data is older than 26 h |
+| Streaming job could write during a squash | Streaming joined the `lake-writer` concurrency group |
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Measure before optimising** | Time each step over several runs; fix what grows, not what you assume is slow |
+| **Incremental vs. full rebuild** | Incremental processes only new data (fast, but can drift); full rebuild recomputes everything (simple, always correct). Choose by cost |
+| **Deterministic output** | Same input → byte-identical files, which makes caching, deduplication and "did anything change?" possible |
+| **Content-addressed storage** | Files are stored by their hash, so identical files are stored once |
+| **Data freshness / SLA** | A promise about how old data may be, checked automatically |
+| **Alert hygiene** | One issue that opens, updates and closes itself, instead of a flood of e-mails |
+
+### Interview questions
+
+1. *Why not make Silver incremental?* Measured: the rebuild is steady at ~3 min, and incremental Spark adds drift risk.
+   The real growth was storage and transfer, which deterministic files and caching fixed.
+2. *How do you know the data is stale?* Check what the user sees (the published files), per source, with a limit
+   and a reason for each, including "published on time but one source silently stopped".
+3. *Isn't squashing history dangerous?* Bronze is append-only, so the current files hold everything; Silver can be
+   rebuilt; monthly tags keep versions for users; only run while no other job writes.
+

@@ -2,6 +2,7 @@
 
     python -m airtrace.common.lake_sync pull bronze    # HF -> data/bronze (only new files)
     python -m airtrace.common.lake_sync push silver    # data/silver -> HF (replaces silver/)
+    python -m airtrace.common.lake_sync compact lake    # squash the repo history (Fix 5)
 
 Spark processes local files, so a Silver build is three steps:
 pull Bronze → run Spark locally → push Silver. On GitHub Actions the same
@@ -73,11 +74,45 @@ def push(layer: str, message: str | None = None) -> None:
     log.info("Pushed %s from %s", layer, folder)
 
 
+def compact(repo: str, token: str) -> None:
+    """Squash the repo's history into one commit (Fix 5).
+
+    Every run adds a commit, and the Hub keeps every old file version: the lake used 1.7 GB
+    of storage for 356 MB of current files after 5 days. Bronze, run records and forecasts
+    are append-only, so the current files already hold everything; Silver can be rebuilt
+    from Bronze. Squashing drops the old versions. Tags keep the commits they point to.
+    Only run while no other job writes the repo (the `lake-writer` concurrency group).
+    """
+    from huggingface_hub import HfApi
+
+    api = HfApi(token=token)
+    before = api.dataset_info(repo).used_storage
+    api.super_squash_history(repo_id=repo, repo_type="dataset",
+                             commit_message="Squash history (weekly compaction)")  # fmt: skip
+    log.info("Squashed %s history (storage before: %.0f MB; the Hub frees it within hours)",
+             repo, (before or 0) / 1e6)  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=["pull", "push"])
-    parser.add_argument("layer", choices=LAYERS)
+    parser.add_argument("action", choices=["pull", "push", "compact"])
+    parser.add_argument("layer", choices=[*LAYERS, "lake", "open"])
     args = parser.parse_args(argv)
+    if args.action == "compact":
+        import os
+
+        s = get_settings()
+        if args.layer == "open":
+            repo = os.environ.get("HF_OPEN_REPO", "").strip()
+            if not repo:
+                log.warning("HF_OPEN_REPO is not set: nothing to compact")
+                return 99
+        else:
+            repo = s.require("hf_dataset_repo")
+        compact(repo, s.require("hf_token"))
+        return 0
+    if args.layer not in LAYERS:
+        parser.error(f"{args.action} needs a layer: {', '.join(LAYERS)}")
     (pull if args.action == "pull" else push)(args.layer)
     return 0
 
