@@ -94,3 +94,15 @@ def test_health_advice_covers_every_level_in_both_languages():
         assert en.strip() and urdu.search(ur), en
     # the page must say it is not medical advice
     assert "not medical advice" in health_text.SOURCE[0]
+
+
+def test_cached_loaders_key_on_the_data_version():
+    # Streamlit leaves arguments that start with "_" out of the cache key; the data version
+    # must be part of it, or a new publish would not show up.
+    import inspect
+
+    import loader
+
+    for fn in (loader._table, loader._readme, loader._hour_by_month):
+        params = inspect.signature(getattr(fn, "__wrapped__", fn)).parameters
+        assert "data_version" in params, fn

@@ -142,8 +142,11 @@ def render() -> None:
             x=alt.X(
                 "local_hour:O",
                 title=t("hour"),
-                # every 3rd hour on phones so the labels don't collide
-                axis=alt.Axis(labelAngle=0, values=list(range(0, 24, 3)) if is_phone() else None),
+                # every 3rd hour on phones so the labels don't collide (Altair rejects
+                # values=None, so the argument is only passed on phones)
+                axis=alt.Axis(
+                    labelAngle=0, **({"values": list(range(0, 24, 3))} if is_phone() else {})
+                ),
             ),
             y=alt.Y("label:O", title=None, sort=order, axis=alt.Axis(labelOverlap=False)),
             color=alt.Color(
