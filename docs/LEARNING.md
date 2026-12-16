@@ -1045,3 +1045,27 @@ So a full Silver rebuild was kept on purpose: it's cheap, and it can never drift
 3. *Isn't squashing history dangerous?* Bronze is append-only, so the current files hold everything; Silver can be
    rebuilt; monthly tags keep versions for users; only run while no other job writes.
 
+
+## Plain language for the public (after Fix 5)
+
+**Why:** the first version of the website spoke in the builders' words (CAMS, calibrated, EPA category,
+backtest, MAE). Accurate, but a parent in Lahore can't act on words they don't understand.
+
+| Before | After |
+|---|---|
+| Best estimate | Our number |
+| CAMS model | Computer estimate (CAMS) |
+| EPA category | Air level |
+| Calibrated ground sensors | Air sensors in the city |
+| Upwind smoke risk | Smoke from fires blowing this way |
+| Backtest / Mean absolute error | Tested on the past year / Average miss |
+
+- The menu has two groups: **For everyone** (Today, My city, Health advice, Compare cities, Smoke from
+  fires, Words explained) and **For experts** (forecast accuracy, which data to trust, test alerts, download).
+  Expert pages open with a note pointing ordinary readers back to Today / My city.
+- A **Words explained** page defines every term in one or two plain sentences, in English and Urdu.
+- Times on the site are now all in Pakistan time (the "updated" time used to be UTC).
+- A test keeps jargon out of the titles of the pages for everyone.
+
+**Interview angle:** *data products fail on communication more often than on computation.* Know your
+audience, lead with the meaning (good/bad, what to do), and keep the method one click away for experts.

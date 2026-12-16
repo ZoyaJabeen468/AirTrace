@@ -10,6 +10,7 @@ from ui import city_names, ltr, month_label, t
 
 
 def render() -> None:
+    st.info(t("expert_note"), icon="ℹ️")
     cities = table("cities")
     names = city_names(cities)
     relia = table("source_reliability")

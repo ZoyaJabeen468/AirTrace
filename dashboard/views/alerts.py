@@ -12,6 +12,7 @@ from ui import cat_names, city_names, day_label, ltr, message_block, note, t, ur
 
 
 def render() -> None:
+    st.info(t("expert_note"), icon="ℹ️")
     st.subheader(t("alerts_title"))
     note(t("alerts_note"))
     if not has("alerts_recent"):

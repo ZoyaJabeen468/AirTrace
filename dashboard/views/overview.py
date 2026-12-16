@@ -29,6 +29,7 @@ def render() -> None:
     today["radius"] = 12000 + today["pm25_best_mean"].clip(upper=300) * 250
     today["pm_txt"] = today["pm25_best_mean"].round(0).astype("Int64").astype(str)
 
+    st.markdown(t("pm_intro"))
     worst = today.sort_values("pm25_best_mean", ascending=False).iloc[0]
     unhealthy = int((today["pm25_best_mean"] >= CATEGORIES[3][2]).sum())
     k1, k2, k3, k4 = st.columns(4)

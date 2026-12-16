@@ -59,10 +59,10 @@ ADVICE = {
 # Model colours: the reference categorical palette in fixed order (slots 1-3).
 MODEL_COLORS = {"lightgbm": "#257de0", "lstm": "#f47230", "cams": "#00b894"}
 MODEL_NAMES = {
-    "lightgbm": ("LightGBM (ours)", "LightGBM (ہمارا)"),
-    "lstm": ("LSTM (ours)", "LSTM (ہمارا)"),
-    "cams": ("CAMS (Copernicus)", "CAMS (کوپرنیکس)"),
-    "persistence": ("Persistence (tomorrow = today)", "تسلسل (کل = آج)"),
+    "lightgbm": ("Our forecast A (LightGBM)", "ہماری پیش گوئی الف (LightGBM)"),
+    "lstm": ("Our forecast B (LSTM)", "ہماری پیش گوئی ب (LSTM)"),
+    "cams": ("Computer estimate (CAMS)", "کمپیوٹر اندازہ (CAMS)"),
+    "persistence": ("Simple guess: same as today", "سادہ اندازہ: آج جیسا"),
 }
 # Compare page: up to 4 cities, slots 1-4 of the same palette (fixed per city, see compare)
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]

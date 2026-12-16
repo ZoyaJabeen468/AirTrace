@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import altair as alt
+import pandas as pd
 import streamlit as st
 from loader import has, table
 from style import MODEL_COLORS, chart_theme
@@ -13,7 +14,9 @@ def render() -> None:
     cities = table("cities")
     names = city_names(cities)
 
+    st.info(t("expert_note"), icon="ℹ️")
     st.subheader(t("fc_title"))
+    st.markdown(t("fc_intro"))
     if has("forecasts_latest"):
         fc = table("forecasts_latest")
         fc["name"] = fc["city_code"].map(names)
@@ -30,7 +33,9 @@ def render() -> None:
         for m in ("lightgbm", "lstm", "cams"):
             if m in wide:
                 wide[f"{m}_cat"] = wide[m].map(cat_name)
-                cfg[m] = st.column_config.NumberColumn(model_name(m), format="%.0f")
+                # a dash, not "None", where a model has no forecast for that city
+                wide[m] = wide[m].map(lambda v: "–" if pd.isna(v) else f"{v:.0f}")
+                cfg[m] = st.column_config.TextColumn(model_name(m))
                 cfg[f"{m}_cat"] = f"{model_name(m)} · {t('category')}"
         st.dataframe(wide.sort_values(["target_date", "name"]), hide_index=True, column_config=cfg)
         st.caption(t("fc_caption"))
@@ -60,7 +65,7 @@ def render() -> None:
         alt.Chart(allyear)
         .mark_bar(cornerRadiusEnd=4)
         .encode(
-            y=alt.Y("Model:N", sort=domain, title=None),
+            y=alt.Y("Model:N", sort=domain, title=None, axis=alt.Axis(labelLimit=260)),
             x=alt.X("mae:Q", title=t("mae_axis")),
             color=alt.Color("Model:N", scale=alt.Scale(domain=domain, range=colors), legend=None),
             row=alt.Row("Horizon:N", title=None, sort=[t("tomorrow"), t("day_after")]),

@@ -7,309 +7,238 @@ site goes public. Placeholders like {n} are filled in by t(key, n=...).
 from __future__ import annotations
 
 STR: dict[str, tuple[str, str]] = {
-    # header and navigation
     "title": ("AirTrace · Pakistan air quality", "ایئر ٹریس · پاکستان کی فضائی کیفیت"),
     "subtitle": (
-        "Updated {when} UTC · PM2.5 in µg/m³ · days in Pakistan time · "
-        "a student project, not an official advisory",
-        "تازہ کاری {when} UTC · PM2.5 مائیکروگرام فی مکعب میٹر میں · دن پاکستانی وقت کے مطابق · "
-        "طالب علم کا منصوبہ، سرکاری انتباہ نہیں",
+        "Updated {when} (Pakistan time) · Numbers show PM2.5, the tiny smoke and dust in the air: higher is worse · A student project, not an official warning",
+        "آخری بار تازہ: {when} (پاکستانی وقت) · اعداد PM2.5 بتاتے ہیں، یعنی ہوا میں دھوئیں اور گرد کے باریک ذرات: جتنا زیادہ، اتنا برا · طالب علم کا منصوبہ، سرکاری انتباہ نہیں",
     ),
-    "page_overview": ("Overview", "جائزہ"),
-    "page_city": ("City detail", "شہر کی تفصیل"),
+    "page_overview": ("Today", "آج"),
+    "page_city": ("My city", "میرا شہر"),
     "page_health": ("Health advice", "صحت کے مشورے"),
     "page_compare": ("Compare cities", "شہروں کا موازنہ"),
-    "page_fires": ("Fires & smoke", "آگ اور دھواں"),
-    "page_forecasts": ("Forecasts", "پیش گوئیاں"),
-    "page_reliability": ("Data reliability", "ڈیٹا کی ساکھ"),
-    "page_alerts": ("Live alerts", "لائیو انتباہات"),
-    "page_open": ("Open data", "اوپن ڈیٹا"),
+    "page_fires": ("Smoke from fires", "آگ کا دھواں"),
+    "page_forecasts": ("Forecast accuracy", "پیش گوئی کتنی درست"),
+    "page_reliability": ("Which data to trust", "کس ڈیٹا پر بھروسہ"),
+    "page_alerts": ("Test alerts", "آزمائشی الرٹ"),
+    "page_open": ("Download data", "ڈیٹا ڈاؤن لوڈ"),
     "footer": (
-        "AirTrace · non-commercial student project · Air quality and weather data by "
-        "[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) · Contains modified Copernicus "
-        "Atmosphere Monitoring Service and Climate Change Service information 2026; neither the "
-        "European Commission nor ECMWF is responsible for any use of it · Ground sensors via "
-        "[OpenAQ](https://openaq.org) (AirGradient, Hawa Nama/PAQI, Clarity, AirNow) · Fires: "
-        "NASA FIRMS · Full credits: Open data page · Code: github.com/ZoyaJabeen468/AirTrace",
-        "ایئر ٹریس · غیر تجارتی طالب علم منصوبہ · فضائی معیار اور موسم کا ڈیٹا "
-        "[Open-Meteo.com](https://open-meteo.com/) سے (CC BY 4.0) · اس میں Copernicus Atmosphere "
-        "Monitoring Service اور Climate Change Service کی ترمیم شدہ معلومات 2026 شامل ہیں؛ اس کے "
-        "کسی بھی استعمال کی ذمہ داری نہ یورپی کمیشن پر ہے نہ ECMWF پر · زمینی سینسر "
-        "[OpenAQ](https://openaq.org) کے ذریعے (AirGradient، Hawa Nama/PAQI، Clarity، AirNow) · "
-        "آگ: NASA FIRMS · مکمل حوالہ جات: اوپن ڈیٹا صفحہ · کوڈ: github.com/ZoyaJabeen468/AirTrace",
+        "AirTrace · non-commercial student project · Air quality and weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) · Contains modified Copernicus Atmosphere Monitoring Service and Climate Change Service information 2026; neither the European Commission nor ECMWF is responsible for any use of it · Ground sensors via [OpenAQ](https://openaq.org) (AirGradient, Hawa Nama/PAQI, Clarity, AirNow) · Fires: NASA FIRMS · Full credits: Open data page · Code: github.com/ZoyaJabeen468/AirTrace",
+        "ایئر ٹریس · غیر تجارتی طالب علم منصوبہ · فضائی معیار اور موسم کا ڈیٹا [Open-Meteo.com](https://open-meteo.com/) سے (CC BY 4.0) · اس میں Copernicus Atmosphere Monitoring Service اور Climate Change Service کی ترمیم شدہ معلومات 2026 شامل ہیں؛ اس کے کسی بھی استعمال کی ذمہ داری نہ یورپی کمیشن پر ہے نہ ECMWF پر · زمینی سینسر [OpenAQ](https://openaq.org) کے ذریعے (AirGradient، Hawa Nama/PAQI، Clarity، AirNow) · آگ: NASA FIRMS · مکمل حوالہ جات: اوپن ڈیٹا صفحہ · کوڈ: github.com/ZoyaJabeen468/AirTrace",
     ),
-    # common words
     "city": ("City", "شہر"),
     "province": ("Province", "صوبہ"),
-    "category": ("EPA category", "EPA درجہ"),
+    "category": ("Air level", "ہوا کا درجہ"),
     "day": ("Day", "دن"),
     "period": ("Period", "مدت"),
     "days_n": ("{n} days", "{n} دن"),
-    "pm25": ("PM2.5", "PM2.5"),
-    "pm25_axis": ("PM2.5 (µg/m³)", "PM2.5 (µg/m³)"),
+    "pm25": ("Pollution (PM2.5)", "آلودگی (PM2.5)"),
+    "pm25_axis": ("Pollution, PM2.5 (µg/m³)", "آلودگی، PM2.5 (µg/m³)"),
     "no_data": ("No data", "ڈیٹا دستیاب نہیں"),
-    "cams_model": ("CAMS model", "CAMS ماڈل"),
-    "best_estimate": ("Best estimate", "بہترین اندازہ"),
+    "cams_model": ("Computer estimate (CAMS)", "کمپیوٹر کا اندازہ (CAMS)"),
+    "best_estimate": ("Our number", "ہمارا عدد"),
     "stale": (
-        "These numbers are **{hours} hours old**: the data normally updates twice a day, so "
-        "an update is overdue. Treat today's values with care.",
-        "یہ اعداد **{hours} گھنٹے پرانے** ہیں: ڈیٹا عام طور پر دن میں دو بار تازہ ہوتا ہے، اس لیے "
-        "تازہ کاری میں تاخیر ہے۔ آج کی قدروں کو احتیاط سے دیکھیں۔",
+        "These numbers are **{hours} hours old**: the data normally updates twice a day, so an update is overdue. Treat today's values with care.",
+        "یہ اعداد **{hours} گھنٹے پرانے** ہیں: ڈیٹا عام طور پر دن میں دو بار تازہ ہوتا ہے، اس لیے تازہ کاری میں تاخیر ہے۔ آج کی قدروں کو احتیاط سے دیکھیں۔",
     ),
-    "source": ("Source", "ذریعہ"),
-    "how_title": ("How these numbers are made", "یہ اعداد کیسے بنتے ہیں"),
+    "source": ("Where the number comes from", "یہ عدد کہاں سے"),
+    "how_title": ("How do we get these numbers?", "یہ اعداد کیسے بنتے ہیں؟"),
     "how_text": (
-        "Each value is the **best available estimate** of the PM2.5 people breathe, from the "
-        "first source available that hour:\n\n"
-        "1. a **reference monitor** (regulatory grade), else\n"
-        "2. the median of **3+ calibrated low-cost sensors** in the city, else\n"
-        "3. the **CAMS model adjusted** to the city's own recent sensor data, else\n"
-        "4. CAMS adjusted to **all cities'** sensor data (cities without sensors).\n\n"
-        "Calibration against reference monitors cut the error of low-cost sensors by about a "
-        "third; adjusting CAMS cut its error by about a fifth in cities it had never seen. "
-        "Raw CAMS alone reads far too low in smog. Full method and test results: "
-        "docs/CALIBRATION.md on GitHub.",
-        "ہر قدر اس PM2.5 کا **بہترین دستیاب اندازہ** ہے جس میں لوگ سانس لیتے ہیں، اس گھنٹے میں "
-        "دستیاب پہلے ذریعے سے:\n\n"
-        "1. **معیاری مانیٹر**، ورنہ\n"
-        "2. شہر کے **3 یا زیادہ کیلیبریٹ شدہ کم لاگت سینسروں** کا درمیانی عدد، ورنہ\n"
-        "3. شہر کے اپنے حالیہ سینسر ڈیٹا کے مطابق **درست کیا گیا CAMS ماڈل**، ورنہ\n"
-        "4. **تمام شہروں** کے سینسر ڈیٹا کے مطابق درست کیا گیا CAMS (جن شہروں میں سینسر نہیں)۔\n\n"
-        "معیاری مانیٹروں سے کیلیبریشن نے کم لاگت سینسروں کی غلطی تقریباً ایک تہائی کم کی؛ CAMS کی "
-        "درستی نے ان شہروں میں اس کی غلطی تقریباً پانچواں حصہ کم کی جو اس نے پہلے نہیں دیکھے تھے۔ "
-        "اکیلا CAMS اسموگ میں بہت کم پڑھتا ہے۔ مکمل طریقہ اور نتائج: GitHub پر docs/CALIBRATION.md۔",
+        "For each city and hour we use the **best source we have**, in this order:\n\n1. an **official monitor** (an accurate government instrument), if the city has one;\n2. otherwise, **air sensors in the city** (3 or more), after correcting each brand, because cheap sensors read too high or too low;\n3. otherwise, a **computer estimate** of the air (the CAMS model), corrected with recent sensor readings, because on its own it reads far too low in smog.\n\nEach city shows which of these its number came from. We tested every step on past data; the details are on GitHub (docs/CALIBRATION.md). Unsure about a word? See **Words explained**.",
+        "ہر شہر اور ہر گھنٹے کے لیے ہم **سب سے اچھا دستیاب ذریعہ** لیتے ہیں، اس ترتیب سے:\n\n1. **سرکاری مانیٹر** (ایک درست سرکاری آلہ)، اگر شہر میں ہو؛\n2. ورنہ **شہر میں لگے سینسر** (3 یا زیادہ)، ہر کمپنی کے سینسر کو درست کر کے، کیونکہ سستے سینسر زیادہ یا کم پڑھتے ہیں؛\n3. ورنہ ہوا کا **کمپیوٹر اندازہ** (CAMS ماڈل)، حالیہ سینسر ریڈنگ سے درست کر کے، کیونکہ اکیلا یہ اندازہ اسموگ میں بہت کم بتاتا ہے۔\n\nہر شہر کے ساتھ لکھا ہے کہ اس کا عدد کہاں سے آیا۔ ہم نے ہر قدم پرانے ڈیٹا پر جانچا ہے؛ تفصیل GitHub پر ہے (docs/CALIBRATION.md)۔ کوئی لفظ سمجھ نہ آئے تو **الفاظ کی وضاحت** دیکھیں۔",
     ),
-    "ground_sensors": ("Ground sensors", "زمینی سینسر"),
-    # overview
-    "day_shown": ("Day shown", "دکھایا گیا دن"),
-    "most_polluted": ("Most polluted", "سب سے آلودہ"),
-    "unhealthy_cities": ("Cities Unhealthy or worse", "غیر صحت بخش یا بدتر شہر"),
+    "ground_sensors": ("Air sensors in the city", "شہر میں لگے سینسر"),
+    "day_shown": ("Date", "تاریخ"),
+    "most_polluted": ("Worst air today", "آج سب سے خراب ہوا"),
+    "unhealthy_cities": ("Cities with unhealthy air", "خراب ہوا والے شہر"),
     "n_of_m": ("{n} of {m}", "{m} میں سے {n}"),
-    "who_vs": ("Median city vs WHO guideline", "اوسط شہر بمقابلہ عالمی ادارۂ صحت حد"),
-    "who_times": ("{x}× the limit", "حد سے {x} گنا"),
+    "who_vs": ("A typical city vs the safe limit", "عام شہر بمقابلہ محفوظ حد"),
+    "who_times": ("{x} times", "{x} گنا"),
     "who_help": (
-        "WHO 2021 guideline: 15 µg/m³ as a 24-hour mean",
-        "عالمی ادارۂ صحت (2021) کی حد: 24 گھنٹے کی اوسط 15 مائیکروگرام",
+        "The World Health Organization says a day's average should stay under 15.",
+        "عالمی ادارۂ صحت کے مطابق دن کی اوسط 15 سے کم رہنی چاہیے۔",
     ),
-    "map_title": ("Map: daily average PM2.5", "نقشہ: یومیہ اوسط PM2.5"),
+    "map_title": ("Map: how dirty is the air today?", "نقشہ: آج ہوا کتنی آلودہ ہے؟"),
     "map_caption": (
-        "Circle colour = EPA category, size = PM2.5. Hover a city for details.",
-        "دائرے کا رنگ = EPA درجہ، سائز = PM2.5۔ تفصیل کے لیے شہر پر کرسر رکھیں۔",
+        "Colour = air level, bigger circle = more pollution. Point at a city for details.",
+        "رنگ = ہوا کا درجہ، بڑا دائرہ = زیادہ آلودگی۔ تفصیل کے لیے شہر پر جائیں۔",
     ),
-    "ranking": ("City ranking", "شہروں کی درجہ بندی"),
-    "pm_day": ("PM2.5 day", "PM2.5 دن"),
-    "avg_7d": ("7-day avg", "7 دن کی اوسط"),
+    "ranking": ("Cities, worst first", "شہر، سب سے خراب پہلے"),
+    "pm_day": ("Pollution today", "آج کی آلودگی"),
+    "avg_7d": ("Last 7 days (average)", "پچھلے 7 دن (اوسط)"),
     "sensors_7d": ("Sensors 7-day", "سینسر 7 دن"),
     "sensors_7d_help": (
         "Average of ground sensors in the city (blank = none)",
         "شہر کے زمینی سینسروں کی اوسط (خالی = کوئی سینسر نہیں)",
     ),
-    "open_city": (
-        "Click a row to open that city's page.",
-        "کسی شہر کا صفحہ کھولنے کے لیے اس کی قطار پر کلک کریں۔",
-    ),
-    # city detail
+    "open_city": ("Tap a city to see its page.", "شہر کا صفحہ دیکھنے کے لیے اس پر ٹیپ کریں۔"),
     "choose_city": ("City", "شہر منتخب کریں"),
     "today_in": ("{city} on {day}", "{city}، {day}"),
     "advice": ("What to do", "کیا کریں"),
-    "x_who": ("× WHO limit", "× عالمی حد"),
-    "sensors_reporting": ("Ground sensors reporting", "رپورٹ کرنے والے سینسر"),
-    "trend": ("Trend", "رجحان"),
+    "x_who": ("Times the safe limit", "محفوظ حد سے کتنا گنا"),
+    "sensors_reporting": ("Air sensors working today", "آج کام کرنے والے سینسر"),
+    "trend": ("Pollution over time", "وقت کے ساتھ آلودگی"),
     "trend_caption": (
-        "Best estimate = reference monitors, then calibrated sensors, then the model adjusted "
-        "to sensor data. The raw CAMS model is shown for comparison: it often reads far too low.",
-        "بہترین اندازہ = معیاری مانیٹر، پھر کیلیبریٹ شدہ سینسر، پھر سینسر ڈیٹا کے مطابق درست کیا گیا "
-        "ماڈل۔ موازنے کے لیے خام CAMS ماڈل دکھایا گیا ہے: یہ اکثر بہت کم پڑھتا ہے۔",
+        "Black: our number. Green: the computer estimate on its own, shown to compare; it often reads far too low in smog. Coloured bands are the air levels.",
+        "سیاہ: ہمارا عدد۔ سبز: اکیلا کمپیوٹر اندازہ، موازنے کے لیے؛ یہ اسموگ میں اکثر بہت کم بتاتا ہے۔ رنگین پٹیاں ہوا کے درجے ہیں۔",
     ),
     "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
     "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
     "smoke_today": (
-        "Upwind smoke risk (last 48 h)",
-        "ہوا کے رخ سے دھوئیں کا خطرہ (پچھلے 48 گھنٹے)",
+        "Smoke from fires blowing this way (last 2 days)",
+        "اس طرف آنے والا آگ کا دھواں (پچھلے 2 دن)",
     ),
-    "attr_score": ("Smoke risk score", "دھوئیں کے خطرے کا اسکور"),
-    "upwind_fires": ("Upwind fires", "ہوا کے رخ پر آگ"),
-    "wind_from": ("Wind from", "ہوا کا رخ"),
-    "heatmap_title": ("When is the air worst?", "ہوا کب سب سے زیادہ خراب ہوتی ہے؟"),
+    "attr_score": ("Smoke risk (0 to 100)", "دھوئیں کا خطرہ (0 سے 100)"),
+    "upwind_fires": ("Fires in the wind's path", "ہوا کے راستے میں آگ"),
+    "wind_from": ("Wind coming from", "ہوا کس طرف سے"),
+    "heatmap_title": ("When is the air worst?", "ہوا کب سب سے خراب ہوتی ہے؟"),
     "heatmap_caption": (
-        "Average PM2.5 by month and hour of the day (Pakistan time), last 12 months. "
-        "Darker = dirtier air.",
-        "پچھلے 12 ماہ میں مہینے اور دن کے گھنٹے (پاکستانی وقت) کے لحاظ سے اوسط PM2.5۔ "
-        "گہرا رنگ = زیادہ آلودہ ہوا۔",
+        "Average pollution for each month and hour of the day, last 12 months (Pakistan time). Darker = dirtier air.",
+        "پچھلے 12 مہینوں میں ہر مہینے اور دن کے ہر گھنٹے کی اوسط آلودگی (پاکستانی وقت)۔ گہرا رنگ = زیادہ آلودہ ہوا۔",
     ),
-    "hour": ("Hour of day", "دن کا گھنٹہ"),
+    "hour": ("Hour of the day", "دن کا گھنٹہ"),
     "month": ("Month", "مہینہ"),
-    # compare
     "compare_pick": ("Cities (up to 4)", "شہر (زیادہ سے زیادہ 4)"),
     "compare_need": ("Pick at least one city.", "کم از کم ایک شہر منتخب کریں۔"),
-    "compare_trend": ("Daily PM2.5", "یومیہ PM2.5"),
-    "compare_days": ("Days in each EPA category", "ہر EPA درجے میں دن"),
-    "compare_table": ("Summary", "خلاصہ"),
+    "compare_trend": ("Pollution each day", "ہر دن کی آلودگی"),
+    "compare_days": ("How many days at each air level", "ہر درجے پر کتنے دن"),
+    "compare_table": ("In short", "خلاصہ"),
     "mean": ("Average", "اوسط"),
     "worst_day": ("Worst day", "بدترین دن"),
-    "days_unhealthy": ("Days Unhealthy or worse", "غیر صحت بخش یا بدتر دن"),
+    "days_unhealthy": ("Unhealthy days", "خراب ہوا کے دن"),
     "days": ("Days", "دن"),
-    # fires
-    "fires_title": ("Fire hotspots, last 14 days", "آگ کے مقامات، پچھلے 14 دن"),
-    "detections": ("Detections", "نشاندہیاں"),
-    "high_conf": ("High confidence", "زیادہ یقینی"),
-    "fire_power": ("Total fire power", "آگ کی کل طاقت"),
+    "fires_title": (
+        "Fires seen by satellite (last 14 days)",
+        "سیٹلائٹ سے نظر آنے والی آگ (پچھلے 14 دن)",
+    ),
+    "detections": ("Fires seen", "نظر آنے والی آگ"),
+    "high_conf": ("Almost certainly fires", "تقریباً یقینی آگ"),
+    "fire_power": ("Total heat of the fires", "آگ کی کل حرارت"),
     "fires_caption": (
-        "Orange = a satellite fire detection (NASA FIRMS); black = a monitored city.",
-        "نارنجی = سیٹلائٹ سے آگ کی نشاندہی (NASA FIRMS)؛ سیاہ = زیرِ نگرانی شہر۔",
+        "Orange dot = a fire seen by a NASA satellite; black dot = a city.",
+        "نارنجی نقطہ = NASA سیٹلائٹ سے نظر آنے والی آگ؛ سیاہ نقطہ = شہر۔",
     ),
     "attr_title": (
-        "Upwind smoke risk: fires upwind in the last 48 hours",
-        "ہوا کے رخ سے دھوئیں کا خطرہ: پچھلے 48 گھنٹوں میں ہوا کے رخ پر آگ",
+        "Is fire smoke blowing toward each city? (last 2 days)",
+        "کیا آگ کا دھواں شہروں کی طرف آ رہا ہے؟ (پچھلے 2 دن)",
     ),
     "attr_caption": (
-        "Score 0-100 = how heavy today's upwind fire smoke is compared with every city-day on "
-        "record that had any (100 = the heaviest). It shows smoke that COULD reach the city, "
-        "not smoke measured in the air.",
-        "اسکور 0 تا 100 = آج ہوا کے رخ پر آگ کا دھواں ریکارڈ کے ان تمام دنوں کے مقابلے میں کتنا "
-        "زیادہ ہے جن میں ایسی آگ تھی (100 = سب سے زیادہ)۔ یہ وہ دھواں دکھاتا ہے جو شہر تک پہنچ سکتا "
-        "ہے، ہوا میں ناپا گیا دھواں نہیں۔",
+        "0 = no fires in the wind's path. 100 = the most smoke risk we have ever recorded. It shows smoke that could arrive, not smoke measured in the air.",
+        "0 = ہوا کے راستے میں کوئی آگ نہیں۔ 100 = اب تک ریکارڈ کیا گیا سب سے زیادہ خطرہ۔ یہ وہ دھواں بتاتا ہے جو آ سکتا ہے، ہوا میں ناپا گیا دھواں نہیں۔",
     ),
-    "score_0_100": ("Score (0-100)", "اسکور (0 تا 100)"),
-    "band": ("Band", "درجہ"),
-    "all_fires": ("All fires ≤300 km", "300 کلومیٹر تک تمام آگ"),
-    "city_history": ("City history", "شہر کی تاریخ"),
-    "limits_title": (
-        "What this score can and cannot tell you",
-        "یہ اسکور کیا بتا سکتا ہے اور کیا نہیں",
-    ),
+    "score_0_100": ("Smoke risk (0 to 100)", "دھوئیں کا خطرہ (0 سے 100)"),
+    "band": ("Risk", "خطرہ"),
+    "all_fires": ("All fires within 300 km", "300 کلومیٹر کے اندر تمام آگ"),
+    "city_history": ("Past months for", "پچھلے مہینے، شہر"),
+    "limits_title": ("How much does this tell you?", "یہ کتنا بتاتا ہے؟"),
     "limits_text": (
-        "**What the data shows.** In rice-stubble season (Oct–Nov), next-day PM2.5 averaged "
-        "**{low} µg/m³ after days with no upwind smoke** and **{high} after High or Very high "
-        "smoke days** (all cities).\n\n"
-        "**But most of that gap was already there:** smoky days are also polluted winter days "
-        "with still air. After removing what today's PM2.5 already predicts, the extra link "
-        "to tomorrow is small (correlation **{beyond}** in the typical city, positive in "
-        "**{pos} of {n}** cities). So the score is a weak but consistent warning sign, not "
-        "proof that fires caused a city's pollution.\n\n"
-        "**Not modelled:** how smoke actually travels and how high it rises, fires hidden by "
-        "cloud or haze (satellites pass about twice a day), and local sources such as traffic, "
-        "industry and brick kilns, which dominate most of the year.",
-        "**ڈیٹا کیا دکھاتا ہے۔** دھان کی باقیات جلانے کے موسم (اکتوبر–نومبر) میں جن دنوں ہوا کے رخ "
-        "پر دھواں نہیں تھا ان کے اگلے دن PM2.5 کی اوسط **{low}** رہی، اور زیادہ یا بہت زیادہ "
-        "دھوئیں والے دنوں کے بعد **{high}** (تمام شہر)۔\n\n"
-        "**مگر یہ فرق زیادہ تر پہلے سے موجود تھا:** دھوئیں والے دن سردیوں کے آلودہ اور ٹھہری ہوا والے "
-        "دن بھی ہوتے ہیں۔ آج کا PM2.5 جو پیش گوئی پہلے ہی کرتا ہے اسے نکالنے کے بعد کل سے اضافی تعلق "
-        "کم ہے (عام شہر میں تعلق **{beyond}**، **{n}** میں سے **{pos}** شہروں میں مثبت)۔ یعنی یہ "
-        "اسکور ایک کمزور مگر مستقل انتباہی اشارہ ہے، اس بات کا ثبوت نہیں کہ آلودگی آگ کی وجہ سے ہوئی۔"
-        "\n\n"
-        "**جو شامل نہیں:** دھواں اصل میں کیسے سفر کرتا ہے اور کتنی بلندی تک جاتا ہے، بادل یا دھند "
-        "میں چھپی آگ (سیٹلائٹ دن میں تقریباً دو بار گزرتے ہیں)، اور مقامی ذرائع جیسے ٹریفک، صنعت "
-        "اور اینٹوں کے بھٹے، جو سال کے زیادہ تر حصے میں غالب رہتے ہیں۔",
+        "**What we saw.** In the rice-burning season (October and November), the day after a smoky day was much dirtier: **{high}** on average, against **{low}** after a day without smoke (all cities).\n\n**But fires are not the whole story.** Smoky days are also cold winter days, when the air is still and already dirty. When we compare like with like, smoke adds only a little to tomorrow's pollution, but it does add some in **{pos} of {n}** cities. So treat this as a small warning sign, not proof that fires caused the smog.\n\n**What it cannot see:** where smoke really travels and how high it rises, fires hidden by cloud (satellites pass only about twice a day), and local pollution from traffic, factories and brick kilns, which is the main cause most of the year.",
+        "**ہم نے کیا دیکھا۔** دھان کی باقیات جلانے کے موسم (اکتوبر اور نومبر) میں دھوئیں والے دن کے بعد اگلا دن کہیں زیادہ آلودہ تھا: اوسطاً **{high}**، جبکہ بغیر دھوئیں والے دن کے بعد **{low}** (تمام شہر)۔\n\n**مگر صرف آگ وجہ نہیں۔** دھوئیں والے دن سردی کے دن بھی ہوتے ہیں، جب ہوا ٹھہری ہوئی اور پہلے سے آلودہ ہوتی ہے۔ برابر حالات کا موازنہ کریں تو دھواں کل کی آلودگی میں تھوڑا سا ہی اضافہ کرتا ہے، مگر **{n}** میں سے **{pos}** شہروں میں کچھ نہ کچھ ضرور۔ اس لیے اسے ایک چھوٹا انتباہی اشارہ سمجھیں، اس بات کا ثبوت نہیں کہ اسموگ آگ کی وجہ سے ہے۔\n\n**یہ کیا نہیں دیکھ سکتا:** دھواں اصل میں کہاں اور کتنی بلندی تک جاتا ہے، بادلوں میں چھپی آگ (سیٹلائٹ دن میں تقریباً دو بار گزرتے ہیں)، اور ٹریفک، کارخانوں اور اینٹوں کے بھٹوں کی مقامی آلودگی، جو سال کے زیادہ تر حصے میں اصل وجہ ہے۔",
     ),
-    # forecasts
-    "fc_title": ("Latest forecasts: daily mean PM2.5", "تازہ ترین پیش گوئیاں: یومیہ اوسط PM2.5"),
-    "for_day": ("For day", "کس دن کے لیے"),
+    "fc_title": ("Forecasts for the next 2 days", "اگلے 2 دنوں کی پیش گوئی"),
+    "for_day": ("For", "کس دن کے لیے"),
     "fc_caption": (
-        "Our models forecast cities with ground sensors (their training truth); CAMS covers "
-        "all 20. CAMS reads ~30 µg/m³ below the sensors.",
-        "ہمارے ماڈل صرف زمینی سینسر والے شہروں کی پیش گوئی کرتے ہیں؛ CAMS تمام 20 شہروں کی۔ "
-        "CAMS سینسروں سے تقریباً 30 کم پڑھتا ہے۔",
+        "Our forecasts cover cities with air sensors. The computer estimate covers all 20 cities but usually reads about 30 too low.",
+        "ہماری پیش گوئیاں سینسر والے شہروں کی ہیں۔ کمپیوٹر اندازہ تمام 20 شہروں کا ہے مگر عموماً تقریباً 30 کم بتاتا ہے۔",
     ),
-    "scorecard": (
-        "Scorecard: how accurate is each forecast?",
-        "اسکور کارڈ: ہر پیش گوئی کتنی درست ہے؟",
-    ),
-    "fc_set": ("Forecasts", "پیش گوئیاں"),
-    "backtest": ("Backtest (Nov 2025 → now)", "بیک ٹیسٹ (نومبر 2025 سے اب تک)"),
-    "live": ("Live (stored since Dec 2026)", "لائیو (دسمبر 2026 سے محفوظ)"),
+    "scorecard": ("How close were the forecasts?", "پیش گوئیاں کتنی قریب رہیں؟"),
+    "fc_set": ("Which forecasts", "کون سی پیش گوئیاں"),
+    "backtest": ("Tested on the past year", "پچھلے سال پر آزمائی گئی"),
+    "live": ("Real forecasts since Dec 2026", "دسمبر 2026 سے اصل پیش گوئیاں"),
     "no_scores": (
-        "No scored forecasts in this set yet: the truth for them isn't in.",
-        "اس سیٹ میں ابھی کوئی جانچی گئی پیش گوئی نہیں: اصل ڈیٹا ابھی نہیں آیا۔",
+        "Not enough results yet to check these forecasts.",
+        "ان پیش گوئیوں کو جانچنے کے لیے ابھی کافی نتائج نہیں۔",
     ),
-    "mae_axis": ("Mean absolute error (µg/m³), lower is better", "اوسط غلطی (µg/m³)، کم بہتر ہے"),
+    "mae_axis": ("Average miss (lower is better)", "اوسط غلطی (کم بہتر ہے)"),
     "tomorrow": ("Tomorrow", "کل"),
     "day_after": ("Day after", "پرسوں"),
     "skill_caption": (
-        "Skill = how much smaller the error is than 'tomorrow = today' on the same days.",
-        "مہارت = انہی دنوں میں 'کل = آج' کے مقابلے میں غلطی کتنی کم ہے۔",
+        "The % shows how much smaller each forecast's average miss was than simply guessing 'tomorrow will be like today'.",
+        "فیصد بتاتا ہے کہ ہر پیش گوئی کی اوسط غلطی سادہ اندازے 'کل آج جیسا ہوگا' سے کتنی کم رہی۔",
     ),
     "by_season": ("By season", "موسم کے لحاظ سے"),
     "by_city": ("By city", "شہر کے لحاظ سے"),
-    "days_ahead": ("Days ahead", "کتنے دن آگے"),
+    "days_ahead": ("How far ahead", "کتنا آگے"),
     "season": ("Season", "موسم"),
-    # reliability
-    "rel_title": ("Source reliability, {month}", "ذرائع کی ساکھ، {month}"),
+    "rel_title": ("Which data can you trust? ({month})", "کس ڈیٹا پر بھروسہ کریں؟ ({month})"),
     "rel_caption": (
-        "Score 0-100 = 20 % completeness + 20 % validity (not stuck / outlier) + 60 % "
-        "agreement with the best ground truth in the city.",
-        "اسکور 0 تا 100 = 20٪ مکمل پن + 20٪ درستی (اٹکا ہوا یا غیر معمولی نہیں) + 60٪ شہر کے "
-        "بہترین زمینی ڈیٹا سے مطابقت۔",
+        "100 = always working, readings look normal, and agrees with the other sensors in the city. (Agreement counts most: 60 of the 100 points.)",
+        "100 = ہمیشہ کام کرتا ہے، ریڈنگ معمول کی لگتی ہیں، اور شہر کے دوسرے سینسروں سے ملتا ہے۔ (اتفاق سب سے اہم ہے: 100 میں سے 60 نمبر۔)",
     ),
-    "reference": ("Reference monitors", "معیاری مانیٹر"),
-    "low_cost": ("Low-cost sensors", "کم لاگت سینسر"),
+    "reference": ("Official monitors", "سرکاری مانیٹر"),
+    "low_cost": ("Low-cost sensors", "سستے سینسر"),
     "last_data": ("{label} ({month}, last data)", "{label} ({month}، آخری ڈیٹا)"),
-    "n_sources": ("{n} sources scored", "{n} ذرائع جانچے گئے"),
-    "bias_title": (
-        "How far off is the CAMS model? (mean bias vs ground truth)",
-        "CAMS ماڈل کتنا غلط ہے؟ (زمینی ڈیٹا کے مقابلے میں اوسط فرق)",
-    ),
-    "bias_axis": ("CAMS minus ground truth (µg/m³)", "CAMS منفی زمینی ڈیٹا (µg/m³)"),
+    "n_sources": ("{n} sources checked", "{n} ذرائع جانچے گئے"),
+    "bias_title": ("How far off is the computer estimate?", "کمپیوٹر اندازہ کتنا غلط ہے؟"),
+    "bias_axis": ("Computer estimate minus sensors", "کمپیوٹر اندازہ منفی سینسر"),
     "bias_caption": (
-        "Negative = the model reads lower than the sensors (it under-estimates smog).",
-        "منفی = ماڈل سینسروں سے کم پڑھتا ہے (یعنی اسموگ کو کم بتاتا ہے)۔",
+        "Below zero = the computer estimate reads lower than the sensors, so it makes smog look milder than it is.",
+        "صفر سے کم = کمپیوٹر اندازہ سینسروں سے کم بتاتا ہے، یعنی اسموگ کو اصل سے ہلکا دکھاتا ہے۔",
     ),
-    # alerts
-    "alerts_title": ("Alerts from the streaming pipeline", "اسٹریمنگ پائپ لائن کے انتباہات"),
+    "alerts_title": ("Test alerts", "آزمائشی الرٹ"),
     "alerts_note": (
-        "These alerts come from **test runs** of the real-time pipeline (Kafka + Spark). "
-        "Each run mixes live readings with simulated street sensors, and one city gets a "
-        "**simulated smog episode** (marked below). They show how the system works; they "
-        "are not warnings about today's air.",
-        "یہ انتباہات ریئل ٹائم پائپ لائن (Kafka + Spark) کے **آزمائشی رن** سے ہیں۔ ہر رن میں "
-        "لائیو ریڈنگز کے ساتھ فرضی سینسر شامل ہوتے ہیں، اور ایک شہر میں **فرضی اسموگ** چلائی "
-        "جاتی ہے (نیچے نشان زد)۔ یہ نظام کا کام دکھاتے ہیں؛ آج کی ہوا کے بارے میں انتباہ نہیں۔",
+        "These are **test messages** from our instant-alert system. Each test mixes real readings with pretend street sensors, and one city gets **pretend smog** (marked below). They show how the system works; **they are not warnings about today's air.**",
+        "یہ ہمارے فوری الرٹ نظام کے **آزمائشی پیغامات** ہیں۔ ہر آزمائش میں اصل ریڈنگ کے ساتھ فرضی سینسر شامل ہوتے ہیں، اور ایک شہر کو **فرضی اسموگ** دی جاتی ہے (نیچے نشان زدہ)۔ یہ دکھاتے ہیں کہ نظام کیسے کام کرتا ہے؛ **یہ آج کی ہوا کے بارے میں انتباہ نہیں۔**",
     ),
     "no_alerts": (
         "No alerts yet. Run the 'Streaming (Kafka + Spark)' workflow on GitHub.",
         "ابھی کوئی انتباہ نہیں۔ GitHub پر 'Streaming (Kafka + Spark)' ورک فلو چلائیں۔",
     ),
     "alerts_n": ("Alerts", "انتباہات"),
-    "test_runs": ("Test runs", "آزمائشی رن"),
-    "median_latency": ("Median delay", "اوسط تاخیر"),
-    "max_latency": ("Slowest delivery", "سب سے سست ترسیل"),
+    "test_runs": ("Tests", "آزمائشیں"),
+    "median_latency": ("Usual time to deliver", "پہنچنے کا عام وقت"),
+    "max_latency": ("Slowest delivery", "سب سے سست"),
     "latency_help": (
-        "From the newest reading entering Kafka to the message being delivered. Target: "
-        "under 60 s.",
-        "Kafka میں تازہ ترین ریڈنگ آنے سے پیغام پہنچنے تک کا وقت۔ ہدف: 60 سیکنڈ سے کم۔",
+        "Time from a new reading arriving to the message being sent. Goal: under 1 minute.",
+        "نئی ریڈنگ آنے سے پیغام بھیجے جانے تک کا وقت۔ ہدف: 1 منٹ سے کم۔",
     ),
-    "hide_sim": ("Hide the simulated smog city", "فرضی اسموگ والا شہر چھپائیں"),
-    "simulated": ("simulated smog", "فرضی اسموگ"),
+    "hide_sim": ("Hide the pretend-smog city", "فرضی اسموگ والا شہر چھپائیں"),
+    "simulated": ("pretend smog", "فرضی اسموگ"),
     "all_clear": ("All clear", "فضا بہتر"),
     "latency_s": ("delivered in {s} s", "{s} سیکنڈ میں پہنچا"),
     "show_n": ("Showing the newest {n}", "تازہ ترین {n} دکھائے جا رہے ہیں"),
-    # health
     "health_title": (
         "What the air means for your health",
         "ہوا آپ کی صحت کے لیے کیا معنی رکھتی ہے",
     ),
     "health_levels": (
-        "The six levels, and cities at each on {day}",
-        "چھ درجے، اور {day} کو ہر درجے کے شہر",
+        "The six air levels, and which cities are at each on {day}",
+        "ہوا کے چھ درجے، اور {day} کو کون سا شہر کس درجے پر",
     ),
     "health_who": ("Who is at risk", "کس کو خطرہ ہے"),
     "health_do": ("What to do", "کیا کریں"),
     "health_today": ("Cities at this level", "اس درجے پر شہر"),
     "health_none": ("none", "کوئی نہیں"),
     "health_tips": ("Protect yourself", "اپنی حفاظت کریں"),
-    # open data
     "download": ("Download the data", "ڈیٹا ڈاؤن لوڈ کریں"),
     "table": ("Table", "ٹیبل"),
     "rows": ("Rows", "قطاریں"),
     "card": (
-        "Dataset card: every table and column, sources and licences",
-        "ڈیٹا سیٹ کارڈ: ہر ٹیبل اور کالم، ذرائع اور لائسنس",
+        "Full description: every table and column, sources and licences",
+        "مکمل تفصیل: ہر ٹیبل اور کالم، ذرائع اور لائسنس",
     ),
     "open_caption": (
-        "The same files this website reads. Free to reuse under CC BY 4.0; please credit "
-        "AirTrace and the original sources.",
-        "یہی فائلیں یہ ویب سائٹ پڑھتی ہے۔ CC BY 4.0 کے تحت دوبارہ استعمال کی اجازت ہے؛ براہ کرم "
-        "ایئر ٹریس اور اصل ذرائع کا حوالہ دیں۔",
+        "The same files this website reads. Free to reuse under CC BY 4.0; please credit AirTrace and the original sources.",
+        "یہی فائلیں یہ ویب سائٹ پڑھتی ہے۔ CC BY 4.0 کے تحت دوبارہ استعمال کی اجازت ہے؛ براہ کرم ایئر ٹریس اور اصل ذرائع کا حوالہ دیں۔",
+    ),
+    "fc_intro": (
+        "We make two forecasts of our own and compare them with the computer estimate and with the simplest guess, 'tomorrow will be like today'. Below you can see how often each was right.",
+        "ہم اپنی دو پیش گوئیاں بناتے ہیں اور انہیں کمپیوٹر اندازے اور سب سے سادہ اندازے، یعنی 'کل آج جیسا ہوگا'، سے ملاتے ہیں۔ نیچے دیکھیں کہ ہر ایک کتنا درست نکلا۔",
+    ),
+    "section_all": ("For everyone", "سب کے لیے"),
+    "section_expert": ("For experts", "ماہرین کے لیے"),
+    "page_words": ("Words explained", "الفاظ کی وضاحت"),
+    "pm_intro": (
+        "**PM2.5** is tiny smoke and dust that gets deep into the lungs. The number is how much is in the air: **under 9 is good, over 55 is unhealthy for everyone.**",
+        "**PM2.5** دھوئیں اور گرد کے وہ باریک ذرات ہیں جو پھیپھڑوں میں گہرائی تک جاتے ہیں۔ عدد بتاتا ہے کہ ہوا میں یہ کتنے ہیں: **9 سے کم اچھا ہے، 55 سے زیادہ سب کے لیے نقصان دہ۔**",
+    ),
+    "expert_note": (
+        "This page is for people who work with data. For today's air in your city, see **Today** or **My city**.",
+        "یہ صفحہ ڈیٹا پر کام کرنے والوں کے لیے ہے۔ اپنے شہر کی آج کی ہوا کے لیے **آج** یا **میرا شہر** دیکھیں۔",
+    ),
+    "words_title": ("Words explained", "الفاظ کی وضاحت"),
+    "words_intro": (
+        "The words used on this website, in plain language.",
+        "اس ویب سائٹ پر استعمال ہونے والے الفاظ، آسان زبان میں۔",
     ),
 }
 
@@ -336,16 +265,86 @@ SEASONS_UR = {
 
 # where a value comes from (fct_city_daily.pm25_best_source)
 SOURCES = {
-    "reference": ("Reference monitor", "معیاری مانیٹر"),
-    "sensors": ("Calibrated ground sensors", "کیلیبریٹ شدہ زمینی سینسر"),
+    "reference": ("Official monitor", "سرکاری مانیٹر"),
+    "sensors": ("Air sensors in the city", "شہر میں لگے سینسر"),
     "cams_city": (
-        "Model adjusted to this city's sensors",
-        "اس شہر کے سینسروں کے مطابق درست کیا گیا ماڈل",
+        "Computer estimate, corrected with this city's sensors",
+        "کمپیوٹر اندازہ، اس شہر کے سینسروں سے درست کیا گیا",
     ),
     "cams_national": (
-        "Model adjusted to national sensor data",
-        "ملکی سینسر ڈیٹا کے مطابق درست کیا گیا ماڈل",
+        "Computer estimate, corrected with other cities' sensors",
+        "کمپیوٹر اندازہ، دوسرے شہروں کے سینسروں سے درست کیا گیا",
     ),
     "mixed": ("Mixed sources", "ملے جلے ذرائع"),
-    "cams": ("Model (CAMS), unadjusted", "ماڈل (CAMS)، بغیر درستی"),
+    "cams": ("Computer estimate", "کمپیوٹر اندازہ"),
 }
+
+# Words explained page: (term, meaning) in English, then in Urdu. Plain words only.
+WORDS = [
+    (
+        "PM2.5",
+        "Tiny bits of smoke and dust in the air, about 30 times thinner than a hair. They get deep into the lungs and blood, so they are the most harmful part of smog.",
+        "PM2.5",
+        "ہوا میں دھوئیں اور گرد کے بہت باریک ذرات، بال سے تقریباً 30 گنا باریک۔ یہ پھیپھڑوں اور خون تک پہنچتے ہیں، اس لیے اسموگ کا سب سے نقصان دہ حصہ یہی ہیں۔",
+    ),
+    (
+        "µg/m³",
+        "The unit of the numbers: micrograms of PM2.5 in one cubic metre of air. You don't need the unit: just remember that higher is worse.",
+        "µg/m³",
+        "اعداد کی اکائی: ایک مکعب میٹر ہوا میں PM2.5 کے مائیکروگرام۔ اکائی یاد رکھنا ضروری نہیں: بس یہ کہ عدد جتنا زیادہ، ہوا اتنی خراب۔",
+    ),
+    (
+        "Air level",
+        "Six levels from Good to Hazardous, each with its own colour, used by the US Environmental Protection Agency (EPA). The Health advice page says what to do at each level.",
+        "ہوا کا درجہ",
+        "اچھی سے خطرناک تک چھ درجے، ہر ایک کا اپنا رنگ، جو امریکی ماحولیاتی ادارہ (EPA) استعمال کرتا ہے۔ صحت کے مشورے والے صفحے پر ہر درجے کے لیے ہدایات ہیں۔",
+    ),
+    (
+        "Safe limit",
+        "The World Health Organization says a day's average should stay under 15. '6 times the safe limit' means 90.",
+        "محفوظ حد",
+        "عالمی ادارۂ صحت کے مطابق دن کی اوسط 15 سے کم رہنی چاہیے۔ 'محفوظ حد سے 6 گنا' کا مطلب ہے 90۔",
+    ),
+    (
+        "Official monitor",
+        "An accurate, expensive instrument run by a government (for example the US Embassy). Very few Pakistani cities have one.",
+        "سرکاری مانیٹر",
+        "حکومت کا چلایا ہوا درست اور مہنگا آلہ (مثلاً امریکی سفارت خانہ)۔ پاکستان کے بہت کم شہروں میں یہ موجود ہے۔",
+    ),
+    (
+        "Air sensors",
+        "Cheaper devices put up by citizens, schools and groups. Each brand reads a bit too high or too low, so we correct them using times when they stood next to official monitors.",
+        "سینسر",
+        "شہریوں، اسکولوں اور تنظیموں کے لگائے ہوئے سستے آلات۔ ہر کمپنی کا سینسر کچھ زیادہ یا کم پڑھتا ہے، اس لیے ہم انہیں اُن دنوں کی مدد سے درست کرتے ہیں جب وہ سرکاری مانیٹر کے ساتھ لگے تھے۔",
+    ),
+    (
+        "Computer estimate (CAMS)",
+        "A European computer model that estimates the air everywhere, even where there are no sensors. It covers every city but reads far too low in Pakistan's smog, so we correct it.",
+        "کمپیوٹر اندازہ (CAMS)",
+        "ایک یورپی کمپیوٹر ماڈل جو ہر جگہ کی ہوا کا اندازہ لگاتا ہے، وہاں بھی جہاں سینسر نہیں۔ یہ ہر شہر کا احاطہ کرتا ہے مگر پاکستان کی اسموگ میں بہت کم بتاتا ہے، اس لیے ہم اسے درست کرتے ہیں۔",
+    ),
+    (
+        "Our number",
+        "The best number we can give for each city: from an official monitor if there is one, then corrected sensors, then the corrected computer estimate.",
+        "ہمارا عدد",
+        "ہر شہر کے لیے ہمارا بہترین عدد: سرکاری مانیٹر ہو تو اس سے، ورنہ درست کیے گئے سینسروں سے، ورنہ درست کیے گئے کمپیوٹر اندازے سے۔",
+    ),
+    (
+        "Forecast",
+        "Our guess of tomorrow's and the next day's pollution, made by two computer programs that learned from past years of weather and pollution.",
+        "پیش گوئی",
+        "کل اور پرسوں کی آلودگی کا ہمارا اندازہ، جو دو کمپیوٹر پروگرام بناتے ہیں جنہوں نے پچھلے برسوں کے موسم اور آلودگی سے سیکھا ہے۔",
+    ),
+    (
+        "Smoke risk",
+        "How many fires seen by satellite lie in the path of the wind blowing toward a city, and how big they are. It shows smoke that could arrive, not smoke that has been measured.",
+        "دھوئیں کا خطرہ",
+        "شہر کی طرف آنے والی ہوا کے راستے میں سیٹلائٹ سے نظر آنے والی کتنی اور کتنی بڑی آگ ہے۔ یہ وہ دھواں بتاتا ہے جو آ سکتا ہے، ناپا گیا دھواں نہیں۔",
+    ),
+    (
+        "Pakistan time",
+        "All days and hours on this site are in Pakistan time (PKT).",
+        "پاکستانی وقت",
+        "اس ویب سائٹ پر تمام دن اور گھنٹے پاکستانی وقت کے مطابق ہیں۔",
+    ),
+]

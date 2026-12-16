@@ -9,6 +9,7 @@ from ui import t
 
 
 def render() -> None:
+    st.info(t("expert_note"), icon="ℹ️")
     meta = metadata()
     st.subheader(t("download"))
     st.caption(t("open_caption"))

@@ -126,3 +126,26 @@ def test_data_age_and_stale_limit_match_the_freshness_check():
     assert loader.data_age_hours("2026-12-15T10:00:00+00:00", now) == 26
     assert loader.data_age_hours("2026-12-16T10:00:00", now) == 2  # naive = UTC
     assert freshness.LIMITS["published"].total_seconds() / 3600 == loader.STALE_AFTER_HOURS
+
+
+def test_plain_language_text_is_complete_in_both_languages():
+    import i18n
+
+    for key, pair in i18n.STR.items():
+        assert len(pair) == 2 and all(p.strip() for p in pair), key
+    for entry in i18n.WORDS:
+        assert len(entry) == 4 and all(x.strip() for x in entry)
+    # pages for everyone avoid data jargon in their titles
+    jargon = ("CAMS", "EPA", "MAE", "backtest", "calibrat", "upwind", "reference")
+    for page in ("overview", "city", "health", "compare", "fires", "words"):
+        assert not any(j.lower() in i18n.STR[f"page_{page}"][0].lower() for j in jargon), page
+
+
+def test_every_page_has_a_title_and_a_menu_section():
+    import i18n
+
+    src = (Path(__file__).resolve().parents[1] / "dashboard" / "app.py").read_text(encoding="utf-8")
+    for page in ("overview", "city", "health", "compare", "fires", "words", "forecasts",
+                 "reliability", "alerts", "open"):  # fmt: skip
+        assert f"page_{page}" in i18n.STR and f'("{page}", ' in src
+    assert "section_all" in i18n.STR and "section_expert" in i18n.STR

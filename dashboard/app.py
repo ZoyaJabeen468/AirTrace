@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -27,6 +28,7 @@ from views import (  # noqa: E402
     open_data,
     overview,
     reliability,
+    words,
 )
 
 st.set_page_config(page_title="AirTrace · Pakistan air quality", page_icon="🌫️", layout="wide")
@@ -49,7 +51,10 @@ head, switch = st.columns([5, 1], vertical_alignment="center")
 age_h = data_age_hours(metadata()["refreshed_at_utc"])
 with head:
     # <bdi> keeps the date in its own left-to-right order inside Urdu text
-    when = "<bdi dir='ltr'>" + metadata()["refreshed_at_utc"].replace("T", " ")[:16] + "</bdi>"
+    # shown in Pakistan time (UTC+5, no daylight saving), like every day and hour on the site
+    utc = pd.Timestamp(metadata()["refreshed_at_utc"])
+    pkt = (utc if utc.tzinfo else utc.tz_localize("UTC")).tz_convert("Asia/Karachi")
+    when = "<bdi dir='ltr'>" + pkt.strftime("%Y-%m-%d %H:%M") + "</bdi>"
     st.markdown(
         f"<div class='aq-hero'><h1>{t('title')}</h1><p>{t('subtitle', when=when)}</p></div>",
         unsafe_allow_html=True,
@@ -64,27 +69,31 @@ with switch:
         label_visibility="collapsed",
     )
 
-# url_path is fixed, so links keep working whichever language the titles are in
+# url_path is fixed, so links keep working whichever language the titles are in.
+# Pages for everyone come first; pages that need some data background are grouped apart.
 specs = [
-    ("overview", overview.render, "🗺️", True),
-    ("city", city.render, "🏙️", False),
-    ("health", health.render, "🩺", False),
-    ("compare", compare.render, "📈", False),
-    ("fires", fires.render, "🔥", False),
-    ("forecasts", forecasts.render, "🔮", False),
-    ("reliability", reliability.render, "✅", False),
-    ("alerts", alerts.render, "🚨", False),
-    ("open", open_data.render, "⬇️", False),
+    ("overview", overview.render, "🗺️", True, "all"),
+    ("city", city.render, "🏙️", False, "all"),
+    ("health", health.render, "🩺", False, "all"),
+    ("compare", compare.render, "📈", False, "all"),
+    ("fires", fires.render, "🔥", False, "all"),
+    ("words", words.render, "📖", False, "all"),
+    ("forecasts", forecasts.render, "🔮", False, "expert"),
+    ("reliability", reliability.render, "✅", False, "expert"),
+    ("alerts", alerts.render, "🚨", False, "expert"),
+    ("open", open_data.render, "⬇️", False, "expert"),
 ]
 nav.PAGES.clear()
-for name, fn, icon, default in specs:
+sections: dict[str, list] = {t("section_all"): [], t("section_expert"): []}
+for name, fn, icon, default, group in specs:
     nav.PAGES[name] = st.Page(
         fn, title=t(f"page_{name}"), icon=icon, url_path=name, default=default
     )
-page = st.navigation(list(nav.PAGES.values()), position="top")
-# on phones Streamlit folds the top menu away, so show the pages as a swipeable row
+    sections[t(f"section_{group}")].append(nav.PAGES[name])
+page = st.navigation(sections, position="top")
+# on phones Streamlit folds the top menu away, so show the everyday pages as a swipeable row
 with st.container(horizontal=True, key="mobile_nav"):
-    for p in nav.PAGES.values():
+    for p in sections[t("section_all")]:
         st.page_link(p, label=p.title, icon=p.icon)
 if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
     st.warning(t("stale", hours=f"{age_h:.0f}"), icon="⏳")

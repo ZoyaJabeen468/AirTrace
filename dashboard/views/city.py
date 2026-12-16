@@ -58,7 +58,8 @@ def render() -> None:
     src = row["pm25_best_source"].iloc[0] if len(row) else None
     week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
 
-    left, right = st.columns([3, 2])
+    # side by side on wide screens; stacked on phones, where narrow columns break the words
+    left, right = (st.container(), st.container()) if is_phone() else st.columns([3, 2])
     with left:
         st.markdown(
             f"""<div class='aq-card'>
