@@ -126,6 +126,7 @@ no personal data), but once public, others can copy it.
    AIRTRACE_DATA_URL = "https://huggingface.co/datasets/ZoyaJabeen/airtrace-open/resolve/main"
    ```
 
+   (The theme is in `.streamlit/config.toml` at the repository root, where the cloud reads it.)
    Deploy. The app reads the public files, so it needs no token, and it refreshes by
    itself (cached 1 hour) after every pipeline run.
 
