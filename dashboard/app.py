@@ -33,6 +33,18 @@ st.set_page_config(page_title="AirTrace · Pakistan air quality", page_icon="�
 st.session_state.setdefault("lang", "en")
 apply_theme()
 
+try:
+    metadata()
+except Exception:  # the open dataset isn't reachable (not published yet, or a hub outage)
+    st.title("AirTrace · Pakistan air quality")
+    st.info(
+        "The data is on its way: the open dataset hasn't been published yet or can't be "
+        "reached right now. Please try again in a few minutes.\n\n"
+        "ڈیٹا آ رہا ہے: اوپن ڈیٹا سیٹ ابھی شائع نہیں ہوا یا اس وقت دستیاب نہیں۔ "
+        "براہ کرم چند منٹ بعد دوبارہ کوشش کریں۔"
+    )
+    st.stop()
+
 head, switch = st.columns([5, 1], vertical_alignment="center")
 with head:
     # <bdi> keeps the date in its own left-to-right order inside Urdu text
