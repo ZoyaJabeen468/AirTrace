@@ -1,0 +1,4 @@
+provider,model,slope,rh_coef,intercept,paired_hours,test_mae_raw,test_mae_calibrated,fitted_on
+AirGradient,linear_rh,0.66937,-0.31625,32.3913,5673,44.56,30.35,2026-12-16
+Clarity,linear,1.18462,0.0,25.7379,9341,65.36,40.41,2026-12-16
+Hawanama,raw,1.0,0.0,0.0,1706,21.1,21.1,2026-12-16

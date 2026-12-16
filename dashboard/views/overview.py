@@ -8,7 +8,7 @@ import pydeck as pdk
 import streamlit as st
 from loader import table
 from style import CATEGORIES, color_rgb
-from ui import cat_name, city_names, day_label, is_phone, latest_day, t
+from ui import cat_name, city_names, day_label, is_phone, latest_day, source_label, t
 
 
 def render() -> None:
@@ -20,25 +20,24 @@ def render() -> None:
 
     today = daily[daily["local_date"] == latest].merge(cities, on="city_code")
     week = daily[daily["local_date"] > latest - pd.Timedelta(days=7)]
-    week = week.groupby("city_code", as_index=False).agg(
-        pm25_7d=("pm25_mean", "mean"), sensor_7d=("sensor_pm25_mean", "mean")
-    )
+    week = week.groupby("city_code", as_index=False).agg(pm25_7d=("pm25_best_mean", "mean"))
     today = today.merge(week, on="city_code")
     today["name"] = today["city_code"].map(names)
-    today["category"] = today["pm25_mean"].map(cat_name)
-    today["color"] = today["pm25_mean"].map(color_rgb)
-    today["radius"] = 12000 + today["pm25_mean"].clip(upper=300) * 250
-    today["pm_txt"] = today["pm25_mean"].round(0).astype("Int64").astype(str)
+    today["source"] = today["pm25_best_source"].map(source_label)
+    today["category"] = today["pm25_best_mean"].map(cat_name)
+    today["color"] = today["pm25_best_mean"].map(color_rgb)
+    today["radius"] = 12000 + today["pm25_best_mean"].clip(upper=300) * 250
+    today["pm_txt"] = today["pm25_best_mean"].round(0).astype("Int64").astype(str)
 
-    worst = today.sort_values("pm25_mean", ascending=False).iloc[0]
-    unhealthy = int((today["pm25_mean"] >= CATEGORIES[3][2]).sum())
+    worst = today.sort_values("pm25_best_mean", ascending=False).iloc[0]
+    unhealthy = int((today["pm25_best_mean"] >= CATEGORIES[3][2]).sum())
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(t("day_shown"), day_label(latest))
-    k2.metric(f"{t('most_polluted')} · {worst['pm25_mean']:.0f} µg/m³", worst["name"])
+    k2.metric(f"{t('most_polluted')} · {worst['pm25_best_mean']:.0f} µg/m³", worst["name"])
     k3.metric(t("unhealthy_cities"), t("n_of_m", n=unhealthy, m=len(today)))
     k4.metric(
         t("who_vs"),
-        t("who_times", x=f"{(today['pm25_mean'] / 15).median():.0f}"),
+        t("who_times", x=f"{(today['pm25_best_mean'] / 15).median():.0f}"),
         help=t("who_help"),
     )
 
@@ -73,11 +72,11 @@ def render() -> None:
         st.caption(t("map_caption"))
     with right:
         st.subheader(t("ranking"))
-        rank = today.sort_values("pm25_mean", ascending=False).reset_index(drop=True)
+        rank = today.sort_values("pm25_best_mean", ascending=False).reset_index(drop=True)
         province = "province"
-        cols = ["name", "pm25_mean", "category"]
+        cols = ["name", "pm25_best_mean", "category"]
         if not phone:  # phones get the three columns that matter
-            cols = ["name", province, "pm25_mean", "category", "pm25_7d", "sensor_7d"]
+            cols = ["name", "pm25_best_mean", "category", "source", "pm25_7d", "pm25_mean"]
         view = rank[cols]
         event = st.dataframe(
             view,
@@ -89,15 +88,16 @@ def render() -> None:
             column_config={
                 "name": t("city"),
                 province: t("province"),
-                "pm25_mean": st.column_config.NumberColumn(t("pm_day"), format="%.0f"),
+                "pm25_best_mean": st.column_config.NumberColumn(t("pm_day"), format="%.0f"),
+                "source": t("source"),
+                "pm25_mean": st.column_config.NumberColumn(t("cams_model"), format="%.0f"),
                 "category": t("category"),
                 "pm25_7d": st.column_config.NumberColumn(t("avg_7d"), format="%.0f"),
-                "sensor_7d": st.column_config.NumberColumn(
-                    t("sensors_7d"), format="%.0f", help=t("sensors_7d_help")
-                ),
             },
         )
         st.caption(t("open_city"))
+    with st.expander(t("how_title")):
+        st.markdown(t("how_text"))
         rows = event.selection.rows if event else []
         if rows:
             code = rank.loc[rows[0], "city_code"]

@@ -112,4 +112,20 @@ AirTrace/
 - **VIIRS_SNPP_NRT** has had no data since 2 Nov 2026. It's kept in the collector (it returns 0 rows), and NOAA-20/21 + MODIS cover the gap.
 - **ERA5 `boundary_layer_height` is empty for Jan–Jun 2024** (all 20 cities; every other weather variable is complete). Found in the first Silver build. Silver leaves it null (6 months can't be interpolated). Action: re-fetch those two backfill chunks later; if it's still empty, Module 6 falls back to wind speed only for that period.
 - **OpenAQ renamed its location fields to snake_case on 12 Dec 2026** (`datetimeLast` → `datetime_last`, `isMonitor` → `is_monitor`). The 12 Dec 07:45 collection got 0 sensors while reporting "ok", and Silver lost the reference-monitor flag. Fixed: the collector and Spark read both names, the collector fails loudly on 0 active sensors, and dbt tests check freshness and the reference-monitor count. The 12 Dec morning OpenAQ readings are recovered by the next collections (72-hour look-back).
-- **Reference monitors (US Embassy / AirNow) stop in Feb–Mar 2025.** After that, sources are judged against the low-cost sensor consensus.
+- **Reference monitors stop: StateAir Lahore/Islamabad in Feb–Mar 2025, AirNow in Feb 2026.** After that, sources are judged against the *calibrated* low-cost consensus (Fix 1).
+
+## 9. Professional-grade fixes (after Chapter 1, from Dec 2026)
+
+A review of the finished project listed its flaws; they are fixed one at a time, each built,
+checked against data, tested, documented and deployed before the next.
+
+| # | Fix | Status |
+|---|---|---|
+| 1 | **Best-truth PM2.5:** calibrate low-cost sensors per provider against reference monitors, adjust CAMS to sensor data, make the best estimate the headline everywhere ([CALIBRATION.md](CALIBRATION.md)) | ✅ 16 Dec 2026 |
+| 2 | Native-speaker review of Urdu text; doctor review of health advice | ⬜ (needs people) |
+| 3 | Rename "fire attribution" to "upwind smoke risk" and state its limits | ⬜ |
+| 4 | Check each data provider's licence before republishing | ⬜ |
+| 5 | Incremental loads instead of full rebuilds; alert on stale data | ⬜ |
+| 6 | Turn on Telegram alerts | ⬜ (needs the bot) |
+| 7 | Forecasts: fix the LSTM (worse than persistence for day 1) or drop it | ⬜ |
+

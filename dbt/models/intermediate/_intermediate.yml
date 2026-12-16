@@ -16,6 +16,34 @@ models:
       sensors by a robust median/MAD rule).
     data_tests:
       - unique_combination: {arguments: {columns: [sensor_id, ts_utc]}}
+  - name: int_sensor_hourly_calibrated
+    description: >
+      Fix 1. Every ground-sensor reading with pm25_raw (as reported) and pm25 (what
+      AirTrace uses): low-cost sensors corrected with their provider's calibration from the
+      sensor_calibration seed; reference monitors unchanged.
+    data_tests:
+      - unique_combination: {arguments: {columns: [sensor_id, ts_utc]}}
+    columns:
+      - name: pm25
+        data_tests:
+          - value_between: {arguments: {min_value: 0}}
+      - name: calibration
+        data_tests:
+          - accepted_values: {arguments: {values: [reference, calibrated, raw]}}
+  - name: int_cams_ratio_daily
+    description: >
+      Fix 1. Ground truth ÷ CAMS over the last 30 days, per city and local day (city_ratio)
+      and for all cities together (national_ratio), clamped to [0.5, 3]. Used to adjust CAMS
+      where a city has no ground truth for the hour.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+    columns:
+      - name: city_ratio
+        data_tests:
+          - value_between: {arguments: {min_value: 0.5, max_value: 3}}
+      - name: national_ratio
+        data_tests:
+          - value_between: {arguments: {min_value: 0.5, max_value: 3}}
   - name: int_city_wind_48h
     description: >
       Module 6. Vector-mean wind over the 48 hours ending at the end of each local day

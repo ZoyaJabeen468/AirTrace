@@ -1,0 +1,18 @@
+version: 2
+
+seeds:
+  - name: sensor_calibration
+    description: >
+      Fix 1. Calibration of each low-cost sensor provider against reference monitors,
+      written by `python -m airtrace.quality.calibration fit` (see docs/CALIBRATION.md).
+      calibrated = max(0, slope × raw + rh_coef × RH + intercept). model = raw means the
+      calibration did not beat the raw readings on held-out hours, so none is applied.
+    columns:
+      - name: provider
+        data_tests: [unique, not_null]
+      - name: model
+        data_tests:
+          - accepted_values:
+              arguments: {values: [raw, linear, linear_rh]}
+      - name: test_mae_calibrated
+        description: Error on the held-out 30 % of hours with the chosen model (µg/m³).

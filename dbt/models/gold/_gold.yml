@@ -34,6 +34,21 @@ models:
               arguments: {to: ref('dim_city'), field: city_code}
       - name: local_date
         description: Calendar day in Pakistan time (UTC+5).
+      - name: pm25
+        description: PM2.5 from the CAMS model (µg/m³). Complete, but reads low in smog.
+      - name: pm25_best
+        description: >
+          Fix 1. The best estimate of the PM2.5 people breathe (µg/m³): a reference monitor,
+          else the calibrated low-cost consensus, else CAMS adjusted by the city's or the
+          national ground/CAMS ratio, else raw CAMS. pm25_best_source says which.
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 2000}}
+      - name: pm25_best_source
+        data_tests:
+          - accepted_values:
+              arguments: {values: [reference, sensors, cams_city, cams_national, cams]}
+      - name: cams_adjust_ratio
+        description: The ratio applied to CAMS for this hour (null when ground truth was used).
 
   - name: fct_city_daily
     description: >
@@ -46,6 +61,23 @@ models:
     columns:
       - name: pm25_mean
         description: 24-hour average PM2.5 (µg/m³) from CAMS.
+      - name: pm25_best_mean
+        description: >
+          Fix 1. 24-hour average of the best available PM2.5 (fct_city_hourly.pm25_best).
+          The headline value on the dashboard.
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 2000}}
+      - name: pm25_best_category
+        description: US EPA category of pm25_best_mean.
+      - name: pm25_best_source
+        description: >
+          Where the day's value mostly came from: reference, sensors (calibrated low-cost),
+          cams_city / cams_national (adjusted model), mixed, or cams (raw model).
+        data_tests:
+          - accepted_values:
+              arguments: {values: [reference, sensors, cams_city, cams_national, mixed, cams]}
+      - name: hours_ground
+        description: Hours of the day with ground truth (reference or calibrated sensors).
       - name: hours_with_pm25
         data_tests:
           - value_between: {arguments: {min_value: 0, max_value: 24}}
@@ -58,7 +90,7 @@ models:
       - name: fires_within_100km
         description: Satellite fire detections within 100 km of the city that day.
       - name: sensor_pm25_mean
-        description: Average daily PM2.5 of the city's ground sensors (null when none reported).
+        description: Average daily PM2.5 of the city's ground sensors, calibrated and with flagged readings removed (null when none reported).
 
   - name: fct_sensor_daily
     description: Each ground sensor's daily PM2.5 next to the CAMS value for its city (basis for Module 5).

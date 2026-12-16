@@ -21,6 +21,7 @@ from ui import (
     ltr,
     model_name,
     pm_fmt,
+    source_label,
     t,
     ur,
 )
@@ -52,9 +53,9 @@ def render() -> None:
     latest = latest_day(daily)
     mine = daily[daily["city_code"] == code]
     row = mine[mine["local_date"] == latest]
-    pm = float(row["pm25_mean"].iloc[0]) if len(row) else None
-    # where the city has ground sensors they are the better truth
-    sensor = row["sensor_pm25_mean"].iloc[0] if len(row) else None
+    pm = float(row["pm25_best_mean"].iloc[0]) if len(row) else None
+    cams = row["pm25_mean"].iloc[0] if len(row) else None
+    src = row["pm25_best_source"].iloc[0] if len(row) else None
     week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
 
     left, right = st.columns([3, 2])
@@ -65,15 +66,17 @@ def render() -> None:
 <div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³ PM2.5</span></div>
 <div style='margin:.5rem 0'>{badge(pm, big=True)}</div>
 <div class='aq-muted'><b>{t("advice")}:</b> {html.escape(advice(pm))}</div>
+<div class='aq-muted' style='margin-top:.3rem'><b>{t("source")}:</b>
+{html.escape(source_label(src))}</div>
 </div>""",
             unsafe_allow_html=True,
         )
     with right:
         m1, m2 = st.columns(2)
-        m1.metric(t("avg_7d"), pm_fmt(week["pm25_mean"].mean()))
+        m1.metric(t("avg_7d"), pm_fmt(week["pm25_best_mean"].mean()))
         m2.metric(t("x_who"), "–" if pm is None else ltr(f"{pm / 15:.0f}×"), help=t("who_help"))
         m3, m4 = st.columns(2)
-        m3.metric(t("ground_sensors"), pm_fmt(sensor), help=t("sensors_7d_help"))
+        m3.metric(t("cams_model"), pm_fmt(cams))
         reporting = row["sensors_reporting"].iloc[0] if len(row) else None
         m4.metric(t("sensors_reporting"), "–" if pd.isna(reporting) else f"{int(reporting)}")
 

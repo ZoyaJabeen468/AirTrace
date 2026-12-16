@@ -6,7 +6,7 @@ import html
 
 import pandas as pd
 import streamlit as st
-from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, STR
+from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR
 from style import ADVICE, CATEGORIES, MODEL_NAMES, level
 
 
@@ -203,3 +203,8 @@ def is_phone() -> bool:
     except Exception:  # not running inside Streamlit (tests)
         return False
     return any(k in agent for k in ("Mobi", "Android", "iPhone"))
+
+
+def source_label(value) -> str:
+    pair = SOURCES.get(value) if isinstance(value, str) else None
+    return (pair[1] if ur() else pair[0]) if pair else t("no_data")

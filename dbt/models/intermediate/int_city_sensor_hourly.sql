@@ -1,12 +1,11 @@
--- Average of the ground sensors linked to each city, per hour: the "ground truth"
--- that model values and forecasts are checked against.
+-- Average of the ground sensors linked to each city, per hour: calibrated values (Fix 1),
+-- flagged readings (stuck, implausible, outliers) left out.
 select
-    s.city_code,
-    h.ts_utc,
-    avg(h.pm25) as sensor_pm25,
+    city_code,
+    ts_utc,
+    avg(pm25) as sensor_pm25,
     count(*) as sensors_reporting
-from {{ ref('stg_openaq_hourly') }} as h
-inner join {{ ref('stg_openaq_sensors') }} as s
-    on s.sensor_id = h.sensor_id
-where s.city_code is not null
+from {{ ref('int_sensor_hourly_calibrated') }}
+where city_code is not null
+    and not is_flagged
 group by 1, 2

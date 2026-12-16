@@ -21,6 +21,25 @@ with air as (
     group by 1, 2
 ),
 
+best as (
+    select
+        city_code,
+        local_date,
+        avg(pm25_best) as pm25_best_mean,
+        max(pm25_best) as pm25_best_max,
+        cast(sum(case when pm25_best_source in ('reference', 'sensors') then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_ground,
+        cast(sum(case when pm25_best_source = 'reference' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_reference,
+        cast(sum(case when pm25_best_source = 'cams_city' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_cams_city,
+        cast(sum(case when pm25_best_source = 'cams_national' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_cams_national,
+        cast(count(pm25_best) as {{ dbt.type_int() }}) as hours_best
+    from {{ ref('fct_city_hourly') }}
+    group by 1, 2
+),
+
 sensors as (
     select
         city_code,
@@ -54,7 +73,22 @@ select
     coalesce(f.fires_within_300km, 0) as fires_within_300km,
     coalesce(f.frp_within_100km_mw, 0) as frp_within_100km_mw,
     s.sensor_pm25_mean,
-    coalesce(s.sensors_reporting, 0) as sensors_reporting
+    coalesce(s.sensors_reporting, 0) as sensors_reporting,
+    b.pm25_best_mean,
+    b.pm25_best_max,
+    {{ pm25_category('b.pm25_best_mean') }} as pm25_best_category,
+    -- where the day's value mostly came from (see fct_city_hourly.pm25_best_source)
+    case
+        when b.hours_best = 0 or b.hours_best is null then null
+        when b.hours_reference * 2 >= b.hours_best then 'reference'
+        when b.hours_ground * 2 >= b.hours_best then 'sensors'
+        when b.hours_cams_city * 2 >= b.hours_best then 'cams_city'
+        when b.hours_cams_national * 2 >= b.hours_best then 'cams_national'
+        when (b.hours_ground + b.hours_cams_city + b.hours_cams_national) * 2 >= b.hours_best
+            then 'mixed'
+        else 'cams'
+    end as pm25_best_source,
+    coalesce(b.hours_ground, 0) as hours_ground
 from air as a
 left join {{ ref('int_fires_city_daily') }} as f
     on f.city_code = a.city_code
@@ -62,3 +96,6 @@ left join {{ ref('int_fires_city_daily') }} as f
 left join sensors as s
     on s.city_code = a.city_code
     and s.local_date = a.local_date
+left join best as b
+    on b.city_code = a.city_code
+    and b.local_date = a.local_date

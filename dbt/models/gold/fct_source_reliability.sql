@@ -8,6 +8,8 @@
 -- and often wrong is not reliable.
 -- The truth is the reference monitor when the city has one, otherwise the low-cost
 -- consensus. A reference monitor is itself checked against the low-cost consensus.
+-- Low-cost sensors are scored on their calibrated values (Fix 1): the score says how
+-- trustworthy a source is as AirTrace uses it.
 -- With fewer than {{ var('min_compared_hours') }} compared hours in a month, agreement (and
 -- so the score) is left empty instead of guessing.
 with data_end as (
@@ -26,10 +28,13 @@ sensor_hours as (
         f.is_flagged,
         case
             when f.is_reference_grade
-                then case when c.lowcost_sensors >= 3 then c.lowcost_median_pm25 end
+                then case
+                    when c.lowcost_sensors >= {{ var('min_lowcost_sensors') }}
+                        then c.lowcost_median_pm25
+                end
             else c.best_truth_pm25
         end as truth_pm25
-    from {{ ref('int_sensor_hourly_flags') }} as f
+    from {{ ref('int_sensor_hourly_calibrated') }} as f
     left join {{ ref('fct_source_comparison_hourly') }} as c
         on c.city_code = f.city_code
         and c.ts_utc = f.ts_utc

@@ -41,6 +41,10 @@ def table(name: str) -> pd.DataFrame:
     for col in ("local_date", "issue_date", "target_date", "month"):
         if col in df.columns:
             df[col] = pd.to_datetime(df[col])
+    if name == "city_daily" and "pm25_best_mean" not in df.columns:
+        # data published before Fix 1: fall back to the raw model value
+        df["pm25_best_mean"] = df["pm25_mean"]
+        df["pm25_best_source"] = "cams"
     return df
 
 

@@ -36,7 +36,7 @@ def render() -> None:
     for i in range(len(CATEGORIES) - 1, -1, -1):  # worst first
         c = CATEGORIES[i]
         hi = CATEGORIES[i + 1][2] if i + 1 < len(CATEGORIES) else float("inf")
-        here = today[(today["pm25_mean"] >= c[2]) & (today["pm25_mean"] < hi)]
+        here = today[(today["pm25_best_mean"] >= c[2]) & (today["pm25_best_mean"] < hi)]
         cities = (
             "، ".join(sorted(names[x] for x in here["city_code"]))
             if ur()

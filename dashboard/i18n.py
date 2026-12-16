@@ -41,6 +41,30 @@ STR: dict[str, tuple[str, str]] = {
     "pm25_axis": ("PM2.5 (µg/m³)", "PM2.5 (µg/m³)"),
     "no_data": ("No data", "ڈیٹا دستیاب نہیں"),
     "cams_model": ("CAMS model", "CAMS ماڈل"),
+    "best_estimate": ("Best estimate", "بہترین اندازہ"),
+    "source": ("Source", "ذریعہ"),
+    "how_title": ("How these numbers are made", "یہ اعداد کیسے بنتے ہیں"),
+    "how_text": (
+        "Each value is the **best available estimate** of the PM2.5 people breathe, from the "
+        "first source available that hour:\n\n"
+        "1. a **reference monitor** (regulatory grade), else\n"
+        "2. the median of **3+ calibrated low-cost sensors** in the city, else\n"
+        "3. the **CAMS model adjusted** to the city's own recent sensor data, else\n"
+        "4. CAMS adjusted to **all cities'** sensor data (cities without sensors).\n\n"
+        "Calibration against reference monitors cut the error of low-cost sensors by about a "
+        "third; adjusting CAMS cut its error by about a fifth in cities it had never seen. "
+        "Raw CAMS alone reads far too low in smog. Full method and test results: "
+        "docs/CALIBRATION.md on GitHub.",
+        "ہر قدر اس PM2.5 کا **بہترین دستیاب اندازہ** ہے جس میں لوگ سانس لیتے ہیں، اس گھنٹے میں "
+        "دستیاب پہلے ذریعے سے:\n\n"
+        "1. **معیاری مانیٹر**، ورنہ\n"
+        "2. شہر کے **3 یا زیادہ کیلیبریٹ شدہ کم لاگت سینسروں** کا درمیانی عدد، ورنہ\n"
+        "3. شہر کے اپنے حالیہ سینسر ڈیٹا کے مطابق **درست کیا گیا CAMS ماڈل**، ورنہ\n"
+        "4. **تمام شہروں** کے سینسر ڈیٹا کے مطابق درست کیا گیا CAMS (جن شہروں میں سینسر نہیں)۔\n\n"
+        "معیاری مانیٹروں سے کیلیبریشن نے کم لاگت سینسروں کی غلطی تقریباً ایک تہائی کم کی؛ CAMS کی "
+        "درستی نے ان شہروں میں اس کی غلطی تقریباً پانچواں حصہ کم کی جو اس نے پہلے نہیں دیکھے تھے۔ "
+        "اکیلا CAMS اسموگ میں بہت کم پڑھتا ہے۔ مکمل طریقہ اور نتائج: GitHub پر docs/CALIBRATION.md۔",
+    ),
     "ground_sensors": ("Ground sensors", "زمینی سینسر"),
     # overview
     "day_shown": ("Day shown", "دکھایا گیا دن"),
@@ -78,10 +102,10 @@ STR: dict[str, tuple[str, str]] = {
     "sensors_reporting": ("Ground sensors reporting", "رپورٹ کرنے والے سینسر"),
     "trend": ("Trend", "رجحان"),
     "trend_caption": (
-        "The CAMS model is complete but reads low; ground sensors are the reality where "
-        "they exist (see Data reliability).",
-        "CAMS ماڈل مکمل ہے مگر کم پڑھتا ہے؛ جہاں زمینی سینسر ہیں وہ اصل صورتِ حال دکھاتے ہیں "
-        "(ڈیٹا کی ساکھ دیکھیں)۔",
+        "Best estimate = reference monitors, then calibrated sensors, then the model adjusted "
+        "to sensor data. The raw CAMS model is shown for comparison: it often reads far too low.",
+        "بہترین اندازہ = معیاری مانیٹر، پھر کیلیبریٹ شدہ سینسر، پھر سینسر ڈیٹا کے مطابق درست کیا گیا "
+        "ماڈل۔ موازنے کے لیے خام CAMS ماڈل دکھایا گیا ہے: یہ اکثر بہت کم پڑھتا ہے۔",
     ),
     "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
     "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
@@ -263,4 +287,20 @@ SEASONS_UR = {
     "Winter (Dec-Feb)": "سردی (دسمبر–فروری)",
     "Monsoon (Jun-Sep)": "مون سون (جون–ستمبر)",
     "Smog season (Oct-Nov)": "اسموگ کا موسم (اکتوبر–نومبر)",
+}
+
+# where a value comes from (fct_city_daily.pm25_best_source)
+SOURCES = {
+    "reference": ("Reference monitor", "معیاری مانیٹر"),
+    "sensors": ("Calibrated ground sensors", "کیلیبریٹ شدہ زمینی سینسر"),
+    "cams_city": (
+        "Model adjusted to this city's sensors",
+        "اس شہر کے سینسروں کے مطابق درست کیا گیا ماڈل",
+    ),
+    "cams_national": (
+        "Model adjusted to national sensor data",
+        "ملکی سینسر ڈیٹا کے مطابق درست کیا گیا ماڈل",
+    ),
+    "mixed": ("Mixed sources", "ملے جلے ذرائع"),
+    "cams": ("Model (CAMS), unadjusted", "ماڈل (CAMS)، بغیر درستی"),
 }

@@ -9,14 +9,14 @@ from ui import cat_names, t
 
 
 def pm_trend(d: pd.DataFrame) -> alt.Chart:
-    """CAMS and ground-sensor daily PM2.5 for one city over the EPA bands, with a crosshair."""
+    """Best-estimate and raw-model daily PM2.5 for one city over the EPA bands, with a crosshair."""
     long = d.melt(
         id_vars="local_date",
-        value_vars=["pm25_mean", "sensor_pm25_mean"],
+        value_vars=["pm25_best_mean", "pm25_mean"],
         var_name="series",
         value_name="pm25",
     ).dropna()
-    names = {"pm25_mean": t("cams_model"), "sensor_pm25_mean": t("ground_sensors")}
+    names = {"pm25_best_mean": t("best_estimate"), "pm25_mean": t("cams_model")}
     long["series"] = long["series"].map(names)
     y_max = max(60.0, float(long["pm25"].max() if len(long) else 0) * 1.05)
     hover = alt.selection_point(fields=["local_date"], nearest=True, on="pointerover", empty=False)
@@ -29,7 +29,7 @@ def pm_trend(d: pd.DataFrame) -> alt.Chart:
             y=alt.Y("pm25:Q", title=t("pm25_axis"), scale=alt.Scale(domain=[0, y_max])),
             color=alt.Color(
                 "series:N",
-                scale=alt.Scale(domain=domain, range=["#00b894", INK]),
+                scale=alt.Scale(domain=domain, range=[INK, "#00b894"]),
                 legend=alt.Legend(title=None, orient="top"),
             ),
         )

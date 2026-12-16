@@ -58,6 +58,8 @@ def render() -> None:
 
     st.subheader(t("attr_title"))
     today = attr[attr["local_date"] == latest].copy()
+    best = table("city_daily")[["city_code", "local_date", "pm25_best_mean"]]
+    today = today.merge(best, on=["city_code", "local_date"], how="left")
     today["name"] = today["city_code"].map(names)
     today["attribution_band"] = today["attribution_band"].map(band)
     today = today.sort_values("attribution_score", ascending=False)
@@ -70,7 +72,7 @@ def render() -> None:
                 "upwind_fires_48h",
                 "fires_last_48h",
                 "wind_from_deg_48h",
-                "pm25_mean",
+                "pm25_best_mean",
             ]
         ],
         hide_index=True,
@@ -85,7 +87,7 @@ def render() -> None:
             "wind_from_deg_48h": st.column_config.NumberColumn(
                 t("wind_from") + " (°)", format="%.0f"
             ),
-            "pm25_mean": st.column_config.NumberColumn(t("pm25"), format="%.0f"),
+            "pm25_best_mean": st.column_config.NumberColumn(t("pm25"), format="%.0f"),
         },
     )
     codes = list(cities["city_code"])
@@ -108,7 +110,7 @@ def render() -> None:
                 alt.Tooltip("local_date:T", title=t("day")),
                 alt.Tooltip("attribution_score:Q", format=".0f", title=t("attr_score")),
                 alt.Tooltip("upwind_fires_48h:Q", title=t("upwind_fires")),
-                alt.Tooltip("pm25_mean:Q", format=".0f", title=t("pm25")),
+                alt.Tooltip("pm25_mean:Q", format=".0f", title=t("cams_model")),
             ],
         )
         .properties(height=220)

@@ -59,7 +59,7 @@ def render() -> None:
     hover = alt.selection_point(fields=["local_date"], nearest=True, on="pointerover", empty=False)
     base = alt.Chart(d).encode(x=alt.X("local_date:T", title=None))
     lines = base.mark_line(strokeWidth=2).encode(
-        y=alt.Y("pm25_mean:Q", title=t("pm25_axis")),
+        y=alt.Y("pm25_best_mean:Q", title=t("pm25_axis")),
         color=alt.Color(
             "name:N",
             scale=alt.Scale(domain=domain, range=rng),
@@ -71,9 +71,9 @@ def render() -> None:
     labels = (
         alt.Chart(ends)
         .mark_text(align="left", dx=6, fontSize=12, color="#191919")
-        .encode(x="local_date:T", y="pm25_mean:Q", text="name:N")
+        .encode(x="local_date:T", y="pm25_best_mean:Q", text="name:N")
     )
-    wide = d.pivot_table(index="local_date", columns="name", values="pm25_mean").reset_index()
+    wide = d.pivot_table(index="local_date", columns="name", values="pm25_best_mean").reset_index()
     rule = (
         alt.Chart(wide)
         .mark_rule(color="#9e9e9e")
@@ -94,7 +94,7 @@ def render() -> None:
     with left:
         st.subheader(t("compare_days"))
         names_cat = cat_names()
-        d["category"] = d["pm25_mean"].map(
+        d["category"] = d["pm25_best_mean"].map(
             lambda v: None if level(v) is None else names_cat[level(v)]
         )
         counts = d.dropna(subset=["category"]).groupby(["name", "category"], as_index=False).size()
@@ -123,10 +123,10 @@ def render() -> None:
     with right:
         st.subheader(t("compare_table"))
         summary = d.groupby("name").agg(
-            mean=("pm25_mean", "mean"),
-            worst=("pm25_mean", "max"),
+            mean=("pm25_best_mean", "mean"),
+            worst=("pm25_best_mean", "max"),
             unhealthy=(
-                "pm25_mean",
+                "pm25_best_mean",
                 lambda s: int((s >= CATEGORIES[3][2]).sum()),
             ),
         )
