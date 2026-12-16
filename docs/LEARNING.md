@@ -919,3 +919,47 @@ smog; now every headline value is the **best available estimate**: official moni
 5. *Why didn't you overwrite the old column?* Changing what a published column means silently breaks users. Add new
    columns, document them, keep the old meaning.
 
+## Fix 3: Upwind smoke risk (honest naming)
+
+**In one sentence:** "fire attribution" claimed more than it showed, so it is now **upwind smoke risk**:
+a warning sign that smoke *could* reach a city, with its real strength measured and written on the site.
+
+### What the data says
+
+| Test (rice-stubble season, Oct–Nov) | Result |
+|---|---|
+| Next-day PM2.5 after no upwind smoke vs High / Very high smoke | **64 vs 162 µg/m³** |
+| Correlation of smoke load with next-day PM2.5 (all cities pooled) | 0.46 |
+| Same, after removing what **today's** PM2.5 already predicts (typical city) | **0.10**, positive in **19 of 20** cities |
+
+The big gap is mostly *confounding*: smoky days are also polluted winter days with still air. What
+smoke adds on top is small but consistent: a weak warning sign, not proof of cause.
+
+### What changed
+
+- New Gold tables `fct_upwind_smoke_daily` (`smoke_risk_score`, `smoke_risk_band`: None / Low / **Elevated** /
+  High / **Very high**, so no band shares a name with an EPA category) and `fct_smoke_vs_pm25` (adds
+  `corr_load_beyond_today`), both on the best-estimate PM2.5 from Fix 1.
+- The old tables keep their exact old meaning and are **deprecated**: dbt `deprecation_date: 2027-03-31`
+  (dbt warns anyone who still builds on them) and a dated notice plus a "Changes" log in the dataset card.
+- The Fires page explains the score and opens with "What this score can and cannot tell you".
+- The README was rewritten to match the finished project.
+
+### Key ideas in plain words
+
+| Term | Meaning |
+|---|---|
+| **Confounding** | A third thing (winter, still air) causes both smoky days and dirty air, making the link look stronger than it is |
+| **Partial / residual correlation** | Remove what a known factor (today's PM2.5) explains, then see what's left. The honest test of "does X add anything?" |
+| **Deprecation** | Announce that something will be removed, say what replaces it and when, keep it working until then |
+| **Changelog** | A dated list of what changed for users |
+
+### Interview questions
+
+1. *Your project said "fire attribution". Why did you rename it?* The data showed only a weak link once today's pollution
+   is accounted for. Calling it attribution implied cause; the name should promise what the evidence supports.
+2. *How did you test it?* Correlation with tomorrow's PM2.5 after removing what today's level predicts, per city:
+   0.10, positive in 19 of 20 cities.
+3. *How do you rename a column people already use?* Add the new table, keep the old one with its old meaning, mark it
+   deprecated with a date, log the change, then remove it after the date.
+

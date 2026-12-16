@@ -1,3 +1,5 @@
+-- DEPRECATED (Fix 3, 16 Dec 2026): use fct_smoke_vs_pm25 (best-estimate PM2.5, plus the
+-- test beyond today's level). Removed after 31 Mar 2027.
 -- Module 6 FE-4: does more upwind smoke today mean dirtier air tomorrow?
 --
 -- One row per city (plus 'ALL') and season. For each we report

@@ -123,7 +123,7 @@ checked against data, tested, documented and deployed before the next.
 |---|---|---|
 | 1 | **Best-truth PM2.5:** calibrate low-cost sensors per provider against reference monitors, adjust CAMS to sensor data, make the best estimate the headline everywhere ([CALIBRATION.md](CALIBRATION.md)) | ✅ 16 Dec 2026 |
 | 2 | Native-speaker review of Urdu text; doctor review of health advice | ⬜ (needs people) |
-| 3 | Rename "fire attribution" to "upwind smoke risk" and state its limits | ⬜ |
+| 3 | **Upwind smoke risk:** rename "fire attribution", measure what it adds beyond today's PM2.5, state its limits on the site; old tables deprecated until 31 Mar 2027 | ✅ 16 Dec 2026 |
 | 4 | Check each data provider's licence before republishing | ⬜ |
 | 5 | Incremental loads instead of full rebuilds; alert on stale data | ⬜ |
 | 6 | Turn on Telegram alerts | ⬜ (needs the bot) |

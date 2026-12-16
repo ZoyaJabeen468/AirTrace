@@ -106,3 +106,10 @@ def test_cached_loaders_key_on_the_data_version():
     for fn in (loader._table, loader._readme, loader._hour_by_month):
         params = inspect.signature(getattr(fn, "__wrapped__", fn)).parameters
         assert "data_version" in params, fn
+
+
+def test_every_smoke_band_has_an_urdu_name_and_none_reuses_an_epa_name():
+    bands = ["None", "Low", "Elevated", "High", "Very high"]  # fct_upwind_smoke_daily
+    assert set(i18n.BANDS_UR) == set(bands)
+    epa = {c[0] for c in style.CATEGORIES}
+    assert not set(bands) & epa, "a smoke band must not look like an air-quality category"

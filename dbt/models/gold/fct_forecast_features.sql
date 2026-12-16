@@ -18,7 +18,7 @@ select
     a.wind_from_deg_48h,
     a.wind_speed_48h_ms,
     a.smoke_load,
-    a.attribution_score,
+    a.smoke_risk_score,
     d.fires_within_100km,
     c.lat,
     c.lon
@@ -28,6 +28,6 @@ inner join {{ ref('dim_city') }} as c
 left join {{ ref('int_city_truth_daily') }} as t
     on t.city_code = d.city_code
     and t.local_date = d.local_date
-left join {{ ref('fct_fire_attribution_daily') }} as a
+left join {{ ref('fct_upwind_smoke_daily') }} as a
     on a.city_code = d.city_code
     and a.local_date = d.local_date

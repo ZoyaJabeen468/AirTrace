@@ -8,7 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from i18n import MONTHS_UR
-from loader import has, hour_by_month, table
+from loader import has, hour_by_month, smoke_daily, table
 from style import chart_theme
 from ui import (
     advice,
@@ -111,15 +111,15 @@ def render() -> None:
             )
     with smoke_col:
         st.subheader(t("smoke_today"))
-        attr = table("fire_attribution_daily")
+        attr = smoke_daily()
         a = attr[(attr["city_code"] == code) & (attr["local_date"] == latest)]
         if a.empty:
             st.info(t("no_data"))
         else:
             r = a.iloc[0]
             s1, s2 = st.columns(2)
-            s1.metric(t("attr_score"), ltr(f"{r['attribution_score']:.0f} / 100"))
-            s2.metric(t("band"), band(str(r["attribution_band"])))
+            s1.metric(t("attr_score"), ltr(f"{r['smoke_risk_score']:.0f} / 100"))
+            s2.metric(t("band"), band(str(r["smoke_risk_band"])))
             s3, s4 = st.columns(2)
             s3.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
             wind = r["wind_from_deg_48h"]

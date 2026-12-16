@@ -1,29 +1,63 @@
 # AirTrace
 
-**A transparent air quality data platform for Pakistan, with source reliability scoring and smoke attribution.**
+[![CI](https://github.com/ZoyaJabeen468/AirTrace/actions/workflows/ci.yml/badge.svg)](https://github.com/ZoyaJabeen468/AirTrace/actions/workflows/ci.yml)
+[![Pipeline](https://github.com/ZoyaJabeen468/AirTrace/actions/workflows/pipeline.yml/badge.svg)](https://github.com/ZoyaJabeen468/AirTrace/actions/workflows/pipeline.yml)
 
-AirTrace automatically collects air quality, weather and satellite fire data for 20 Pakistani cities and processes it through a Bronze → Silver → Gold (medallion) pipeline. On top of that it adds three analytics that public tools don't offer:
+**A transparent air quality data platform for Pakistan: what people actually breathe in 20 cities, how
+far each data source can be trusted, and how good the forecasts really are.**
 
-- **Source reliability score**: how far each data source can be trusted, per city
-- **Wind-aware fire attribution**: which crop fires were upwind of a city, not just nearby
-- **Forecast scorecard**: how accurate published smog forecasts have really been
+- **Live dashboard (English / اردو):** https://airtrace-pakistan.streamlit.app
+- **Open dataset (CC BY 4.0):** https://huggingface.co/datasets/ZoyaJabeen/airtrace-open
 
-## Architecture (zero-cost version)
+AirTrace collects air quality, weather, ground-sensor and satellite fire data twice a day, processes it
+through a Bronze → Silver → Gold pipeline and publishes the result as a documented open dataset and a
+bilingual dashboard.
+
+## What it adds to public tools
+
+| Analytic | What it does |
+|---|---|
+| **Best-estimate PM2.5** | Low-cost sensors calibrated per brand against reference monitors (error −32 % to −38 % on held-out data); the CAMS model adjusted to sensor data where there are none (−21 % in a leave-one-city-out test). Every value says where it came from. [Method and results](docs/CALIBRATION.md) |
+| **Source reliability score** | Monthly 0–100 score per sensor and model: completeness, validity (stuck / outlier checks) and agreement with the best ground truth |
+| **Upwind smoke risk** | Satellite fires upwind of each city in the last 48 h, weighted by fire power and distance. A warning sign, not proof of cause: it adds only a small signal beyond today's pollution (stated on the site with the numbers) |
+| **Forecast scorecard** | LightGBM and LSTM next-day forecasts, walk-forward backtested and compared with CAMS and "tomorrow = today" |
+| **Real-time alerts** | Kafka + Spark Structured Streaming: rolling averages, EPA threshold alerts in Urdu and English in under 10 s |
+
+## Architecture (zero-cost)
 
 | Layer | Technology |
 |---|---|
-| Ingestion | Python (Open-Meteo, NASA FIRMS, OpenAQ) |
-| Data lake (Bronze/Silver) | Parquet on Hugging Face Hub |
+| Ingestion | Python (Open-Meteo / CAMS, ERA5, OpenAQ, NASA FIRMS) |
+| Data lake (Bronze / Silver) | Parquet on Hugging Face Hub (private) |
 | Processing | Apache Spark (PySpark) |
-| Warehouse (Gold) | BigQuery (sandbox) + dbt; DuckDB for development |
-| Orchestration | Apache Airflow, scheduled on GitHub Actions |
-| Streaming + alerts | Apache Kafka, Spark Structured Streaming, Telegram |
-| Dashboard | Streamlit |
+| Warehouse (Gold) | dbt on BigQuery (sandbox) and DuckDB; 97 data tests |
+| Orchestration | Apache Airflow DAG, run twice a day on GitHub Actions, with retries and run records |
+| Forecasting | LightGBM, PyTorch LSTM |
+| Streaming + alerts | Apache Kafka, Spark Structured Streaming, Telegram bot |
+| Serving | Open dataset on Hugging Face; Streamlit dashboard on Streamlit Community Cloud |
 
-## Status
+## Repository
 
-Phase 0: foundation. See [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/SETUP.md](docs/SETUP.md) to get started.
+```
+src/airtrace/      ingestion, Spark jobs, warehouse loaders, forecasting, streaming, calibration, publishing
+dbt/               staging -> intermediate -> gold models, tests, seeds (sensor calibration)
+airflow/dags/      the batch pipeline DAG
+dashboard/         Streamlit app (8 pages, English / Urdu, phone-friendly)
+tests/             pytest suite (run in CI with the Airflow DAG checks)
+docs/              PLAN (roadmap + fixes), SETUP, CALIBRATION (generated report), LEARNING (notes)
+```
 
-## Data sources
+Start with [docs/SETUP.md](docs/SETUP.md). The roadmap and the list of fixes are in [docs/PLAN.md](docs/PLAN.md).
 
-Open-Meteo (CC BY 4.0), NASA FIRMS, OpenAQ. Full attribution will be listed in the dataset card.
+## Known limits
+
+- Reference monitors stopped reporting in Feb 2026, so the sensor calibration cannot be re-checked until they return.
+- 3 of the 20 cities have no ground sensors and several have only a few, so their values are often the adjusted model (labelled as such).
+- The upwind smoke score does not model smoke transport or plume height, and cannot see fires hidden by cloud.
+- Urdu text and health advice still await review by a native speaker and a doctor.
+- A student project, not an official air quality advisory.
+
+## Data sources and licences
+
+Open-Meteo (CC BY 4.0; contains modified Copernicus CAMS and ERA5 information), OpenAQ (licences per
+provider), NASA FIRMS. Full credits are in the [dataset card](https://huggingface.co/datasets/ZoyaJabeen/airtrace-open).

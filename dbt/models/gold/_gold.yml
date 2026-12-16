@@ -144,11 +144,46 @@ models:
         data_tests:
           - accepted_values: {arguments: {values: [High, Medium, Low, Not enough data]}}
 
-  - name: fct_fire_attribution_daily
+  - name: fct_upwind_smoke_daily
     description: >
-      Module 6 FE-3. Daily smoke attribution per city: fires in the last 48 h, how many were
-      upwind, their smoke load and a 0-100 attribution score (percentile of the smoke load
-      among all city-days with upwind fire), plus today's and tomorrow's PM2.5.
+      Fix 3 (was "fire attribution"). Upwind smoke risk per city and day: satellite fires in
+      the last 48 h within 300 km, how many lay upwind, their smoke load, and a relative 0-100
+      smoke risk score (rank of the smoke load among all city-days with upwind fire). It
+      indicates smoke that could reach the city; it does not measure smoke or prove cause.
+      With today's and tomorrow's best-estimate PM2.5.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, local_date]}}
+    columns:
+      - name: smoke_risk_score
+        description: 0 = no upwind fire; 1-100 = rank among all city-days with upwind fire.
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
+      - name: smoke_risk_band
+        description: None, Low (bottom 50 %), Elevated, High (top 20 %), Very high (top 5 %).
+        data_tests:
+          - accepted_values: {arguments: {values: [None, Low, Elevated, High, Very high]}}
+      - name: upwind_fires_48h
+        description: Never more than all fires within 300 km in the same 48 hours.
+
+  - name: fct_smoke_vs_pm25
+    description: >
+      Fix 3. Per city (and ALL) and season, with best-estimate PM2.5: correlation of
+      ln(1 + smoke load) with next-day PM2.5, with its change, and with the part today's
+      PM2.5 does not explain (corr_load_beyond_today, the honest test), plus mean next-day
+      PM2.5 by smoke band.
+    data_tests:
+      - unique_combination: {arguments: {columns: [city_code, season]}}
+    columns:
+      - name: corr_load_beyond_today
+        data_tests:
+          - value_between: {arguments: {min_value: -1, max_value: 1}}
+
+  - name: fct_fire_attribution_daily
+    deprecation_date: 2027-03-31  # replaced by fct_upwind_smoke_daily (Fix 3)
+    description: >
+      The original Module 6 daily "smoke attribution" table, with the old column names and
+      CAMS PM2.5. Replaced by fct_upwind_smoke_daily.
     data_tests:
       - unique_combination: {arguments: {columns: [city_code, local_date]}}
     columns:
@@ -163,8 +198,9 @@ models:
         description: Never more than all fires within 300 km in the same 48 hours.
 
   - name: fct_attribution_vs_pm25
+    deprecation_date: 2027-03-31  # replaced by fct_smoke_vs_pm25 (Fix 3)
     description: >
-      Module 6 FE-4. Per city (and ALL) and season: correlation between ln(1 + smoke load)
+      The original Module 6 FE-4 table, replaced by fct_smoke_vs_pm25. Per city (and ALL) and season: correlation between ln(1 + smoke load)
       and next-day PM2.5 (and its day-to-day change), and mean next-day PM2.5 by smoke band.
     data_tests:
       - unique_combination: {arguments: {columns: [city_code, season]}}

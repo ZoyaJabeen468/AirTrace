@@ -48,6 +48,16 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
         f"select * from {G}.fct_sensor_daily order by sensor_id, local_date",
         False,
     ),
+    "upwind_smoke_daily": (
+        "fct_upwind_smoke_daily",
+        f"select * from {G}.fct_upwind_smoke_daily order by city_code, local_date",
+        True,
+    ),
+    "smoke_vs_pm25": (
+        "fct_smoke_vs_pm25",
+        f"select * from {G}.fct_smoke_vs_pm25 order by city_code, season",
+        True,
+    ),
     "fire_attribution_daily": (
         "fct_fire_attribution_daily",
         f"select * from {G}.fct_fire_attribution_daily order by city_code, local_date",
@@ -137,6 +147,32 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
     ),
 }
 
+# Published tables that are being retired: name -> (replacement, last day it is published).
+# Users get a dated notice in the dataset card instead of a silent break.
+DEPRECATED = {
+    "fire_attribution_daily": ("upwind_smoke_daily", "2027-03-31"),
+    "attribution_vs_pm25": ("smoke_vs_pm25", "2027-03-31"),
+}
+
+# What changed for users, newest first (shown in the dataset card).
+CHANGELOG = [
+    (
+        "2026-12-16",
+        "New `upwind_smoke_daily` and `smoke_vs_pm25` replace `fire_attribution_daily` and "
+        "`attribution_vs_pm25`: the score is renamed *upwind smoke risk* (it indicates smoke "
+        "that could reach a city, it does not prove cause), bands are None / Low / Elevated / "
+        "High / Very high, and PM2.5 is the best estimate. The old tables stay, unchanged, "
+        "until 2027-03-31.",
+    ),
+    (
+        "2026-12-16",
+        "Best-estimate PM2.5: `city_daily` gains `pm25_best_mean`, `pm25_best_source`, "
+        "`pm25_best_category`, `hours_ground`; `city_hourly` gains `pm25_best`, "
+        "`pm25_best_source`. Low-cost sensor values are now calibrated. Existing columns keep "
+        "their meaning (`pm25_mean` is still the CAMS model).",
+    ),
+]
+
 EXTRA_DOCS = {
     "forecasts_latest": "The newest forecast of each model (LightGBM, LSTM, CAMS) per city "
     "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³.",
@@ -199,6 +235,12 @@ def dbt_docs(manifest_path: Path) -> dict[str, dict]:
     }
 
 
+def _repo_name() -> str:
+    import os
+
+    return os.environ.get("HF_OPEN_REPO", "").strip() or "ZoyaJabeen/airtrace-open"
+
+
 def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
     configs = "\n".join(
         f"  - config_name: {t}\n    data_files: {t}.parquet" for t in meta["tables"]
@@ -228,7 +270,7 @@ def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
         "",
         "```python",
         "import pandas as pd",
-        "url = 'https://huggingface.co/datasets/<this-repo>/resolve/main/city_daily.parquet'",
+        f"url = 'https://huggingface.co/datasets/{_repo_name()}/resolve/main/city_daily.parquet'",
         "df = pd.read_parquet(url)",
         "```",
         "",
@@ -240,8 +282,13 @@ def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
     for name, t in meta["tables"].items():
         model = TABLES[name][0]
         desc = EXTRA_DOCS.get(name) or docs.get(model or "", {}).get("description", "")
+        if name in DEPRECATED:
+            new, until = DEPRECATED[name]
+            desc = f"**Deprecated: use `{new}`; published until {until}.** {desc}"
         fmts = "Parquet, CSV" if t["csv"] else "Parquet"
         parts.append(f"| `{name}` | {t['rows']:,} | {fmts} | {desc} |")
+    parts += ["", "## Changes", ""]
+    parts += [f"- **{day}:** {text}" for day, text in CHANGELOG]
     parts += ["", "## Columns", ""]
     for name, t in meta["tables"].items():
         cols = docs.get(TABLES[name][0] or "", {}).get("columns", {})

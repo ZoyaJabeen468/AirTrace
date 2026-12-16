@@ -103,3 +103,20 @@ def _hour_by_month(days: int, data_version: str) -> pd.DataFrame:
 def has(name: str) -> bool:
     """Is this table part of the current export? (Some appear only once data exists.)"""
     return name in metadata()["tables"]
+
+
+def smoke_daily() -> pd.DataFrame:
+    """Upwind smoke risk per city and day (Fix 3), from the old table if not yet published."""
+    if has("upwind_smoke_daily"):
+        return table("upwind_smoke_daily")
+    old = table("fire_attribution_daily").rename(
+        columns={
+            "attribution_score": "smoke_risk_score",
+            "attribution_band": "smoke_risk_band",
+            "pm25_mean": "pm25_best_mean",
+        }  # fmt: skip
+    )
+    old["smoke_risk_band"] = old["smoke_risk_band"].replace(
+        {"Moderate": "Elevated", "Severe": "Very high"}
+    )
+    return old

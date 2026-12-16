@@ -93,3 +93,24 @@ def test_dataset_card_documents_every_column(tiny_warehouse, tmp_path):
 def test_push_is_skipped_without_a_public_repo(monkeypatch):
     monkeypatch.delenv("HF_OPEN_REPO", raising=False)
     assert open_data.main(["push"]) == 99  # Airflow shows the task as skipped
+
+
+def test_deprecated_tables_name_a_published_replacement_and_a_date():
+    from datetime import date
+
+    for old, (new, until) in open_data.DEPRECATED.items():
+        assert old in open_data.TABLES and new in open_data.TABLES
+        assert date.fromisoformat(until) > date(2026, 12, 16)
+
+
+def test_dataset_card_warns_about_deprecated_tables_and_lists_changes():
+    meta = {
+        "refreshed_at_utc": "2026-12-16T00:00:00+00:00",
+        "tables": {
+            "upwind_smoke_daily": {"rows": 1, "columns": [], "csv": True},
+            "fire_attribution_daily": {"rows": 1, "columns": [], "csv": True},
+        },
+    }
+    card = open_data.dataset_card(meta, {})
+    assert "**Deprecated: use `upwind_smoke_daily`; published until 2027-03-31.**" in card
+    assert "## Changes" in card and "upwind smoke risk" in card

@@ -109,8 +109,11 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
     "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
-    "smoke_today": ("Smoke from fires (last 48 h)", "آگ کا دھواں (پچھلے 48 گھنٹے)"),
-    "attr_score": ("Attribution score", "انتساب اسکور"),
+    "smoke_today": (
+        "Upwind smoke risk (last 48 h)",
+        "ہوا کے رخ سے دھوئیں کا خطرہ (پچھلے 48 گھنٹے)",
+    ),
+    "attr_score": ("Smoke risk score", "دھوئیں کے خطرے کا اسکور"),
     "upwind_fires": ("Upwind fires", "ہوا کے رخ پر آگ"),
     "wind_from": ("Wind from", "ہوا کا رخ"),
     "heatmap_title": ("When is the air worst?", "ہوا کب سب سے زیادہ خراب ہوتی ہے؟"),
@@ -142,20 +145,48 @@ STR: dict[str, tuple[str, str]] = {
         "نارنجی = سیٹلائٹ سے آگ کی نشاندہی (NASA FIRMS)؛ سیاہ = زیرِ نگرانی شہر۔",
     ),
     "attr_title": (
-        "Smoke attribution: fires upwind in the last 48 hours",
-        "دھوئیں کا انتساب: پچھلے 48 گھنٹوں میں ہوا کے رخ پر آگ",
+        "Upwind smoke risk: fires upwind in the last 48 hours",
+        "ہوا کے رخ سے دھوئیں کا خطرہ: پچھلے 48 گھنٹوں میں ہوا کے رخ پر آگ",
+    ),
+    "attr_caption": (
+        "Score 0-100 = how heavy today's upwind fire smoke is compared with every city-day on "
+        "record that had any (100 = the heaviest). It shows smoke that COULD reach the city, "
+        "not smoke measured in the air.",
+        "اسکور 0 تا 100 = آج ہوا کے رخ پر آگ کا دھواں ریکارڈ کے ان تمام دنوں کے مقابلے میں کتنا "
+        "زیادہ ہے جن میں ایسی آگ تھی (100 = سب سے زیادہ)۔ یہ وہ دھواں دکھاتا ہے جو شہر تک پہنچ سکتا "
+        "ہے، ہوا میں ناپا گیا دھواں نہیں۔",
     ),
     "score_0_100": ("Score (0-100)", "اسکور (0 تا 100)"),
     "band": ("Band", "درجہ"),
     "all_fires": ("All fires ≤300 km", "300 کلومیٹر تک تمام آگ"),
     "city_history": ("City history", "شہر کی تاریخ"),
-    "fire_finding": (
-        "In rice-stubble season (Oct–Nov), next-day PM2.5 averaged **{low} µg/m³ after days "
-        "with no upwind smoke** and **{high} after High/Severe smoke days** (all cities). "
-        "Within a single city the day-to-day link is weak: weather drives most changes.",
-        "دھان کی باقیات جلانے کے موسم (اکتوبر–نومبر) میں، جن دنوں ہوا کے رخ پر دھواں نہیں تھا "
-        "ان کے اگلے دن PM2.5 کی اوسط **{low}** رہی، اور شدید دھوئیں والے دنوں کے بعد **{high}** "
-        "(تمام شہر)۔ ایک ہی شہر میں روزانہ کا تعلق کمزور ہے: زیادہ تر تبدیلیاں موسم سے آتی ہیں۔",
+    "limits_title": (
+        "What this score can and cannot tell you",
+        "یہ اسکور کیا بتا سکتا ہے اور کیا نہیں",
+    ),
+    "limits_text": (
+        "**What the data shows.** In rice-stubble season (Oct–Nov), next-day PM2.5 averaged "
+        "**{low} µg/m³ after days with no upwind smoke** and **{high} after High or Very high "
+        "smoke days** (all cities).\n\n"
+        "**But most of that gap was already there:** smoky days are also polluted winter days "
+        "with still air. After removing what today's PM2.5 already predicts, the extra link "
+        "to tomorrow is small (correlation **{beyond}** in the typical city, positive in "
+        "**{pos} of {n}** cities). So the score is a weak but consistent warning sign, not "
+        "proof that fires caused a city's pollution.\n\n"
+        "**Not modelled:** how smoke actually travels and how high it rises, fires hidden by "
+        "cloud or haze (satellites pass about twice a day), and local sources such as traffic, "
+        "industry and brick kilns, which dominate most of the year.",
+        "**ڈیٹا کیا دکھاتا ہے۔** دھان کی باقیات جلانے کے موسم (اکتوبر–نومبر) میں جن دنوں ہوا کے رخ "
+        "پر دھواں نہیں تھا ان کے اگلے دن PM2.5 کی اوسط **{low}** رہی، اور زیادہ یا بہت زیادہ "
+        "دھوئیں والے دنوں کے بعد **{high}** (تمام شہر)۔\n\n"
+        "**مگر یہ فرق زیادہ تر پہلے سے موجود تھا:** دھوئیں والے دن سردیوں کے آلودہ اور ٹھہری ہوا والے "
+        "دن بھی ہوتے ہیں۔ آج کا PM2.5 جو پیش گوئی پہلے ہی کرتا ہے اسے نکالنے کے بعد کل سے اضافی تعلق "
+        "کم ہے (عام شہر میں تعلق **{beyond}**، **{n}** میں سے **{pos}** شہروں میں مثبت)۔ یعنی یہ "
+        "اسکور ایک کمزور مگر مستقل انتباہی اشارہ ہے، اس بات کا ثبوت نہیں کہ آلودگی آگ کی وجہ سے ہوئی۔"
+        "\n\n"
+        "**جو شامل نہیں:** دھواں اصل میں کیسے سفر کرتا ہے اور کتنی بلندی تک جاتا ہے، بادل یا دھند "
+        "میں چھپی آگ (سیٹلائٹ دن میں تقریباً دو بار گزرتے ہیں)، اور مقامی ذرائع جیسے ٹریفک، صنعت "
+        "اور اینٹوں کے بھٹے، جو سال کے زیادہ تر حصے میں غالب رہتے ہیں۔",
     ),
     # forecasts
     "fc_title": ("Latest forecasts: daily mean PM2.5", "تازہ ترین پیش گوئیاں: یومیہ اوسط PM2.5"),
@@ -277,9 +308,9 @@ MONTHS_UR = [
 BANDS_UR = {
     "None": "کوئی نہیں",
     "Low": "کم",
-    "Moderate": "درمیانہ",
+    "Elevated": "بڑھا ہوا",
     "High": "زیادہ",
-    "Severe": "شدید",
+    "Very high": "بہت زیادہ",
 }
 SEASONS_UR = {
     "All year": "پورا سال",
