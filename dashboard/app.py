@@ -15,6 +15,42 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+
+def forget_changed_modules(folder: Path) -> list[str]:
+    """Streamlit Cloud pulls new code into the running app but can keep OLD copies of our
+    own modules in memory (a new page then fails to import a new name). If any of our files
+    changed since it was loaded, drop all of ours so the imports below load them fresh."""
+    import time
+
+    ours = {
+        name: mod
+        for name, mod in list(sys.modules.items())
+        if name != "__main__"
+        and getattr(mod, "__file__", None)
+        and Path(mod.__file__).resolve().is_relative_to(folder.resolve())
+    }
+    changed = [
+        n for n, m in ours.items()
+        if Path(m.__file__).stat().st_mtime > getattr(m, "_airtrace_loaded", time.time())
+    ]  # fmt: skip
+    if changed:
+        for name in ours:
+            del sys.modules[name]
+    return changed
+
+
+def mark_loaded(folder: Path) -> None:
+    import time
+
+    for mod in list(sys.modules.values()):
+        f = getattr(mod, "__file__", None)
+        if f and Path(f).resolve().is_relative_to(folder.resolve()):
+            if not hasattr(mod, "_airtrace_loaded"):
+                mod._airtrace_loaded = time.time()
+
+
+forget_changed_modules(Path(__file__).parent)
+
 import nav  # noqa: E402
 from loader import STALE_AFTER_HOURS, data_age_hours, metadata  # noqa: E402
 from ui import apply_theme, t  # noqa: E402
@@ -97,6 +133,7 @@ with st.container(horizontal=True, key="mobile_nav"):
         st.page_link(p, label=p.title, icon=p.icon)
 if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
     st.warning(t("stale", hours=f"{age_h:.0f}"), icon="⏳")
+mark_loaded(Path(__file__).parent)
 page.run()
 
 st.divider()
