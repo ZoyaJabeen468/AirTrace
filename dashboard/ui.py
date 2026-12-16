@@ -109,6 +109,39 @@ div[data-testid="stMetricLabel"] p {color: #666666;}
   padding: 4px 14px; color: #333333; margin: .3rem 0 1rem 0;
 }
 h2, h3 {color: #191919;}
+.aq-list {margin: .2rem 0 .4rem 0; padding-inline-start: 1.2rem;}
+.aq-list li {margin: .15rem 0;}
+/* phone menu: hidden on wide screens, a swipeable row of pills on phones */
+.st-key-mobile_nav {display: none;}
+@media (max-width: 640px) {
+  .block-container {padding: 1rem .8rem 2rem .8rem;}
+  .aq-hero h1 {font-size: 1.35rem;}
+  .aq-hero p {font-size: .8rem;}
+  .aq-big {font-size: 2rem;}
+  .st-key-mobile_nav {
+    display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+    padding-bottom: 6px; -webkit-overflow-scrolling: touch;
+  }
+  .st-key-mobile_nav > div {flex: 0 0 auto; width: auto !important;}
+  .st-key-mobile_nav a {
+    background: #f6f7f9; border: 1px solid #e6e8eb; border-radius: 999px;
+    padding: 2px 10px; white-space: nowrap;
+  }
+  /* number cards two per row instead of one long column */
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
+    flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
+  }
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"])
+    > [data-testid="stColumn"] {
+    flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important;
+    width: calc(50% - .5rem) !important;
+  }
+  div[data-testid="stMetric"] {padding: 10px 12px;}
+  [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+    white-space: normal !important; overflow: visible !important;
+  }
+  [data-testid="stMetricValue"] {font-size: 1.3rem;}
+}
 </style>
 """
 
@@ -121,7 +154,10 @@ CSS_UR = """
 .aq-hero, .aq-card, .aq-note, [data-testid="stMarkdownContainer"],
 [data-testid="stCaptionContainer"], [data-testid="stHeading"], [data-testid="stMetric"],
 [data-testid="stWidgetLabel"] {direction: rtl; text-align: right;}
-[data-testid="stMarkdownContainer"] p, .aq-msg, .aq-hero p {line-height: 2.2;}
+[data-testid="stMarkdownContainer"] p, .aq-msg, .aq-hero p, .aq-card div, .aq-list li {
+  line-height: 2.3;
+}
+.aq-card, .aq-card div, .aq-list li {font-family: 'Noto Nastaliq Urdu', 'Source Sans Pro', sans-serif;}
 .aq-hero h1 {line-height: 2;}
 .aq-badge {line-height: 2.3; padding: 0 12px 2px 12px;}
 .aq-badge-big {line-height: 2.4;}
@@ -153,3 +189,13 @@ def band(value: str) -> str:
 
 def season(value: str) -> str:
     return SEASONS_UR.get(value, value) if ur() else value
+
+
+def is_phone() -> bool:
+    """A phone browser (from its User-Agent). Used for map zoom and table width; the
+    layout itself adapts with CSS, so a narrow desktop window also looks right."""
+    try:
+        agent = st.context.headers.get("User-Agent", "")
+    except Exception:  # not running inside Streamlit (tests)
+        return False
+    return any(k in agent for k in ("Mobi", "Android", "iPhone"))

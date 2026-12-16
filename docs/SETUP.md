@@ -131,7 +131,7 @@ no personal data), but once public, others can copy it.
 
    The language switch (English / اردو) is at the top right. Before going public, ask a
    native Urdu reader to check `dashboard/i18n.py` and the advice texts in
-   `dashboard/style.py`.
+   `dashboard/style.py` and `dashboard/health_text.py` (ideally a doctor checks the health page too).
 
 ## 8. GitHub Student Pack ✅
 

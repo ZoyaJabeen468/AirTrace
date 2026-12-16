@@ -8,7 +8,7 @@ import pydeck as pdk
 import streamlit as st
 from loader import table
 from style import chart_theme
-from ui import band, city_names, latest_day, ltr, note, t
+from ui import band, city_names, is_phone, latest_day, ltr, note, t
 
 
 def render() -> None:
@@ -27,7 +27,9 @@ def render() -> None:
     st.pydeck_chart(
         pdk.Deck(
             map_style=None,
-            initial_view_state=pdk.ViewState(latitude=30.5, longitude=71.5, zoom=4.6),
+            initial_view_state=pdk.ViewState(
+                latitude=30.5, longitude=71.0, zoom=3.9 if is_phone() else 4.6
+            ),
             layers=[
                 pdk.Layer(
                     "ScatterplotLayer",
@@ -50,7 +52,7 @@ def render() -> None:
             ],
             tooltip={"html": "{name}{acq_ts_utc}<br/>{frp_mw} MW {confidence}"},
         ),
-        height=440,
+        height=360 if is_phone() else 440,
     )
     st.caption(t("fires_caption"))
 

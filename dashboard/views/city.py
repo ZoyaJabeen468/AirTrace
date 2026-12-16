@@ -16,6 +16,7 @@ from ui import (
     band,
     city_names,
     day_label,
+    is_phone,
     latest_day,
     ltr,
     model_name,
@@ -135,7 +136,12 @@ def render() -> None:
         alt.Chart(hm)
         .mark_rect(stroke="#ffffff", strokeWidth=1.5, cornerRadius=2)
         .encode(
-            x=alt.X("local_hour:O", title=t("hour"), axis=alt.Axis(labelAngle=0)),
+            x=alt.X(
+                "local_hour:O",
+                title=t("hour"),
+                # every 3rd hour on phones so the labels don't collide
+                axis=alt.Axis(labelAngle=0, values=list(range(0, 24, 3)) if is_phone() else None),
+            ),
             y=alt.Y("label:O", title=None, sort=order, axis=alt.Axis(labelOverlap=False)),
             color=alt.Color(
                 "pm25:Q",

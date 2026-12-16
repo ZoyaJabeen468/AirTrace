@@ -828,6 +828,16 @@ Keep every string in one table keyed by name, never inside the page code. Transl
 seasons, month names), not only labels. Test that every string has both versions with the same placeholders.
 For right-to-left scripts, flip the layout direction and isolate numbers, dates and units.
 
+### Version 3: phones and health advice
+
+| Change | How it works |
+|---|---|
+| **Works on phones** | CSS *media queries* (rules that apply only below 640 px wide): the number cards sit two per row, headings shrink, and the page menu becomes a swipeable row of buttons, because Streamlit hides its top menu on small screens. Phones also get a closer map and a 3-column ranking. Phones are detected from the browser's *User-Agent* |
+| **Health advice page** | All 6 EPA levels, worst first: the PM2.5 range, who is at risk, what to do, and which cities are at that level today. Then tips on masks, home and warning signs (Rescue 1122). Based on US EPA AirNow and WHO guidance and labelled "not medical advice". Text in `dashboard/health_text.py`, tested to cover every level in both languages |
+
+**Responsive design in one line:** one page, different layout rules per screen width. Design for the
+narrowest screen first, because in Pakistan most people will open the link on a phone.
+
 ### Decisions you can defend
 
 - **The dashboard reads the open files, not the warehouse.** One source of truth for the site and the download; the app needs no credentials; it works even when BigQuery is off.

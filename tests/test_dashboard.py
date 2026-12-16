@@ -77,3 +77,20 @@ def test_archive_keeps_the_message_and_marks_the_simulated_city():
     assert "Lahore air quality: Hazardous" in rows[0]["message_en"]
     assert "not an official advisory" in rows[0]["message_en"]
     assert "Abbottabad" in rows[1]["message_en"] and "ایبٹ آباد" in rows[1]["message_ur"]
+
+
+def test_health_advice_covers_every_level_in_both_languages():
+    import health_text
+
+    assert sorted(health_text.LEVELS) == list(range(len(style.CATEGORIES)))
+    urdu = re.compile(r"[\u0600-\u06ff]")
+    pairs = [health_text.SOURCE]
+    for level in health_text.LEVELS.values():
+        assert level["do"], "every level says what to do"
+        pairs += [level["who"], *level["do"]]
+    for title, points in health_text.TIPS:
+        pairs += [title, *points]
+    for en, ur in pairs:
+        assert en.strip() and urdu.search(ur), en
+    # the page must say it is not medical advice
+    assert "not medical advice" in health_text.SOURCE[0]

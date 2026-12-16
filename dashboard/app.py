@@ -23,6 +23,7 @@ from views import (  # noqa: E402
     compare,
     fires,
     forecasts,
+    health,
     open_data,
     overview,
     reliability,
@@ -54,6 +55,7 @@ with switch:
 specs = [
     ("overview", overview.render, "🗺️", True),
     ("city", city.render, "🏙️", False),
+    ("health", health.render, "🩺", False),
     ("compare", compare.render, "📈", False),
     ("fires", fires.render, "🔥", False),
     ("forecasts", forecasts.render, "🔮", False),
@@ -66,7 +68,12 @@ for name, fn, icon, default in specs:
     nav.PAGES[name] = st.Page(
         fn, title=t(f"page_{name}"), icon=icon, url_path=name, default=default
     )
-st.navigation(list(nav.PAGES.values()), position="top").run()
+page = st.navigation(list(nav.PAGES.values()), position="top")
+# on phones Streamlit folds the top menu away, so show the pages as a swipeable row
+with st.container(horizontal=True, key="mobile_nav"):
+    for p in nav.PAGES.values():
+        st.page_link(p, label=p.title, icon=p.icon)
+page.run()
 
 st.divider()
 st.caption(t("footer"))

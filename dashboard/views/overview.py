@@ -8,13 +8,14 @@ import pydeck as pdk
 import streamlit as st
 from loader import table
 from style import CATEGORIES, color_rgb
-from ui import cat_name, city_names, day_label, latest_day, t
+from ui import cat_name, city_names, day_label, is_phone, latest_day, t
 
 
 def render() -> None:
     cities = table("cities")
     daily = table("city_daily")
     latest = latest_day(daily)
+    phone = is_phone()
     names = city_names(cities)
 
     today = daily[daily["local_date"] == latest].merge(cities, on="city_code")
@@ -47,7 +48,9 @@ def render() -> None:
         st.pydeck_chart(
             pdk.Deck(
                 map_style=None,
-                initial_view_state=pdk.ViewState(latitude=30.0, longitude=69.5, zoom=4.3),
+                initial_view_state=pdk.ViewState(
+                    latitude=30.0, longitude=69.5, zoom=4.0 if phone else 4.3
+                ),
                 layers=[
                     pdk.Layer(
                         "ScatterplotLayer",
@@ -65,14 +68,17 @@ def render() -> None:
                 ],
                 tooltip={"html": "<b>{name}</b><br/>PM2.5 {pm_txt} µg/m³<br/>{category}"},
             ),
-            height=470,
+            height=380 if phone else 470,
         )
         st.caption(t("map_caption"))
     with right:
         st.subheader(t("ranking"))
         rank = today.sort_values("pm25_mean", ascending=False).reset_index(drop=True)
         province = "province"
-        view = rank[["name", province, "pm25_mean", "category", "pm25_7d", "sensor_7d"]]
+        cols = ["name", "pm25_mean", "category"]
+        if not phone:  # phones get the three columns that matter
+            cols = ["name", province, "pm25_mean", "category", "pm25_7d", "sensor_7d"]
+        view = rank[cols]
         event = st.dataframe(
             view,
             hide_index=True,

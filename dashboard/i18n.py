@@ -17,6 +17,7 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "page_overview": ("Overview", "جائزہ"),
     "page_city": ("City detail", "شہر کی تفصیل"),
+    "page_health": ("Health advice", "صحت کے مشورے"),
     "page_compare": ("Compare cities", "شہروں کا موازنہ"),
     "page_fires": ("Fires & smoke", "آگ اور دھواں"),
     "page_forecasts": ("Forecasts", "پیش گوئیاں"),
@@ -213,6 +214,20 @@ STR: dict[str, tuple[str, str]] = {
     "all_clear": ("All clear", "فضا بہتر"),
     "latency_s": ("delivered in {s} s", "{s} سیکنڈ میں پہنچا"),
     "show_n": ("Showing the newest {n}", "تازہ ترین {n} دکھائے جا رہے ہیں"),
+    # health
+    "health_title": (
+        "What the air means for your health",
+        "ہوا آپ کی صحت کے لیے کیا معنی رکھتی ہے",
+    ),
+    "health_levels": (
+        "The six levels, and cities at each on {day}",
+        "چھ درجے، اور {day} کو ہر درجے کے شہر",
+    ),
+    "health_who": ("Who is at risk", "کس کو خطرہ ہے"),
+    "health_do": ("What to do", "کیا کریں"),
+    "health_today": ("Cities at this level", "اس درجے پر شہر"),
+    "health_none": ("none", "کوئی نہیں"),
+    "health_tips": ("Protect yourself", "اپنی حفاظت کریں"),
     # open data
     "download": ("Download the data", "ڈیٹا ڈاؤن لوڈ کریں"),
     "table": ("Table", "ٹیبل"),
