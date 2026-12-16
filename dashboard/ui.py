@@ -113,6 +113,17 @@ h2, h3 {color: #191919;}
 .aq-list li {margin: .15rem 0;}
 /* phone menu: hidden on wide screens, a swipeable row of pills on phones */
 .st-key-mobile_nav {display: none;}
+@media (max-width: 1000px) {
+  /* number cards two per row on phones, tablets and narrow windows */
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
+    flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
+  }
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"])
+    > [data-testid="stColumn"] {
+    flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important;
+    width: calc(50% - .5rem) !important;
+  }
+}
 @media (max-width: 640px) {
   .block-container {padding: 1rem .8rem 2rem .8rem;}
   .aq-hero h1 {font-size: 1.35rem;}
@@ -126,15 +137,6 @@ h2, h3 {color: #191919;}
   .st-key-mobile_nav a {
     background: #f6f7f9; border: 1px solid #e6e8eb; border-radius: 999px;
     padding: 2px 10px; white-space: nowrap;
-  }
-  /* number cards two per row instead of one long column */
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
-    flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
-  }
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"])
-    > [data-testid="stColumn"] {
-    flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important;
-    width: calc(50% - .5rem) !important;
   }
   div[data-testid="stMetric"] {padding: 10px 12px;}
   [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
