@@ -1,0 +1,7 @@
+provider,licence,licence_url,can_republish,checked_on,note
+AirGradient,CC BY 4.0,https://creativecommons.org/licenses/by/4.0/,true,2026-12-16,licence recorded on every OpenAQ location (from 2023-07-15); credit the monitor owners
+Hawanama,CC BY 4.0,https://creativecommons.org/licenses/by/4.0/,true,2026-12-16,licence recorded on every OpenAQ location (from 2025-11-18); credit PAQI and owners
+Clarity,CC0 1.0,https://creativecommons.org/publicdomain/zero/1.0/,true,2026-12-16,public domain dedication recorded on OpenAQ
+AirNow,US Public Domain,https://www.usa.gov/government-copyright,true,2026-12-16,US government data recorded on OpenAQ as public domain
+StateAir Lahore,not stated,,false,2026-12-16,OpenAQ records no licence: readings used only inside aggregates and calibration; not republished per sensor
+StateAir Islamabad,not stated,,false,2026-12-16,OpenAQ records no licence: readings used only inside aggregates and calibration; not republished per sensor

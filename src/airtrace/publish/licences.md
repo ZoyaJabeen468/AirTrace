@@ -1,13 +1,34 @@
-## Sources and licences
+## Sources, licences and required notices
 
-AirTrace is derived from these public sources. Please credit them when you reuse the data:
+AirTrace is built from the public sources below. If you reuse this dataset, keep these
+credits. Licences were checked on 16 Dec 2026 (AirTrace Fix 4); the ground-sensor table is
+re-checked against OpenAQ's records on every run.
 
-| Source | Used for | Licence / terms |
-|---|---|---|
-| [Open-Meteo](https://open-meteo.com) Air Quality API, based on the **Copernicus Atmosphere Monitoring Service (CAMS)** | modelled air quality and forecasts | CC BY 4.0; contains modified Copernicus Atmosphere Monitoring Service information |
-| [Open-Meteo](https://open-meteo.com) Weather / Historical API, based on **ERA5** (Copernicus Climate Change Service) and weather models | weather | CC BY 4.0; contains modified Copernicus Climate Change Service information |
-| [OpenAQ](https://openaq.org) (US Embassy/StateAir, AirNow, AirGradient, Hawa Nama, Clarity, …) | ground-sensor PM2.5 | per provider, mostly CC BY 4.0; see each location on OpenAQ |
-| [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov) (VIIRS, MODIS) | fire detections | free and open; please acknowledge "NASA FIRMS" |
+### Modelled air quality and weather (via Open-Meteo)
 
-The AirTrace tables themselves (cleaning, joins, scores, forecasts) are released under
-**CC BY 4.0**. AirTrace is a student project. It is not an official air quality advisory.
+- **Air quality data by [Open-Meteo.com](https://open-meteo.com/)**, licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Values were changed by AirTrace
+  (daily means, bias adjustment to ground sensors, categories).
+- Contains modified Copernicus Atmosphere Monitoring Service information {year}
+  (CAMS global and CAMS ENSEMBLE forecasts, used through Open-Meteo).
+- **Weather data by [Open-Meteo.com](https://open-meteo.com/)** (CC BY 4.0). Contains
+  modified Copernicus Climate Change Service information {year} (ERA5 reanalysis).
+- Neither the European Commission nor ECMWF is responsible for any use that may be made of
+  the Copernicus information or data it contains.
+- AirTrace uses Open-Meteo's free API, which is for non-commercial use. AirTrace is a
+  non-commercial student project. The CC BY 4.0 licence of the data itself allows commercial
+  reuse; if you query Open-Meteo yourself for commercial purposes, you need their paid plan.
+
+### Satellite fires (NASA FIRMS)
+
+We acknowledge the use of data and/or imagery from NASA's Fire Information for Resource
+Management System (FIRMS) (https://www.earthdata.nasa.gov/firms), part of NASA's Earth
+Science Data and Information System (ESDIS). FIRMS data are provided as is; they are not
+suited to local, tactical decisions.
+
+### This dataset
+
+The AirTrace tables (cleaning, calibration, joins, scores, forecasts) are released under
+**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**: credit "AirTrace" and the
+sources above. Data are provided as is, without warranty. AirTrace is a student project, not
+an official air quality advisory, and is not endorsed by any of the sources.

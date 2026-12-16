@@ -19,6 +19,18 @@ models:
         data_tests:
           - relationships:
               arguments: {to: ref('dim_city'), field: city_code}
+      - name: licence
+        description: >
+          The provider's licence as OpenAQ records it (Fix 4); "not reviewed" for a provider
+          missing from the provider_licence seed.
+      - name: can_republish
+        description: false = readings are used in aggregates but not published per sensor.
+        data_tests: [not_null]
+      - name: provider
+        data_tests:
+          - relationships:
+              arguments: {to: ref('provider_licence'), field: provider}
+              config: {severity: warn}  # a new provider: excluded until its licence is reviewed
 
   - name: fct_city_hourly
     description: One row per city and hour since Aug 2022, with air quality, weather and the US EPA PM2.5 category.

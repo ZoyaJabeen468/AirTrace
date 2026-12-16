@@ -1,6 +1,17 @@
 version: 2
 
 seeds:
+  - name: provider_licence
+    description: >
+      Fix 4. The licence of each ground-sensor provider, as OpenAQ records it on every
+      location. Checked against the live records on each run
+      (python -m airtrace.publish.licensing check); export stops if one changes.
+      can_republish = false: readings are used inside aggregates but not published per sensor.
+    columns:
+      - name: provider
+        data_tests: [unique, not_null]
+      - name: can_republish
+        data_tests: [not_null]
   - name: sensor_calibration
     description: >
       Fix 1. Calibration of each low-cost sensor provider against reference monitors,

@@ -25,6 +25,7 @@ from pathlib import Path
 
 from airtrace.common.config import PROJECT_ROOT, get_settings
 from airtrace.common.logging import get_logger
+from airtrace.publish import licensing
 
 log = get_logger("open_data")
 
@@ -45,7 +46,9 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
     ),
     "sensor_daily": (
         "fct_sensor_daily",
-        f"select * from {G}.fct_sensor_daily order by sensor_id, local_date",
+        # Fix 4: only providers whose licence allows republishing (see provider_licence)
+        f"select d.* from {G}.fct_sensor_daily as d join {G}.dim_sensor as s using (sensor_id) "
+        "where s.can_republish order by d.sensor_id, d.local_date",
         False,
     ),
     "upwind_smoke_daily": (
@@ -218,6 +221,14 @@ def export(data: Path, out: Path) -> dict:
     return meta
 
 
+def licence_gate() -> licensing.Observed | None:
+    """Stop the export if a provider's licence changed since it was reviewed (Fix 4)."""
+    status, obs = licensing.check()
+    if status:
+        raise SystemExit("A data provider's licence changed: export stopped (see errors above)")
+    return obs
+
+
 def dbt_docs(manifest_path: Path) -> dict[str, dict]:
     """Model and column descriptions from dbt's manifest.json, by model name."""
     if not manifest_path.exists():
@@ -241,7 +252,7 @@ def _repo_name() -> str:
     return os.environ.get("HF_OPEN_REPO", "").strip() or "ZoyaJabeen/airtrace-open"
 
 
-def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
+def dataset_card(meta: dict, docs: dict[str, dict], sensors=None) -> str:
     configs = "\n".join(
         f"  - config_name: {t}\n    data_files: {t}.parquet" for t in meta["tables"]
     )
@@ -295,7 +306,8 @@ def dataset_card(meta: dict, docs: dict[str, dict]) -> str:
         parts += [f"### `{name}`", "", "| Column | Type | Description |", "|---|---|---|"]
         parts += [f"| `{c}` | {typ} | {cols.get(c, '')} |" for c, typ in t["columns"]]
         parts.append("")
-    parts.append(LICENCE_NOTE)
+    parts.append(LICENCE_NOTE.replace("{year}", meta["refreshed_at_utc"][:4]))
+    parts.append(licensing.credits_markdown(sensors))
     return "\n".join(parts)
 
 
@@ -324,9 +336,11 @@ def main(argv: list[str] | None = None) -> int:
     s = get_settings()
     out = s.data_dir / "open"
     if args.action == "export":
+        observed = licence_gate()
         meta = export(s.data_dir, out)
         docs = dbt_docs(PROJECT_ROOT / "dbt" / "target" / "manifest.json")
-        (out / "README.md").write_text(dataset_card(meta, docs), encoding="utf-8")
+        card = dataset_card(meta, docs, observed)
+        (out / "README.md").write_text(card, encoding="utf-8")
         return 0
     import os
 

@@ -963,3 +963,37 @@ smoke adds on top is small but consistent: a weak warning sign, not proof of cau
 3. *How do you rename a column people already use?* Add the new table, keep the old one with its old meaning, mark it
    deprecated with a date, log the change, then remove it after the date.
 
+## Fix 4: Data licences
+
+**In one sentence:** before, the dataset said "all CC BY 4.0" without checking; now every source's terms
+are recorded, checked on every run, and the dataset only republishes what each licence allows.
+
+### What was found
+
+| Source | Licence / terms | What AirTrace does |
+|---|---|---|
+| AirGradient, Hawa Nama (OpenAQ) | CC BY 4.0 on every location | republish; credit provider and named monitor owners (e.g. The Urban Unit, PAQI) |
+| Clarity | CC0 | republish |
+| AirNow | US public domain | republish |
+| **StateAir Lahore / Islamabad** | **no licence recorded** | use only inside aggregates and calibration; **per-sensor readings not published** |
+| OpenAQ itself | follow each provider's terms; credit OpenAQ | credit added |
+| Open-Meteo | CC BY 4.0; free API is **non-commercial** | AirTrace is non-commercial (stated) |
+| Copernicus (CAMS, ERA5) | free; notice "Contains modified Copernicus ... information [year]" + "neither the EC nor ECMWF is responsible" | exact notices in card and site footer |
+| NASA FIRMS | open, as-is; acknowledge FIRMS | standard acknowledgement added |
+
+### How it stays true
+
+- `dbt/seeds/provider_licence.csv`: the reviewed licence of each provider, with `can_republish`.
+- `dim_sensor` gains `licence` and `can_republish`; an unknown provider defaults to **not** republishable.
+- `python -m airtrace.publish.licensing check` compares OpenAQ's live licence records with the seed on
+  every export: a **changed** licence stops the export (a person must re-review); a **new** provider is a
+  warning and stays unpublished.
+
+### Interview questions
+
+1. *Can you republish data you got from an API?* Only within each source's licence. An aggregator like OpenAQ
+   passes data from many owners; you follow each one's terms.
+2. *What if a licence changes later?* The pipeline compares the live licence with the reviewed one every run
+   and refuses to publish until a person re-reviews: "fail closed".
+3. *What about data with no licence?* No licence is not permission. Keep it out of what you republish.
+

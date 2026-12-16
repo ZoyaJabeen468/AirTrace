@@ -25,10 +25,18 @@ STR: dict[str, tuple[str, str]] = {
     "page_alerts": ("Live alerts", "لائیو انتباہات"),
     "page_open": ("Open data", "اوپن ڈیٹا"),
     "footer": (
-        "AirTrace · open-source data engineering project · sources: Open-Meteo/CAMS, ERA5, "
-        "OpenAQ, NASA FIRMS · code: github.com/ZoyaJabeen468/AirTrace",
-        "ایئر ٹریس · اوپن سورس ڈیٹا انجینئرنگ منصوبہ · ذرائع: Open-Meteo/CAMS، ERA5، "
-        "OpenAQ، NASA FIRMS · کوڈ: github.com/ZoyaJabeen468/AirTrace",
+        "AirTrace · non-commercial student project · Air quality and weather data by "
+        "[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0) · Contains modified Copernicus "
+        "Atmosphere Monitoring Service and Climate Change Service information 2026; neither the "
+        "European Commission nor ECMWF is responsible for any use of it · Ground sensors via "
+        "[OpenAQ](https://openaq.org) (AirGradient, Hawa Nama/PAQI, Clarity, AirNow) · Fires: "
+        "NASA FIRMS · Full credits: Open data page · Code: github.com/ZoyaJabeen468/AirTrace",
+        "ایئر ٹریس · غیر تجارتی طالب علم منصوبہ · فضائی معیار اور موسم کا ڈیٹا "
+        "[Open-Meteo.com](https://open-meteo.com/) سے (CC BY 4.0) · اس میں Copernicus Atmosphere "
+        "Monitoring Service اور Climate Change Service کی ترمیم شدہ معلومات 2026 شامل ہیں؛ اس کے "
+        "کسی بھی استعمال کی ذمہ داری نہ یورپی کمیشن پر ہے نہ ECMWF پر · زمینی سینسر "
+        "[OpenAQ](https://openaq.org) کے ذریعے (AirGradient، Hawa Nama/PAQI، Clarity، AirNow) · "
+        "آگ: NASA FIRMS · مکمل حوالہ جات: اوپن ڈیٹا صفحہ · کوڈ: github.com/ZoyaJabeen468/AirTrace",
     ),
     # common words
     "city": ("City", "شہر"),

@@ -59,5 +59,9 @@ Start with [docs/SETUP.md](docs/SETUP.md). The roadmap and the list of fixes are
 
 ## Data sources and licences
 
-Open-Meteo (CC BY 4.0; contains modified Copernicus CAMS and ERA5 information), OpenAQ (licences per
-provider), NASA FIRMS. Full credits are in the [dataset card](https://huggingface.co/datasets/ZoyaJabeen/airtrace-open).
+Air quality and weather data by Open-Meteo.com (CC BY 4.0); contains modified Copernicus Atmosphere
+Monitoring Service and Climate Change Service information. Ground sensors via OpenAQ: AirGradient and
+Hawa Nama (CC BY 4.0), Clarity (CC0), AirNow (US public domain); the StateAir monitors have no stated
+licence, so their readings are used only inside aggregates. Fires: NASA FIRMS. Each provider's licence is
+re-checked against OpenAQ on every run (`dbt/seeds/provider_licence.csv`). Full credits are in the
+[dataset card](https://huggingface.co/datasets/ZoyaJabeen/airtrace-open). AirTrace is non-commercial.
