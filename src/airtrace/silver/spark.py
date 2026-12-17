@@ -129,10 +129,26 @@ def write_parquet(
 
 def stable_names(path: Path) -> None:
     """Rename Spark's part-00003-<random id>.c000.zstd.parquet files to part-00000.parquet,
-    part-00001.parquet ... in each folder, so file names don't change between builds."""
+    part-00001.parquet ... in each folder, and make their bytes reproducible, so a
+    partition whose rows did not change is byte-identical to the last build."""
     folders = {f.parent for f in path.rglob("part-*.parquet")}
     for folder in folders:
         for i, f in enumerate(sorted(folder.glob("part-*.parquet"))):
-            f.rename(folder / f"part-{i:05d}.parquet")
+            target = folder / f"part-{i:05d}.parquet"
+            f.rename(target)
+            canonical_parquet(target)
     for junk in [*path.rglob("*.crc"), *path.rglob("_SUCCESS")]:
         junk.unlink()
+
+
+def canonical_parquet(file: Path) -> None:
+    """Rewrite one Parquet file with pyarrow. Spark's writer (parquet-mr) lists each
+    column's encodings from a hash set, in an order that changes from run to run, so the
+    same rows gave different bytes and the Hub stored a new copy every build (measured in
+    Fix 5). pyarrow writes the same bytes for the same table."""
+    import pyarrow.parquet as pq
+
+    table = pq.read_table(file)
+    tmp = file.with_suffix(".tmp")
+    pq.write_table(table, tmp, compression="zstd", write_statistics=True)
+    tmp.replace(file)
