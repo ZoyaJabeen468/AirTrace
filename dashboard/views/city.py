@@ -129,10 +129,10 @@ def render() -> None:
             s1, s2 = st.columns(2)
             s1.metric(t("attr_score"), ltr(f"{r['smoke_risk_score']:.0f} / 100"))
             s2.metric(t("band"), band(str(r["smoke_risk_band"])))
-            s3, s4 = st.columns(2)
-            s3.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
+            st.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
             wind = r["wind_from_deg_48h"]
-            s4.metric(t("wind_from"), compass(wind), help=None if pd.isna(wind) else f"{wind:.0f}°")
+            # a sentence, not a metric box: direction names are too long for a small box
+            st.markdown(f"**{t('wind_from')}:** {compass(wind)}")
 
     st.subheader(t("heatmap_title"))
     hm = hour_by_month()
