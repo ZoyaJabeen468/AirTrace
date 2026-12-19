@@ -155,7 +155,7 @@ with DAG(
         'if [ "$(date -u +%u)" != "7" ]; then echo "Compaction runs on Sundays"; exit 99; fi; '
         f"{PY} -m airtrace.common.lake_sync compact lake && "
         f"({PY} -m airtrace.common.lake_sync compact open; rc=$?; "
-        '[ $rc -eq 0 ] || [ $rc -eq 99 ] || exit $rc)',
+        "[ $rc -eq 0 ] || [ $rc -eq 99 ] || exit $rc)",
         retries=1,
         trigger_rule="none_failed",
     )
