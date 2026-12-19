@@ -8,7 +8,7 @@ import pydeck as pdk
 import streamlit as st
 from loader import has, smoke_daily, table
 from style import chart_theme
-from ui import band, city_names, is_phone, latest_day, ltr, t
+from ui import band, city_names, compass, is_phone, latest_day, ltr, t
 
 
 def render() -> None:
@@ -73,7 +73,7 @@ def render() -> None:
                 "wind_from_deg_48h",
                 "pm25_best_mean",
             ]
-        ],
+        ].assign(wind_from_deg_48h=lambda x: x["wind_from_deg_48h"].map(compass)),
         hide_index=True,
         column_config={
             "name": t("city"),
@@ -83,9 +83,7 @@ def render() -> None:
             "smoke_risk_band": t("band"),
             "upwind_fires_48h": t("upwind_fires"),
             "fires_last_48h": t("all_fires"),
-            "wind_from_deg_48h": st.column_config.NumberColumn(
-                t("wind_from") + " (°)", format="%.0f"
-            ),
+            "wind_from_deg_48h": t("wind_from"),
             "pm25_best_mean": st.column_config.NumberColumn(t("pm25"), format="%.0f"),
         },
     )

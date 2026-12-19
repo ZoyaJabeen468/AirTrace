@@ -208,3 +208,17 @@ def is_phone() -> bool:
 def source_label(value) -> str:
     pair = SOURCES.get(value) if isinstance(value, str) else None
     return (pair[1] if ur() else pair[0]) if pair else t("no_data")
+
+
+COMPASS = [
+    ("North", "شمال"), ("North-east", "شمال مشرق"), ("East", "مشرق"), ("South-east", "جنوب مشرق"),
+    ("South", "جنوب"), ("South-west", "جنوب مغرب"), ("West", "مغرب"), ("North-west", "شمال مغرب"),
+]  # fmt: skip
+
+
+def compass(deg) -> str:
+    """Wind direction in words (8 points) instead of degrees: 314° -> North-west."""
+    if deg is None or pd.isna(deg):
+        return "–"
+    en, urdu = COMPASS[int(((float(deg) % 360) + 22.5) // 45) % 8]
+    return urdu if ur() else en

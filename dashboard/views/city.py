@@ -15,6 +15,7 @@ from ui import (
     badge,
     band,
     city_names,
+    compass,
     day_label,
     is_phone,
     latest_day,
@@ -131,7 +132,7 @@ def render() -> None:
             s3, s4 = st.columns(2)
             s3.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
             wind = r["wind_from_deg_48h"]
-            s4.metric(t("wind_from"), "–" if pd.isna(wind) else ltr(f"{wind:.0f}°"))
+            s4.metric(t("wind_from"), compass(wind), help=None if pd.isna(wind) else f"{wind:.0f}°")
 
     st.subheader(t("heatmap_title"))
     hm = hour_by_month()

@@ -149,3 +149,12 @@ def test_every_page_has_a_title_and_a_menu_section():
                  "reliability", "alerts", "open"):  # fmt: skip
         assert f"page_{page}" in i18n.STR and f'("{page}", ' in src
     assert "section_all" in i18n.STR and "section_expert" in i18n.STR
+
+
+def test_wind_direction_in_words():
+    import ui
+
+    assert [ui.compass(d) for d in (0, 22, 46, 90, 180, 314, 359)] == [
+        "North", "North", "North-east", "East", "South", "North-west", "North",
+    ]  # fmt: skip
+    assert ui.compass(None) == "–"
