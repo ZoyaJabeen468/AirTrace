@@ -1025,6 +1025,16 @@ So a full Silver rebuild was kept on purpose: it's cheap, and it can never drift
 | Old numbers shown as today's | Dashboard shows a warning when data is older than 26 h |
 | Streaming job could write during a squash | Streaming joined the `lake-writer` concurrency group |
 
+### Checking the fix found a second bug
+
+After two runs, **all 125 Silver files had still changed**, although rows and metadata were identical.
+Comparing two versions byte by byte: only 30 bytes in the file footer differed. Spark's Parquet writer
+lists each column's encodings from a hash set, in an order that changes every run. Each file is now
+rewritten once with pyarrow, which writes the same bytes for the same rows. Two runs later:
+**119 of 125 files identical**; only the current year's files and the build log changed.
+
+Lesson: *"deterministic" must be checked on the bytes, not assumed from the code.*
+
 ### Key ideas in plain words
 
 | Term | Meaning |
