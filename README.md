@@ -20,7 +20,7 @@ bilingual dashboard.
 | **Best-estimate PM2.5** | Low-cost sensors calibrated per brand against reference monitors (error −32 % to −38 % on held-out data); the CAMS model adjusted to sensor data where there are none (−21 % in a leave-one-city-out test). Every value says where it came from. [Method and results](docs/CALIBRATION.md) |
 | **Source reliability score** | Monthly 0–100 score per sensor and model: completeness, validity (stuck / outlier checks) and agreement with the best ground truth |
 | **Upwind smoke risk** | Satellite fires upwind of each city in the last 48 h, weighted by fire power and distance. A warning sign, not proof of cause: it adds only a small signal beyond today's pollution (stated on the site with the numbers) |
-| **Forecast scorecard** | LightGBM and LSTM next-day forecasts, walk-forward backtested and compared with CAMS and "tomorrow = today" |
+| **Forecast scorecard** | LightGBM, LSTM and their average (the published forecast) for the next 2 days, walk-forward backtested against CAMS and "tomorrow = today": the average beats "tomorrow = today" by 10.5% (next day) and 13.5% (day after) |
 | **Real-time alerts** | Kafka + Spark Structured Streaming: rolling averages, EPA threshold alerts in Urdu and English in under 10 s |
 
 ## Architecture (zero-cost)

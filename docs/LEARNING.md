@@ -1079,3 +1079,49 @@ backtest, MAE). Accurate, but a parent in Lahore can't act on words they don't u
 
 **Interview angle:** *data products fail on communication more often than on computation.* Know your
 audience, lead with the meaning (good/bad, what to do), and keep the method one click away for experts.
+
+## Fix 7: Fix the LSTM, or drop it
+
+**In one sentence:** the LSTM was worse than "tomorrow = today"; three changes made it useful, and
+averaging it with LightGBM gives a forecast better than either model.
+
+### Results (walk-forward test Nov 2025 – Dec 2026, same 4,617 days × cities for every model)
+
+Skill = how much smaller the average miss is than "tomorrow = today" (higher is better).
+
+| Model | Tomorrow | Day after | Smog season miss (tomorrow) |
+|---|---|---|---|
+| LightGBM | +8.7% | +11.3% | 15.0 |
+| Old LSTM | **−6.3%** | +5.9% | 22.2 |
+| + learn the change from today | −9.7% | −2.5% | 17.3 |
+| + early stopping | +4.7% | +8.9% | 15.3 |
+| + 3 networks, dropout (**new LSTM**) | +7.1% | +11.0% | 14.9 |
+| **Average of LightGBM and new LSTM** (published) | **+10.5%** | **+13.5%** | **14.5** |
+
+### What each change does
+
+| Change | Plain meaning | Why it helps |
+|---|---|---|
+| **Residual target** | Predict "how much will it change from today", not the level | Today's level is the best single clue; the network no longer has to rediscover it |
+| **Early stopping** | Hold out the last 60 days; keep the training round that did best there | Stops learning noise (overfitting); on its own, residual + fixed 40 rounds was *worse* |
+| **Seed averaging** | Train 3 networks from different random starts and average them | Neural nets vary a lot between runs on small data; averaging removes that noise |
+| **Ensemble** | Average two different models | Trees and recurrent nets make *different* mistakes, so they partly cancel |
+
+### How we knew it was real, not luck
+
+- Every model was scored on **exactly the same rows**.
+- **Bootstrap over days**: resample whole days 1,000–2,000 times. The gain of the average over LightGBM
+  stayed above zero: 95% interval 0.07–0.38 (tomorrow) and 0.18–0.56 µg/m³ (day after).
+- **Stable over time**: the average beat LightGBM in 10 and 11 of 14 test months.
+- The decision rule was set before the test: keep the LSTM only if it adds value over both baselines.
+
+### Interview questions
+
+1. *Your deep model lost to a naive baseline. What did you do?* Diagnosed (target choice, no early
+   stopping, seed noise), changed one thing at a time on a fixed walk-forward test, and kept a step only if
+   it helped. One step (residual alone) made it worse until early stopping was added.
+2. *Why publish an average instead of the best model?* It was better than both, consistently across
+   months and with a bootstrap interval excluding zero. And it's simple, with nothing extra to fit.
+3. *Why bootstrap over days, not rows?* Forecasts for different cities on the same day share weather, so
+   rows aren't independent; resampling days keeps that correlation.
+

@@ -110,7 +110,8 @@ with DAG(
         'if [ "$(date -u +%u)" != "7" ] && [ -f data/forecast/backtest/predictions.parquet ]; '
         'then echo "The backtest runs on Sundays"; exit 99; fi; '
         f"{PY} -m airtrace.forecast.backtest",
-        execution_timeout=timedelta(minutes=60),
+        # Fix 7: the LSTM now trains 3 networks per month tested (~35 min locally)
+        execution_timeout=timedelta(minutes=120),
     )
 
     push_forecast = step(

@@ -230,15 +230,15 @@ models:
 
   - name: fct_forecast_scorecard_daily
     description: >
-      Module 7 FE-3. Each daily forecast (backtest or live; LightGBM, LSTM, CAMS or
-      persistence) with the observed PM2.5 of its target day and the persistence value.
+      Module 7 FE-3. Each daily forecast (backtest or live; combined = LightGBM + LSTM
+      average, LightGBM, LSTM, CAMS or persistence) with the observed PM2.5 of its target day and the persistence value.
     data_tests:
       - unique_combination:
           arguments: {columns: [forecast_set, model, city_code, issue_date, lead_day]}
     columns:
       - name: model
         data_tests:
-          - accepted_values: {arguments: {values: [lightgbm, lstm, cams, persistence]}}
+          - accepted_values: {arguments: {values: [combined, lightgbm, lstm, cams, persistence]}}
       - name: lead_day
         description: 1 = next day (24 h ahead), 2 = the day after (48 h ahead).
         data_tests:

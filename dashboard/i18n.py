@@ -221,8 +221,12 @@ STR: dict[str, tuple[str, str]] = {
         "یہی فائلیں یہ ویب سائٹ پڑھتی ہے۔ CC BY 4.0 کے تحت دوبارہ استعمال کی اجازت ہے؛ براہ کرم ایئر ٹریس اور اصل ذرائع کا حوالہ دیں۔",
     ),
     "fc_intro": (
-        "We make two forecasts of our own and compare them with the computer estimate and with the simplest guess, 'tomorrow will be like today'. Below you can see how often each was right.",
-        "ہم اپنی دو پیش گوئیاں بناتے ہیں اور انہیں کمپیوٹر اندازے اور سب سے سادہ اندازے، یعنی 'کل آج جیسا ہوگا'، سے ملاتے ہیں۔ نیچے دیکھیں کہ ہر ایک کتنا درست نکلا۔",
+        "We make two forecasts of our own (A and B) and publish their average, which in tests "
+        "was closer than either one. Below, all of them are compared with the computer "
+        "estimate and with the simplest guess, 'tomorrow will be like today'.",
+        "ہم اپنی دو پیش گوئیاں (الف اور ب) بناتے ہیں اور ان کی اوسط شائع کرتے ہیں، جو آزمائش میں "
+        "دونوں سے زیادہ درست نکلی۔ نیچے سب کا موازنہ کمپیوٹر اندازے اور سب سے سادہ اندازے، یعنی "
+        "'کل آج جیسا ہوگا'، سے کیا گیا ہے۔",
     ),
     "section_all": ("For everyone", "سب کے لیے"),
     "section_expert": ("For experts", "ماہرین کے لیے"),

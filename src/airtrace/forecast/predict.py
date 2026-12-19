@@ -60,7 +60,9 @@ def main(argv: list[str] | None = None) -> int:
             continue
         preds = model.predict(sup, rows) if name == "lstm" else model.predict(rows)
         out.append(to_long(rows, preds, name, issue))
-    result = pd.concat(out, ignore_index=True)
+    from airtrace.forecast.models import add_combined
+
+    result = add_combined(pd.concat(out, ignore_index=True))
     result["issued_at_utc"] = now
 
     folder = s.data_dir / "forecast" / "issued" / f"issue_date={issue.date()}"

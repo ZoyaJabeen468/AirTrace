@@ -3,6 +3,20 @@
 * Persistence (baseline): tomorrow = today. Simple, and hard to beat for PM2.5.
 * LightGBM: gradient-boosted decision trees on the tabular features.
 * LSTM: a recurrent neural network that reads the last 14 days of features as a sequence.
+* Combined: the average of LightGBM and the LSTM, the forecast the website shows.
+
+Fix 7 (walk-forward test, Nov 2025 - Dec 2026, same days for every model; skill = how much
+smaller the mean absolute error is than persistence):
+
+    tomorrow / day after     LightGBM      old LSTM      LSTM now     combined
+    skill vs persistence     8.7 / 11.3    -6.3 / 5.9    7.1 / 11.0   10.5 / 13.5
+
+The old LSTM learned the level from scratch, trained a fixed 40 epochs and used one
+random start. It now learns the change from today's level, stops at the epoch that does
+best on the last 60 days, and averages 3 networks. Alone it is still a little behind
+LightGBM; the two make different errors, so their average beats both (lower error in
+10 and 11 of 14 test months; bootstrap 95% interval of the gain over LightGBM
+0.07-0.38 and 0.18-0.56 µg/m³).
 
 Both learned models train on log(1 + PM2.5): pollution is skewed (a few 400+ days), and
 the log scale stops those days from dominating training. Predictions are turned back
@@ -101,8 +115,32 @@ class LSTMForecaster:
 
     name = "lstm"
 
-    def __init__(self, window: int = 14, hidden: int = 64, epochs: int = 40, lr: float = 1e-3):
+    def __init__(
+        self,
+        window: int = 14,
+        hidden: int = 64,
+        epochs: int = 60,
+        lr: float = 1e-3,
+        residual: bool = True,
+        val_days: int | None = 60,
+        seeds: int = 3,
+        dropout: float = 0.2,
+        weight_decay: float = 1e-4,
+    ):
         self.window, self.hidden, self.epochs, self.lr = window, hidden, epochs, lr
+        # Fix 7 options. residual: learn the CHANGE from today's level (log scale) instead
+        # of the level itself. val_days: hold out the last days and keep the epoch with the
+        # lowest error there (early stopping). seeds: average several networks.
+        self.residual, self.val_days, self.seeds = residual, val_days, seeds
+        self.dropout, self.weight_decay = dropout, weight_decay
+
+    @staticmethod
+    def _anchor(rows: pd.DataFrame) -> np.ndarray:
+        """Today's best-known level on the log scale: observed today, else the 7-day mean,
+        else CAMS corrected by its recent bias."""
+        cams = rows["cams_lag0"] + rows["cams_bias7"].fillna(0)
+        level = rows["truth_lag0"].fillna(rows["truth_mean7"]).fillna(cams).fillna(0)
+        return np.log1p(level.clip(lower=0).to_numpy(dtype="float64"))
 
     # -- data ---------------------------------------------------------------------------
     def _matrix(self, df: pd.DataFrame) -> np.ndarray:
@@ -132,13 +170,18 @@ class LSTMForecaster:
         import torch
         from torch import nn
 
+        dropout = self.dropout
+
         class Net(nn.Module):
             def __init__(self, hidden):
                 super().__init__()
                 self.city = nn.Embedding(n_cities + 1, 4)
                 self.lstm = nn.LSTM(n_features + 4, hidden, batch_first=True)
                 self.head = nn.Sequential(
-                    nn.Linear(hidden, 32), nn.ReLU(), nn.Linear(32, len(HORIZONS))
+                    nn.Dropout(dropout),
+                    nn.Linear(hidden, 32),
+                    nn.ReLU(),
+                    nn.Linear(32, len(HORIZONS)),
                 )
 
             def forward(self, x, city):
@@ -166,26 +209,54 @@ class LSTMForecaster:
         y_all = np.log1p(train[[f"y_{h}" for h in HORIZONS]].to_numpy(dtype="float64"))
         has_y = ~np.isnan(y_all).all(axis=1)
         x, idx = self._sequences(train, pd.Series(has_y, index=train.index))
-        y = np.log1p(train.loc[idx, [f"y_{h}" for h in HORIZONS]].to_numpy(dtype="float64"))
+        rows = train.loc[idx]
+        y = np.log1p(rows[[f"y_{h}" for h in HORIZONS]].to_numpy(dtype="float64"))
+        if self.residual:
+            y = y - self._anchor(rows)[:, None]
         mask = ~np.isnan(y)
         y = np.nan_to_num(y)
-        city = self._city_ids(train.loc[idx, "city_code"])
+        city = self._city_ids(rows["city_code"])
+        if self.val_days:
+            cut = rows["issue_date"].max() - pd.Timedelta(days=self.val_days)
+            is_val = (rows["issue_date"] > cut).to_numpy()
+        else:
+            is_val = np.zeros(len(rows), dtype=bool)
 
-        self.net_ = self._net(x.shape[2], len(self.city_index_))
-        opt = torch.optim.Adam(self.net_.parameters(), lr=self.lr)
         X, Y, M = torch.tensor(x), torch.tensor(y, dtype=torch.float32), torch.tensor(mask)
         C = torch.tensor(city)
-        self.net_.train()
-        for _ in range(self.epochs):
-            order = torch.randperm(len(X))
-            for b in range(0, len(X), 256):
-                j = order[b : b + 256]
-                pred = self.net_(X[j], C[j])
-                # mean absolute error, only where the target exists
-                loss = (torch.abs(pred - Y[j]) * M[j]).sum() / M[j].sum().clamp(min=1)
-                opt.zero_grad()
-                loss.backward()
-                opt.step()
+        fit_i = torch.tensor(np.flatnonzero(~is_val))
+        val_i = torch.tensor(np.flatnonzero(is_val))
+
+        def mae(pred, j):
+            return (torch.abs(pred - Y[j]) * M[j]).sum() / M[j].sum().clamp(min=1)
+
+        self.nets_ = []
+        for seed in range(self.seeds):
+            torch.manual_seed(SEED + seed)
+            net = self._net(x.shape[2], len(self.city_index_))
+            opt = torch.optim.Adam(net.parameters(), lr=self.lr, weight_decay=self.weight_decay)
+            best, best_state = float("inf"), None
+            for _ in range(self.epochs):
+                net.train()
+                order = fit_i[torch.randperm(len(fit_i))]
+                for b in range(0, len(order), 256):
+                    j = order[b : b + 256]
+                    loss = mae(net(X[j], C[j]), j)  # mean absolute error where targets exist
+                    opt.zero_grad()
+                    loss.backward()
+                    opt.step()
+                if len(val_i):
+                    net.eval()
+                    with torch.no_grad():
+                        v = float(mae(net(X[val_i], C[val_i]), val_i))
+                    if v < best:
+                        best = v
+                        best_state = {k: t.clone() for k, t in net.state_dict().items()}
+            if best_state is not None:
+                net.load_state_dict(best_state)
+            net.eval()
+            self.nets_.append(net)
+        self.net_ = self.nets_[0]
         return self
 
     def predict(self, history: pd.DataFrame, rows: pd.DataFrame) -> dict[int, np.ndarray]:
@@ -202,12 +273,12 @@ class LSTMForecaster:
             index=history.index,
         )
         x, idx = self._sequences(history, keep)
-        self.net_.eval()
+        cities = torch.tensor(self._city_ids(history.loc[idx, "city_code"]))
         with torch.no_grad():
-            out = self.net_(
-                torch.tensor(x), torch.tensor(self._city_ids(history.loc[idx, "city_code"]))
-            )
-        pred = np.expm1(out.numpy())
+            out = np.mean([n(torch.tensor(x), cities).numpy() for n in self.nets_], axis=0)
+        if self.residual:
+            out = out + self._anchor(history.loc[idx])[:, None]
+        pred = np.expm1(out)
         # put the predictions back in the order of `rows`
         pos = {
             (c, d): i
@@ -217,3 +288,25 @@ class LSTMForecaster:
         }
         order = [pos[(c, d)] for c, d in zip(rows["city_code"], rows["issue_date"], strict=True)]
         return {h: pred[order, k] for k, h in enumerate(HORIZONS)}
+
+
+# ---------- combined -------------------------------------------------------------------
+
+COMBINED = "combined"
+COMBINED_FROM = ("lightgbm", "lstm")
+
+
+def add_combined(long: pd.DataFrame) -> pd.DataFrame:
+    """Append the average of LightGBM and the LSTM wherever both forecast the same city,
+    issue day and lead day. `long` has one row per model (see backtest.to_long)."""
+    keys = ["city_code", "issue_date", "target_date", "lead_day"]
+    both = long[long["model"].isin(COMBINED_FROM)]
+    if both["model"].nunique() < len(COMBINED_FROM):
+        return long
+    g = both.groupby(keys, as_index=False).agg(
+        predicted_pm25=("predicted_pm25", "mean"), n=("model", "nunique")
+    )
+    g = g[g["n"] == len(COMBINED_FROM)].drop(columns="n")
+    extra = both.drop_duplicates(keys).drop(columns=["model", "predicted_pm25"])
+    g = g.merge(extra, on=keys).assign(model=COMBINED)[long.columns]
+    return pd.concat([long, g], ignore_index=True)

@@ -100,3 +100,36 @@ def test_lstm_runs_and_returns_one_value_per_row():
     assert set(preds) == {1, 2} and len(preds[1]) == 10 and np.all(np.isfinite(preds[2]))
     long = to_long(test, preds, "lstm", cutoff)
     assert len(long) == 20 and (long["predicted_pm25"] >= 0).all()
+
+
+def test_lstm_learns_the_change_and_keeps_its_best_epoch():
+    pytest.importorskip("torch")
+    from airtrace.forecast.models import LSTMForecaster
+
+    sup = make_supervised(synthetic(200))
+    cutoff = pd.Timestamp("2024-06-01")
+    test = sup[sup["issue_date"] >= cutoff].dropna(subset=["y_1", "truth_lag0"]).head(40)
+    m = LSTMForecaster(epochs=3, seeds=2, val_days=20).fit(hide_future(sup, cutoff))
+    assert len(m.nets_) == 2  # averaged networks
+    p = m.predict(sup, test)[1]
+    # residual learning: even a barely trained net stays near today's level
+    assert np.median(np.abs(p - test["truth_lag0"])) < test["truth_lag0"].median()
+
+
+def test_combined_is_the_average_where_both_models_forecast():
+    from airtrace.forecast.models import add_combined
+
+    base = {"city_code": "LHE", "issue_date": "2026-12-01", "target_date": "2026-12-02",
+            "lead_day": 1, "trained_until": "2026-11-30"}  # fmt: skip
+    long = pd.DataFrame([
+        {**base, "model": "lightgbm", "predicted_pm25": 100.0},
+        {**base, "model": "lstm", "predicted_pm25": 120.0},
+        {**base, "city_code": "KHI", "model": "lightgbm", "predicted_pm25": 50.0},
+    ])  # fmt: skip
+    out = add_combined(long)
+    comb = out[out["model"] == "combined"]
+    assert len(comb) == 1 and comb["predicted_pm25"].iloc[0] == 110.0
+    assert comb["city_code"].iloc[0] == "LHE"  # KHI has only one model: no average
+    assert list(out.columns) == list(long.columns)
+    only_one = add_combined(long[long["model"] == "lightgbm"])
+    assert "combined" not in set(only_one["model"])

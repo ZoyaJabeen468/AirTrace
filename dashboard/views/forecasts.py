@@ -30,7 +30,7 @@ def render() -> None:
             "name": t("city"),
             "target_date": st.column_config.DateColumn(t("for_day")),
         }
-        for m in ("lightgbm", "lstm", "cams"):
+        for m in ("combined", "lightgbm", "lstm", "cams"):
             if m in wide:
                 wide[f"{m}_cat"] = wide[m].map(cat_name)
                 # a dash, not "None", where a model has no forecast for that city
@@ -58,9 +58,10 @@ def render() -> None:
         return
     allyear["Model"] = allyear["model"].map(model_name)
     allyear["Horizon"] = allyear["lead_day"].map({1: t("tomorrow"), 2: t("day_after")})
-    order = ["persistence", "lightgbm", "lstm", "cams"]
+    order = ["persistence", "combined", "lightgbm", "lstm", "cams"]
+    order = [m for m in order if m in set(allyear["model"])]
     domain = [model_name(m) for m in order]
-    colors = ["#9e9e9e"] + [MODEL_COLORS[m] for m in order[1:]]
+    colors = ["#9e9e9e" if m == "persistence" else MODEL_COLORS[m] for m in order]
     chart = (
         alt.Chart(allyear)
         .mark_bar(cornerRadiusEnd=4)
@@ -84,7 +85,7 @@ def render() -> None:
     st.caption(t("skill_caption"))
 
     by = sc[(sc["forecast_set"] == fset) & (sc["model"] != "persistence")]
-    models = [m for m in ("lightgbm", "lstm", "cams") if m in set(by["model"])]
+    models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(by["model"])]
     tab_season, tab_city = st.tabs([t("by_season"), t("by_city")])
     with tab_season:
         s = by[by["city_code"] == "ALL"].assign(season=lambda x: x["season"].map(season))

@@ -98,13 +98,20 @@ def render() -> None:
         fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
         fc = fc[fc["city_code"] == code] if len(fc) else fc
         fc = fc[fc["target_date"] >= latest] if len(fc) else fc
+        # everyone sees one forecast: ours (the combined one, or LightGBM in older data)
+        # next to the computer estimate; every model is compared on the experts' page
+        if len(fc):
+            ours = next((m for m in ("combined", "lightgbm") if m in set(fc["model"])), None)
+            fc = fc[fc["model"].isin([ours, "cams"])]
         if fc.empty:
             st.info(t("no_forecast"))
         for day, g in fc.groupby("target_date"):
             lines = "".join(
                 f"<div style='margin:.25rem 0'>{html.escape(model_name(r.model))}: "
                 f"<b>{pm_fmt(r.predicted_pm25)}</b> {badge(r.predicted_pm25)}</div>"
-                for r in g.sort_values("model").itertuples()
+                for r in g.sort_values(
+                    "model", key=lambda m: m != "cams", ascending=False
+                ).itertuples()
             )
             st.markdown(
                 f"<div class='aq-card'><h3>{day_label(day)}</h3>{lines}</div>",

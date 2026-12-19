@@ -57,8 +57,9 @@ ADVICE = {
 }
 
 # Model colours: the reference categorical palette in fixed order (slots 1-3).
-MODEL_COLORS = {"lightgbm": "#257de0", "lstm": "#f47230", "cams": "#00b894"}
+MODEL_COLORS = {"combined": "#191919", "lightgbm": "#257de0", "lstm": "#f47230", "cams": "#00b894"}
 MODEL_NAMES = {
+    "combined": ("Our forecast (average of A and B)", "ہماری پیش گوئی (الف اور ب کی اوسط)"),
     "lightgbm": ("Our forecast A (LightGBM)", "ہماری پیش گوئی الف (LightGBM)"),
     "lstm": ("Our forecast B (LSTM)", "ہماری پیش گوئی ب (LSTM)"),
     "cams": ("Computer estimate (CAMS)", "کمپیوٹر اندازہ (CAMS)"),

@@ -2,7 +2,7 @@
 --
 --   forecast_set  backtest = walk-forward test of our models on past months
 --                 live     = forecasts stored when they were made (ours and CAMS)
---   model         lightgbm, lstm, cams, persistence
+--   model         combined (LightGBM + LSTM average), lightgbm, lstm, cams, persistence
 -- Persistence ("tomorrow = today") is added for exactly the same city/day/lead rows as the
 -- other forecasts, so every model is compared with the baseline on equal terms.
 with truth as (

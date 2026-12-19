@@ -88,7 +88,9 @@ def walk_forward(sup: pd.DataFrame, start: str, models: list[str]) -> pd.DataFra
                 time.monotonic() - t0,
                 len(test) * len(HORIZONS),
             )
-    return pd.concat(out, ignore_index=True)
+    from airtrace.forecast.models import add_combined
+
+    return add_combined(pd.concat(out, ignore_index=True))
 
 
 def main(argv: list[str] | None = None) -> int:

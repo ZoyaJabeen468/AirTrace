@@ -177,7 +177,8 @@ CHANGELOG = [
 ]
 
 EXTRA_DOCS = {
-    "forecasts_latest": "The newest forecast of each model (LightGBM, LSTM, CAMS) per city "
+    "forecasts_latest": "The newest forecast of each model (combined = average of "
+    "LightGBM and LSTM, the one the website shows; LightGBM; LSTM; CAMS) per city "
     "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³.",
     "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
     "Module 2), newest first. These runs mix live readings with simulated street sensors; "

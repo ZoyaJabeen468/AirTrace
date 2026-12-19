@@ -127,5 +127,5 @@ checked against data, tested, documented and deployed before the next.
 | 4 | **Licences:** each provider's licence recorded (seed), checked against OpenAQ every run (export stops on a change), unlicensed readings not republished per sensor, required Copernicus / Open-Meteo / OpenAQ / FIRMS notices in card and site | ✅ 16 Dec 2026 |
 | 5 | **Growth + freshness:** measured first (compute steady; storage and downloads grow); deterministic Silver files (unchanged partitions cost nothing), Bronze cached between runs, weekly history squash + monthly snapshot tags; freshness check every 3 h opens/closes a GitHub issue; dashboard warns when data is old | ✅ 16 Dec 2026 |
 | 6 | Turn on Telegram alerts | ⬜ (needs the bot) |
-| 7 | Forecasts: fix the LSTM (worse than persistence for day 1) or drop it | ⬜ |
+| 7 | **LSTM fixed and combined:** learns the change from today, early stopping, 3 networks averaged: −6.3% → +7.1% vs persistence (next day). Alone still just behind LightGBM, so the site shows the **average of both**: +10.5% / +13.5% (beats both models, 10–11 of 14 months) | ✅ 19 Dec 2026 |
 
