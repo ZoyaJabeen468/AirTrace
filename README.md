@@ -21,6 +21,7 @@ bilingual dashboard.
 | **Source reliability score** | Monthly 0–100 score per sensor and model: completeness, validity (stuck / outlier checks) and agreement with the best ground truth |
 | **Upwind smoke risk** | Satellite fires upwind of each city in the last 48 h, weighted by fire power and distance. A warning sign, not proof of cause: it adds only a small signal beyond today's pollution (stated on the site with the numbers) |
 | **Forecast scorecard** | LightGBM, LSTM and their average (the published forecast) for the next 2 days, walk-forward backtested against CAMS and "tomorrow = today": the average beats "tomorrow = today" by 10.5% (next day) and 13.5% (day after) |
+| **Daily smog alerts** | Twice a day, every city whose air is expected to be Unhealthy or worse today or tomorrow gets one message in Urdu and English with what to do: free phone notifications via [ntfy](https://ntfy.sh) (topic `airtrace-pk` or e.g. `airtrace-pk-lahore`), a banner on the site, and an RSS/JSON feed in the open dataset. Once per city and day, again only if it gets worse |
 | **Real-time alerts** | Kafka + Spark Structured Streaming: rolling averages, EPA threshold alerts in Urdu and English in under 10 s |
 
 ## Architecture (zero-cost)

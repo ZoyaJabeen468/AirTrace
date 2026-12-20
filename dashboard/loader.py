@@ -132,3 +132,16 @@ def data_age_hours(refreshed_at_utc: str, now=None) -> float:
     then = datetime.fromisoformat(refreshed_at_utc)
     then = then if then.tzinfo else then.replace(tzinfo=UTC)
     return ((now or datetime.now(UTC)) - then).total_seconds() / 3600
+
+
+def alerts() -> dict | None:
+    """Fix 6: alerts_daily.json (None for data published before the alerts existed)."""
+    return _alerts(version())
+
+
+@st.cache_data(ttl=6 * 3600, max_entries=2)
+def _alerts(data_version: str) -> dict | None:
+    try:
+        return json.loads(_fetch("alerts_daily.json"))
+    except (requests.RequestException, FileNotFoundError, ValueError):
+        return None

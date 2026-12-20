@@ -5,7 +5,8 @@
     dbt_build_duckdb -> dbt_docs
     dbt_build_duckdb -> forecast_issue, forecast_backtest -> push_forecast
                         forecast_issue, forecast_backtest -> load_bigquery -> dbt_build_bigquery
-                        forecast_issue, forecast_backtest -> export_open_data -> publish_open_data
+                        forecast_issue, forecast_backtest -> export_open_data -> build_alerts
+                        build_alerts -> publish_open_data -> send_alerts
     push_silver, push_forecast, publish_open_data -> compact_repos (Sundays)
 
 * Each box is a task. An arrow means "only start after the previous task succeeded".
@@ -147,6 +148,12 @@ with DAG(
         retries=2,
     )
 
+    # Fix 6: daily smog alerts. Built into the open dataset BEFORE publishing (the published
+    # history is how the next run knows what was already announced), sent AFTER publishing
+    # succeeded, so an alert is never sent twice. Phone notifications go through ntfy.
+    build_alerts = step("build_alerts", f"{PY} -m airtrace.publish.daily_alerts build", retries=1)
+    send_alerts = step("send_alerts", f"{PY} -m airtrace.publish.daily_alerts send", retries=1)
+
     # Fix 5: every run adds a commit and the Hub keeps every old file version. On Sundays,
     # after all pushes, squash the history of the lake and of the open dataset (its monthly
     # snapshot tags survive). Skipped (exit 99) on other days.
@@ -164,5 +171,6 @@ with DAG(
     dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]
     [forecast_issue, forecast_backtest] >> push_forecast
     [forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery
-    [forecast_issue, forecast_backtest] >> export_open_data >> publish_open_data
+    [forecast_issue, forecast_backtest] >> export_open_data >> build_alerts
+    build_alerts >> publish_open_data >> send_alerts
     [push_silver, push_forecast, publish_open_data] >> compact_repos

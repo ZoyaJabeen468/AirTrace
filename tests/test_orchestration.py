@@ -77,7 +77,8 @@ def test_batch_dag_declares_every_step_in_order():
     assert "dbt_build_duckdb >> [dbt_docs, forecast_issue, forecast_backtest]" in src
     assert "[forecast_issue, forecast_backtest] >> push_forecast" in src
     assert "[forecast_issue, forecast_backtest] >> load_bigquery >> dbt_build_bigquery" in src
-    assert "[forecast_issue, forecast_backtest] >> export_open_data >> publish_open_data" in src
+    assert "[forecast_issue, forecast_backtest] >> export_open_data >> build_alerts" in src
+    assert "build_alerts >> publish_open_data >> send_alerts" in src
     assert "[push_silver, push_forecast, publish_open_data] >> compact_repos" in src
 
 

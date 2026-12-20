@@ -160,6 +160,12 @@ DEPRECATED = {
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
     (
+        "2026-12-20",
+        "New `alerts_daily.json` and `alerts.xml`: daily smog alerts in English and Urdu "
+        "(see Smog alerts). `forecasts_latest` has a new model, `combined` (average of LightGBM "
+        "and the LSTM), the forecast the website shows.",
+    ),
+    (
         "2026-12-16",
         "New `upwind_smoke_daily` and `smoke_vs_pm25` replace `fire_attribution_daily` and "
         "`attribution_vs_pm25`: the score is renamed *upwind smoke risk* (it indicates smoke "
@@ -303,6 +309,17 @@ def dataset_card(meta: dict, docs: dict[str, dict], sensors=None) -> str:
             desc = f"**Deprecated: use `{new}`; published until {until}.** {desc}"
         fmts = "Parquet, CSV" if t["csv"] else "Parquet"
         parts.append(f"| `{name}` | {t['rows']:,} | {fmts} | {desc} |")
+    parts += [
+        "",
+        "## Smog alerts",
+        "",
+        "`alerts_daily.json` (last 30 days, plus today's outlook per city) and `alerts.xml` "
+        "(RSS): cities where the air is expected to be Unhealthy or worse today or tomorrow, "
+        "with a message in English and Urdu. The same alerts go out as free phone "
+        "notifications through [ntfy](https://ntfy.sh): subscribe to `airtrace-pk` "
+        "(all cities) or a city topic such as `airtrace-pk-lahore`. "
+        "A student project, not an official warning.",
+    ]
     parts += ["", "## Changes", ""]
     parts += [f"- **{day}:** {text}" for day, text in CHANGELOG]
     parts += ["", "## Columns", ""]

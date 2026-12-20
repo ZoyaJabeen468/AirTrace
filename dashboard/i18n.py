@@ -48,7 +48,7 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "ground_sensors": ("Air sensors in the city", "شہر میں لگے سینسر"),
     "day_shown": ("Date", "تاریخ"),
-    "most_polluted": ("Worst air today", "آج سب سے خراب ہوا"),
+    "most_polluted": ("Worst air", "سب سے خراب ہوا"),
     "unhealthy_cities": ("Cities with unhealthy air", "خراب ہوا والے شہر"),
     "n_of_m": ("{n} of {m}", "{m} میں سے {n}"),
     "who_vs": ("A typical city vs the safe limit", "عام شہر بمقابلہ محفوظ حد"),
@@ -230,6 +230,59 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "section_all": ("For everyone", "سب کے لیے"),
     "section_expert": ("For experts", "ماہرین کے لیے"),
+    "page_notify": ("Get alerts", "الرٹ حاصل کریں"),
+    "notify_title": ("Get smog alerts on your phone", "اسموگ کے الرٹ اپنے فون پر حاصل کریں"),
+    "notify_intro": (
+        "Twice a day AirTrace checks every city. When the air is expected to be **Unhealthy "
+        "or worse today or tomorrow**, it sends one short message in English and Urdu with "
+        "what to do. Free, no account, no phone number needed.",
+        "AirTrace دن میں دو بار ہر شہر کو دیکھتا ہے۔ جب **آج یا کل ہوا غیر صحت بخش یا اس سے بدتر** "
+        "ہونے کا امکان ہو تو انگریزی اور اردو میں ایک مختصر پیغام بھیجتا ہے کہ کیا کرنا ہے۔ مفت، "
+        "کوئی اکاؤنٹ یا فون نمبر درکار نہیں۔",
+    ),
+    "notify_outlook": (
+        "Outlook for today and tomorrow, worst first",
+        "آج اور کل کا اندازہ، سب سے خراب پہلے",
+    ),
+    "notify_star": (
+        "* Computer estimate: the city has few or no air sensors, so we have no forecast of "
+        "our own there.",
+        "* کمپیوٹر کا اندازہ: اس شہر میں سینسر کم یا نہیں ہیں، اس لیے وہاں ہماری اپنی پیش گوئی نہیں۔",
+    ),
+    "notify_how": ("How to get the alerts", "الرٹ کیسے حاصل کریں"),
+    "notify_steps": (
+        "1. Install the free **ntfy** app (Play Store or App Store), or simply open the link "
+        "below in your browser.\n"
+        "2. In the app tap **+** and type the topic **`{topic}`** (your city), or **`{all}`** "
+        "for one daily message about all cities.\n"
+        "3. That's it. You'll get a notification when the air turns unhealthy.",
+        "1. مفت **ntfy** ایپ انسٹال کریں (Play Store یا App Store)، یا نیچے دیا گیا لنک براؤزر میں "
+        "کھولیں۔\n"
+        "2. ایپ میں **+** دبائیں اور موضوع **`{topic}`** (آپ کا شہر) لکھیں، یا تمام شہروں کے بارے "
+        "میں ایک روزانہ پیغام کے لیے **`{all}`**۔\n"
+        "3. بس۔ ہوا خراب ہونے پر آپ کو اطلاع مل جائے گی۔",
+    ),
+    "notify_open_city": ("Open alerts for {city}", "{city} کے الرٹ کھولیں"),
+    "notify_open_all": ("Open alerts for all cities", "تمام شہروں کے الرٹ کھولیں"),
+    "notify_rss": (
+        "News reader or app developer? The same alerts as an RSS feed: {url}",
+        "نیوز ریڈر یا ایپ بنانے والے؟ یہی الرٹ RSS فیڈ کے طور پر: {url}",
+    ),
+    "notify_note": (
+        "ntfy is a free, open-source notification service (ntfy.sh). Topics are public: anyone "
+        "who knows the name can read them, which is fine for public air alerts. A student "
+        "project, not an official warning.",
+        "ntfy ایک مفت، اوپن سورس اطلاعاتی سروس ہے (ntfy.sh)۔ موضوعات عوامی ہیں: نام جاننے والا کوئی "
+        "بھی انہیں پڑھ سکتا ہے، جو عوامی ہوا کے الرٹ کے لیے ٹھیک ہے۔ طالب علم کا منصوبہ، سرکاری "
+        "انتباہ نہیں۔",
+    ),
+    "banner": (
+        "**Smog alert:** unhealthy air expected {when} in **{n} of {m} cities**, worst in {worst}.",
+        "**اسموگ الرٹ:** {when} **{m} میں سے {n} شہروں** میں غیر صحت بخش ہوا متوقع، سب سے خراب {worst}۔",
+    ),
+    "banner_today": ("today", "آج"),
+    "banner_tomorrow": ("tomorrow", "کل"),
+    "banner_link": ("Get these alerts on your phone", "یہ الرٹ اپنے فون پر حاصل کریں"),
     "page_words": ("Words explained", "الفاظ کی وضاحت"),
     "pm_intro": (
         "**PM2.5** is tiny smoke and dust that gets deep into the lungs. The number is how much is in the air: **under 9 is good, over 55 is unhealthy for everyone.**",

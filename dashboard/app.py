@@ -8,6 +8,7 @@ what you see is what you can download.
 from __future__ import annotations
 
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -61,6 +62,7 @@ from views import (  # noqa: E402
     fires,
     forecasts,
     health,
+    notify,
     open_data,
     overview,
     reliability,
@@ -82,6 +84,31 @@ except Exception:  # the open dataset isn't reachable (not published yet, or a h
         "براہ کرم چند منٹ بعد دوبارہ کوشش کریں۔"
     )
     st.stop()
+
+
+def smog_banner() -> None:
+    """Fix 6: one line on every page when unhealthy air is expected today (else tomorrow)."""
+    from loader import alerts, table
+    from ui import city_names, ltr
+
+    o = notify.outlook(alerts())
+    if o.empty:
+        return
+    for day, word in ((notify.today_pkt(), "banner_today"),
+                      (notify.today_pkt() + timedelta(days=1), "banner_tomorrow")):  # fmt: skip
+        d = o[o["day"] == day]
+        bad = d[d["level"] >= 3]
+        if len(bad):
+            names = city_names(table("cities"))
+            w = bad.loc[bad["pm25"].idxmax()]
+            st.warning(
+                t("banner", when=t(word), n=len(bad), m=len(d),
+                  worst=f"{names.get(w['city_code'], w['city_code'])} ({ltr(f'{w.pm25:.0f}')})"),
+                icon="😷",
+            )  # fmt: skip
+            st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon="🔔")
+            return
+
 
 head, switch = st.columns([5, 1], vertical_alignment="center")
 age_h = data_age_hours(metadata()["refreshed_at_utc"])
@@ -113,6 +140,7 @@ specs = [
     ("health", health.render, "🩺", False, "all"),
     ("compare", compare.render, "📈", False, "all"),
     ("fires", fires.render, "🔥", False, "all"),
+    ("notify", notify.render, "🔔", False, "all"),
     ("words", words.render, "📖", False, "all"),
     ("forecasts", forecasts.render, "🔮", False, "expert"),
     ("reliability", reliability.render, "✅", False, "expert"),
@@ -131,6 +159,7 @@ page = st.navigation(sections, position="top")
 with st.container(horizontal=True, key="mobile_nav"):
     for p in sections[t("section_all")]:
         st.page_link(p, label=p.title, icon=p.icon)
+smog_banner()
 if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
     st.warning(t("stale", hours=f"{age_h:.0f}"), icon="⏳")
 mark_loaded(Path(__file__).parent)

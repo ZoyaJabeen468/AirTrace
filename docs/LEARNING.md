@@ -1125,3 +1125,36 @@ Skill = how much smaller the average miss is than "tomorrow = today" (higher is 
 3. *Why bootstrap over days, not rows?* Forecasts for different cities on the same day share weather, so
    rows aren't independent; resampling days keeps that correlation.
 
+## Fix 6: Daily smog alerts (without Telegram)
+
+**In one sentence:** after every pipeline run, AirTrace decides per city whether today or tomorrow will
+be Unhealthy or worse and tells people where they already are: a phone notification, a banner on the
+site and a public feed, in Urdu and English.
+
+### How it works
+
+| Step | Pipeline task | What happens |
+|---|---|---|
+| Decide | `build_alerts` (after `export_open_data`) | Today and tomorrow per city: our forecast (average of the two models), else CAMS corrected with the city's last 7 days (marked "computer estimate"). Alert at PM2.5 ≥ 55.5 (EPA "Unhealthy") |
+| Remember | (same) | Reads last run's public `alerts_daily.json`: each city and day is announced **once**, again **only if it gets worse**. Morning run: today + tomorrow; after 6 pm Pakistan time: tomorrow only |
+| Publish | `publish_open_data` | `alerts_daily.json` (30-day history + outlook) and `alerts.xml` (RSS) go out with the dataset |
+| Send | `send_alerts` (only after publishing worked) | One ntfy notification per city topic (`airtrace-pk-lahore` ...) and one summary to `airtrace-pk` |
+
+### Why these choices
+
+| Choice | Reason |
+|---|---|
+| **ntfy** instead of Telegram/WhatsApp/SMS | Free, open source, no account for us or the reader, one HTTP request to send. WhatsApp and SMS cost money per message |
+| **Send after publish** | The published history is the memory. If publishing fails, nothing is sent, so the next run can't announce the same thing twice (no "exactly-once" infrastructure needed) |
+| **Once per city and day; repeat only if worse** | Alert fatigue: people mute a channel that repeats itself |
+| **Mark estimates** | 9 cities have no forecast of our own; their message says it is a computer estimate |
+
+### Interview questions
+
+1. *How do you avoid duplicate alerts without a database?* The published feed is the state: read the
+   last version, compare per (city, day, level), write the new version, send only after the write succeeded.
+2. *What happens if sending fails?* The alert is already in the history, so it isn't retried: at-most-once
+   delivery, on purpose, because a late or repeated smog alert is worse than a missed one, and the
+   site banner and feed still show it.
+3. *Why per-city topics?* People only care about their own city; one national topic gives a daily summary.
+
