@@ -1158,3 +1158,54 @@ site and a public feed, in Urdu and English.
    site banner and feed still show it.
 3. *Why per-city topics?* People only care about their own city; one national topic gives a daily summary.
 
+
+## P0-1: Securing the public alerts
+
+**In one sentence:** free ntfy topics let anyone post, and the fix that blocks strangers costs
+money, so AirTrace makes every real alert **checkable** instead, and is ready for real access
+control the day it is approved.
+
+### Terms
+
+| Term | Plain meaning |
+|---|---|
+| **Authentication** | Proving who you are (a token, a password) |
+| **Authorization** | What you are then allowed to do (read a topic, write to it) |
+| **Spoofing** | Sending a message that pretends to come from someone else |
+| **Fail closed** | When something is wrong (no token), do nothing rather than carry on unsafely |
+| **Bearer token** | A secret sent in the `Authorization` header; whoever holds it is let in, like a ticket |
+| **Source of truth** | The one place whose copy counts when copies disagree: here the write-protected `alerts_daily.json` |
+| **Prevention vs detection** | Stopping the bad action vs making it easy to spot. Without a paid plan we can only do detection |
+
+### What was found
+
+* Publishing to an unreserved ntfy.sh topic with no credentials returned **200**; with a wrong
+  token, **401**. Tested on a throwaway topic, never on ours.
+* ntfy.sh's own plan list: the free plan has **0 reserved topics**; protected topics start at
+  $6/month for 3. AirTrace has 21 topics.
+* A second leak was found on the way: a Telegram error was logged with the exception text, which
+  contains the request URL, which contains the bot token. Now only the error type is logged.
+
+### What was built
+
+| Piece | Why |
+|---|---|
+| Alert codes (`LHE-2612200815`) + "Is this alert real?" on the site | Turns "trust the channel" into "trust the site", whose data only the pipeline can write (anonymous write test: 401) |
+| `NTFY_TOKEN` / `NTFY_URL` / `NTFY_REQUIRE_AUTH` | Real authorization the moment topics are reserved or self-hosted; https only; refuse to send without a token when required |
+| 401/403 fails the run | A rejected credential, or someone reserving our topic name, is a security event, so it must be seen |
+| Errors logged as topic + status only | Secrets can hide in URLs and exception messages |
+| Sent-ledger | A retried task doesn't send the same message twice |
+| Test that scans tracked files for token patterns | Catches a committed secret in CI |
+
+### Interview questions
+
+1. *Is a secret topic name enough?* No. It's a password that is shared with every subscriber and
+   printed on the website. Real protection needs write permission tied to a credential.
+2. *You couldn't block fake messages. What did you do?* I was honest about it (detection, not
+   prevention), moved trust to a write-protected source of truth, made each message carry a code
+   that can be checked there, and built the authenticated path so turning it on is a config change.
+3. *How do you keep tokens out of logs?* Never log request URLs, headers or raw exception text from
+   HTTP clients; raise your own error with only safe fields; and test it by asserting the token is
+   absent from captured logs.
+4. *How do retries interact with deduplication?* Across runs the published feed prevents repeats.
+   Within a run, a small ledger of delivered messages lets a retry send only what failed.

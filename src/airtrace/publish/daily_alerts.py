@@ -19,6 +19,20 @@ which is also how the next run knows what was already sent.
 no account): one topic per city, e.g. airtrace-pk-lahore, plus airtrace-pk for a
 nationwide summary. If TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set, the summary also
 goes to Telegram.
+
+Security (P0-1, docs/SECURITY.md). On ntfy.sh's free tier a topic cannot be reserved, so
+ANYONE can post to these topics; the code cannot change that. What it does instead:
+
+* The official record is alerts_daily.json in the open dataset, which only the pipeline's
+  Hugging Face token can write. Every alert has a short code (e.g. LHE-2612200815) and
+  every message ends with that code and a link to the site's check page, which looks the
+  code up in the official record. A fake message has no code the site knows.
+* Authenticated publishing is built in: NTFY_TOKEN (sent as a Bearer header) for reserved
+  topics or a self-hosted server (NTFY_URL, https only). NTFY_REQUIRE_AUTH=1 refuses to
+  send without a token. A rejected token (HTTP 401/403) publishes nothing and fails the run.
+* Credentials never appear in logs: errors are logged as topic + HTTP status only.
+* A local ledger (data/state/alerts_sent.json) makes a retried run skip messages it
+  already delivered.
 """
 
 from __future__ import annotations
@@ -28,6 +42,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
@@ -45,6 +60,7 @@ PKT = timedelta(hours=5)  # Pakistan has no daylight saving
 SITE = "https://airtrace-pakistan.streamlit.app"
 DEFAULT_OPEN_REPO = "ZoyaJabeen/airtrace-open"
 NTFY = "https://ntfy.sh"
+SUMMARY_CODE = "PK"  # the nationwide summary's code prefix (city codes have 3 letters)
 HISTORY_DAYS = 30
 EVENING_HOUR = 18  # from 6 pm Pakistan time, "today" is over: only tomorrow is announced
 RATIO_DAYS = 7
@@ -86,6 +102,22 @@ def level_of(pm25: float) -> int:
 
 def slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def alert_code(prefix: str, now: datetime) -> str:
+    """Short code people can check on the site: city (or PK) + Pakistan time of the run."""
+    return f"{prefix}-{now + PKT:%y%m%d%H%M}"
+
+
+def verify_url(code: str) -> str:
+    return f"{SITE}/notify?verify={code}"
+
+
+def footer(code: str) -> str:
+    return (
+        f"AirTrace code {code}. Check it is genuine: {verify_url(code)}\n"
+        f"اصلی ہونے کی تصدیق کریں، کوڈ {code}"
+    )
 
 
 def topic(city_name: str | None = None) -> str:
@@ -210,6 +242,7 @@ def build(open_dir: Path, now: datetime, history: list[dict]) -> dict:
         new.append(
             {
                 "id": f"{code}-{run}",
+                "code": alert_code(code, now),
                 "issued_at_utc": run,
                 "city_code": code,
                 "city": name,
@@ -229,6 +262,7 @@ def build(open_dir: Path, now: datetime, history: list[dict]) -> dict:
         "rule": "A city is announced when a day is Unhealthy or worse (PM2.5 >= 55.5), "
         "once per city and day, again only if it gets worse.",
         "new_in_this_run": [a["id"] for a in new],
+        "summary_code": alert_code(SUMMARY_CODE, now),
         "outlook": [
             {
                 "city_code": r.city_code,
@@ -287,56 +321,136 @@ def summary(new: list[dict]) -> tuple[str, str]:
     )
 
 
-def post_ntfy(topic_name: str, title: str, body: str, level: int) -> None:
-    r = requests.post(
-        NTFY,
-        json={
-            "topic": topic_name,
-            "title": title,
-            "message": body,
-            "tags": ["warning"] if level >= 4 else ["mask"],
-            "priority": 4 if level >= 4 else 3,
-            "click": f"{SITE}/city",
-        },
-        timeout=20,
-    )
-    r.raise_for_status()
+@dataclass(frozen=True)
+class NtfyConfig:
+    url: str
+    token: str | None = field(default=None, repr=False)  # never printed
+    require_auth: bool = False
 
 
-def send(open_dir: Path, dry_run: bool) -> int:
+def ntfy_config() -> NtfyConfig:
+    url = os.environ.get("NTFY_URL", "").strip().rstrip("/") or NTFY
+    if not url.startswith("https://"):
+        raise ValueError("NTFY_URL must start with https:// (the token must never travel in clear)")
+    token = os.environ.get("NTFY_TOKEN", "").strip() or None
+    require = os.environ.get("NTFY_REQUIRE_AUTH", "").strip().lower() in {"1", "true", "yes"}
+    return NtfyConfig(url=url, token=token, require_auth=require)
+
+
+class PublishError(Exception):
+    """A message was not delivered. Carries no request details, so no secret can leak."""
+
+    def __init__(self, target: str, kind: str, status: int | None = None):
+        self.target, self.kind, self.status = target, kind, status
+        where = f"HTTP {status}" if status else kind
+        super().__init__(f"{target}: {where}")
+
+
+def post_ntfy(
+    cfg: NtfyConfig, topic_name: str, title: str, body: str, level: int, click: str
+) -> None:
+    headers = {"Authorization": f"Bearer {cfg.token}"} if cfg.token else {}
+    try:
+        r = requests.post(
+            cfg.url,
+            json={
+                "topic": topic_name,
+                "title": title,
+                "message": body,
+                "tags": ["warning"] if level >= 4 else ["mask"],
+                "priority": 4 if level >= 4 else 3,
+                "click": click,
+            },
+            headers=headers,
+            timeout=20,
+        )
+    except requests.RequestException as exc:
+        raise PublishError(topic_name, type(exc).__name__) from None
+    if r.status_code in (401, 403):
+        raise PublishError(topic_name, "auth", r.status_code)
+    if not 200 <= r.status_code < 300:
+        raise PublishError(topic_name, "service", r.status_code)
+
+
+def ledger_path(open_dir: Path) -> Path:
+    return open_dir.parent / "state" / "alerts_sent.json"
+
+
+def load_ledger(path: Path) -> set[str]:
+    try:
+        return set(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
+def save_ledger(path: Path, done: set[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(sorted(done)[-5000:]), encoding="utf-8")
+
+
+def send(open_dir: Path, dry_run: bool, ledger: Path | None = None) -> int:
     feed = json.loads((open_dir / "alerts_daily.json").read_text(encoding="utf-8"))
     new_ids = set(feed["new_in_this_run"])
     new = [a for a in feed["alerts"] if a["id"] in new_ids]
     if not new:
         log.info("No new alerts in this run")
         return 0
+    cfg = ntfy_config()
+    if cfg.require_auth and not cfg.token and not dry_run:
+        log.error("NTFY_REQUIRE_AUTH is set but NTFY_TOKEN is empty: nothing was sent")
+        return 1
+    log.info("Publishing to %s (%s)", cfg.url, "authenticated" if cfg.token else "anonymous")
     messages = [
-        (a["topic"], a["title"], f"{a['message_en']}\n\n{a['message_ur']}", a["level"]) for a in new
-    ]
+        (a["code"], a["topic"], a["title"],
+         f"{a['message_en']}\n\n{a['message_ur']}\n\n{footer(a['code'])}", a["level"])
+        for a in new
+    ]  # fmt: skip
     en, ur = summary(new)
     top = max(a["level"] for a in new)
-    messages.append((topic(), "AirTrace: smog alert", f"{en}\n\n{ur}\n\n{SITE}", top))
-    failed = 0
-    for t, title, body, level in messages:
+    pk = feed["summary_code"]
+    messages.append((pk, topic(), "AirTrace: smog alert", f"{en}\n\n{ur}\n\n{footer(pk)}", top))
+    ledger = ledger or ledger_path(open_dir)
+    done = load_ledger(ledger)
+    failed = auth_failed = 0
+    for code, t, title, body, level in messages:
+        key = f"{code}|ntfy|{t}"
         if dry_run:
             log.info("DRY-RUN %s | %s\n%s", t, title, body)
             continue
+        if key in done:
+            log.info("Already sent %s to %s: skipped", code, t)
+            continue
         try:
-            post_ntfy(t, title, body, level)
-            log.info("Sent to ntfy topic %s", t)
-        except requests.RequestException as exc:
+            post_ntfy(cfg, t, title, body, level, verify_url(code))
+            done.add(key)
+            log.info("Sent %s to ntfy topic %s", code, t)
+        except PublishError as exc:
             failed += 1
-            log.error("ntfy refused %s: %s", t, exc)
+            if exc.kind == "auth":
+                auth_failed += 1
+                log.error(
+                    "ntfy rejected %s (HTTP %s): the token is wrong, or the topic is reserved "
+                    "by another account. Nothing was published.", t, exc.status,
+                )  # fmt: skip
+            else:
+                log.error("ntfy did not deliver %s (%s)", t, exc)
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if token and chat and not dry_run:
+    key = f"{pk}|telegram"
+    if token and chat and not dry_run and key not in done:
         from airtrace.streaming.alert_bot import send_telegram
 
         try:
-            send_telegram(token, chat, f"{en}\n\n{ur}\n\n{SITE}")
+            send_telegram(token, chat, f"{en}\n\n{ur}\n\n{footer(pk)}")
+            done.add(key)
         except (requests.RequestException, RuntimeError) as exc:
             failed += 1
-            log.error("Telegram: %s", exc)
+            # the request URL contains the bot token: log only the kind of error
+            log.error("Telegram did not deliver the summary (%s)", type(exc).__name__)
+    if not dry_run:
+        save_ledger(ledger, done)
+    if auth_failed:
+        return 1  # a rejected credential is a security event: fail the run so it is seen
     return 1 if failed == len(messages) else 0  # partial delivery is not a failed run
 
 

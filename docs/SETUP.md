@@ -96,6 +96,14 @@ and measures latency, but sends nothing. To receive real alerts:
    Each command asks you to paste the value; it isn't shown or saved in history.
 5. Run **Actions → Streaming (Kafka + Spark) → Run workflow**. Alerts arrive in the channel.
 
+## 6b. Protected alert publishing (optional, needs approval: paid ntfy plan)
+
+Free ntfy topics accept messages from anyone, so every alert carries a code the site can
+check. To block strangers completely, the topics must be reserved on a paid ntfy plan
+(or a self-hosted ntfy server). The steps, settings (`NTFY_TOKEN`, `NTFY_URL`,
+`NTFY_REQUIRE_AUTH`) and the check that it worked are in [SECURITY.md](SECURITY.md).
+Without them, nothing changes: alerts are published anonymously as before.
+
 ## 7. Publish the open dataset and the dashboard (Module 9, about 10 minutes)
 
 Until you do this, the pipeline still builds the open dataset every run (`data/open/`),

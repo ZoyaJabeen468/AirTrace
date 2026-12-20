@@ -163,7 +163,8 @@ CHANGELOG = [
         "2026-12-20",
         "New `alerts_daily.json` and `alerts.xml`: daily smog alerts in English and Urdu "
         "(see Smog alerts). `forecasts_latest` has a new model, `combined` (average of LightGBM "
-        "and the LSTM), the forecast the website shows.",
+        "and the LSTM), the forecast the website shows. Later the same day: every alert has a "
+        "`code` and the file a `summary_code`, so people can check a message is genuine.",
     ),
     (
         "2026-12-16",
@@ -318,7 +319,9 @@ def dataset_card(meta: dict, docs: dict[str, dict], sensors=None) -> str:
         "with a message in English and Urdu. The same alerts go out as free phone "
         "notifications through [ntfy](https://ntfy.sh): subscribe to `airtrace-pk` "
         "(all cities) or a city topic such as `airtrace-pk-lahore`. "
-        "A student project, not an official warning.",
+        "Free ntfy topics accept posts from anyone, so every real alert carries a `code` "
+        '(e.g. `LHE-2612200815`); check it on the site\'s "Get alerts" page, which looks it '
+        "up in this file. A student project, not an official warning.",
     ]
     parts += ["", "## Changes", ""]
     parts += [f"- **{day}:** {text}" for day, text in CHANGELOG]

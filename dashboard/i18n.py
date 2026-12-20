@@ -269,12 +269,36 @@ STR: dict[str, tuple[str, str]] = {
         "نیوز ریڈر یا ایپ بنانے والے؟ یہی الرٹ RSS فیڈ کے طور پر: {url}",
     ),
     "notify_note": (
-        "ntfy is a free, open-source notification service (ntfy.sh). Topics are public: anyone "
-        "who knows the name can read them, which is fine for public air alerts. A student "
-        "project, not an official warning.",
-        "ntfy ایک مفت، اوپن سورس اطلاعاتی سروس ہے (ntfy.sh)۔ موضوعات عوامی ہیں: نام جاننے والا کوئی "
-        "بھی انہیں پڑھ سکتا ہے، جو عوامی ہوا کے الرٹ کے لیے ٹھیک ہے۔ طالب علم کا منصوبہ، سرکاری "
-        "انتباہ نہیں۔",
+        "ntfy is a free, open-source notification service (ntfy.sh). Its free topics are open: "
+        "anyone who knows the name can read them, and anyone can also post to them. So every "
+        "real AirTrace alert ends with a code and a link to this page, where you can check "
+        "it. AirTrace never asks for money, personal details or app installs. A student "
+        "project, not an official government warning.",
+        "ntfy ایک مفت، اوپن سورس اطلاعاتی سروس ہے (ntfy.sh)۔ اس کے مفت موضوعات کھلے ہیں: نام "
+        "جاننے والا کوئی بھی انہیں پڑھ سکتا ہے اور ان پر پیغام بھی بھیج سکتا ہے۔ اس لیے AirTrace کے "
+        "ہر اصلی الرٹ کے آخر میں ایک کوڈ اور اس صفحے کا لنک ہوتا ہے جہاں آپ اس کی تصدیق کر سکتے ہیں۔ "
+        "AirTrace کبھی پیسے، ذاتی معلومات یا کوئی ایپ انسٹال کرنے کا نہیں کہتا۔ طالب علم کا منصوبہ، "
+        "سرکاری انتباہ نہیں۔",
+    ),
+    "verify_title": ("Is this alert real?", "کیا یہ الرٹ اصلی ہے؟"),
+    "verify_intro": (
+        "Every real AirTrace alert ends with a code such as LHE-2612200815. Type it here, or "
+        "tap the link in the message.",
+        "AirTrace کے ہر اصلی الرٹ کے آخر میں LHE-2612200815 جیسا کوڈ ہوتا ہے۔ اسے یہاں لکھیں، یا "
+        "پیغام میں دیا گیا لنک دبائیں۔",
+    ),
+    "verify_input": ("Alert code", "الرٹ کوڈ"),
+    "verify_ok": (
+        "Genuine: AirTrace sent this alert. Below is the official text; if your message "
+        "says something different, it was changed.",
+        "اصلی: یہ الرٹ AirTrace نے بھیجا۔ نیچے اصل متن ہے؛ اگر آپ کا پیغام اس سے مختلف ہے تو "
+        "اسے بدلا گیا ہے۔",
+    ),
+    "verify_none": (
+        "AirTrace has not sent an alert with this code in the last 30 days. Treat the message "
+        "as fake and do not follow its links.",
+        "AirTrace نے پچھلے 30 دنوں میں اس کوڈ کے ساتھ کوئی الرٹ نہیں بھیجا۔ اس پیغام کو جعلی سمجھیں "
+        "اور اس کے لنک نہ کھولیں۔",
     ),
     "banner": (
         "**Smog alert:** unhealthy air expected {when} in **{n} of {m} cities**, worst in {worst}.",
