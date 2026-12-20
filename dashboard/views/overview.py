@@ -4,11 +4,21 @@ from __future__ import annotations
 
 import nav
 import pandas as pd
+import provenance as pv
 import pydeck as pdk
 import streamlit as st
 from loader import table
 from style import CATEGORIES, color_rgb
-from ui import cat_name, city_names, day_label, is_phone, latest_day, source_label, t
+from ui import (
+    cat_name,
+    city_names,
+    day_label,
+    is_phone,
+    latest_day,
+    prov_label,
+    source_label,
+    t,
+)
 
 
 def render() -> None:
@@ -26,15 +36,48 @@ def render() -> None:
     today["source"] = today["pm25_best_source"].map(source_label)
     today["category"] = today["pm25_best_mean"].map(cat_name)
     today["color"] = today["pm25_best_mean"].map(color_rgb)
+    # P0-2: estimates are drawn as empty rings, never like a measurement
+    pairs = zip(today["pm25_provenance"], today["color"], strict=True)
+    styles = [pv.map_style(k, c) for k, c in pairs]
+    today["fill"] = [f for f, _, _ in styles]
+    today["line"] = [ln for _, ln, _ in styles]
+    today["line_w"] = [w for _, _, w in styles]
+    today["data"] = today["pm25_provenance"].map(prov_label)
+    # short form for the ranking table (the full words are in the map tooltip)
+    today["data_short"] = today["pm25_provenance"].map(
+        lambda k: t("cov_" + ("sensor" if pv.is_sensor(k) else k))
+    )
     today["radius"] = 12000 + today["pm25_best_mean"].clip(upper=300) * 250
+    # outline in metres like the radius (a ring about 1/8 of it; estimates thicker)
+    today["line_m"] = today["radius"] * today["line_w"] / 16
     today["pm_txt"] = today["pm25_best_mean"].round(0).astype("Int64").astype(str)
 
     st.markdown(t("pm_intro"))
-    worst = today.sort_values("pm25_best_mean", ascending=False).iloc[0]
+    cov = pv.coverage(today)
+    st.markdown(
+        t(
+            "coverage_line",
+            day=day_label(latest),
+            s=cov["sensor"],
+            m=cov["total"],
+            x=cov["mixed"],
+            e=cov["estimated"],
+        )
+    )
+    ranked = pv.ranking(today)
+    measured = pv.ranking(today, sensor_only=True)
     unhealthy = int((today["pm25_best_mean"] >= CATEGORIES[3][2]).sum())
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(t("day_shown"), day_label(latest))
-    k2.metric(f"{t('most_polluted')} · {worst['pm25_best_mean']:.0f} µg/m³", worst["name"])
+    if len(measured):  # the headline "worst" only from cities that were really measured
+        worst = measured.iloc[0]
+        k2.metric(f"{t('worst_sensor')} · {worst['pm25_best_mean']:.0f} µg/m³", worst["name"])
+    else:
+        worst = ranked.iloc[0]
+        k2.metric(
+            f"{t('most_polluted')} · {worst['pm25_best_mean']:.0f} µg/m³",
+            f"{worst['name']} {pv.SYMBOL[worst['pm25_provenance']]}",
+        )
     k3.metric(t("unhealthy_cities"), t("n_of_m", n=unhealthy, m=len(today)))
     k4.metric(
         t("who_vs"),
@@ -56,28 +99,50 @@ def render() -> None:
                         "ScatterplotLayer",
                         today,
                         get_position=["lon", "lat"],
-                        get_fill_color="color",
+                        get_fill_color="fill",
                         get_radius="radius",
-                        opacity=0.85,
+                        opacity=0.9,
                         stroked=True,
-                        get_line_color=[255, 255, 255],
-                        line_width_min_pixels=2,
+                        get_line_color="line",
+                        get_line_width="line_m",
+                        line_width_min_pixels=1.5,
                         radius_min_pixels=6,
                         pickable=True,
                     )
                 ],
-                tooltip={"html": "<b>{name}</b><br/>PM2.5 {pm_txt} µg/m³<br/>{category}"},
+                tooltip={
+                    "html": "<b>{name}</b><br/>PM2.5 {pm_txt} µg/m³<br/>{category}<br/>{data}"
+                },
             ),
             height=380 if phone else 470,
         )
         st.caption(t("map_caption"))
+        if 0 < len(measured) < len(ranked):
+            top = ranked.iloc[0]
+            if not pv.is_sensor(top["pm25_provenance"]) and top["name"] != worst["name"]:
+                st.caption(
+                    t("worst_estimate_note", city=top["name"], pm=f"{top['pm25_best_mean']:.0f}")
+                )
     with right:
         st.subheader(t("ranking"))
-        rank = today.sort_values("pm25_best_mean", ascending=False).reset_index(drop=True)
+        show = st.radio(
+            t("rank_show"),
+            ["all", "sensor"],
+            format_func=lambda k: t("rank_all" if k == "all" else "rank_sensor"),
+            horizontal=True,
+            key="rank_filter",
+        )
+        rank = pv.ranking(today, sensor_only=show == "sensor")
+        if rank.empty:
+            st.info(t("rank_none"))
+            return
         province = "province"
-        cols = ["name", "pm25_best_mean", "category"]
-        if not phone:  # phones get the three columns that matter
-            cols = ["name", "pm25_best_mean", "category", "source", "pm25_7d", "pm25_mean"]
+        # the data column is kept on phones too: an estimate must never pass for a measurement
+        cols = ["name", "pm25_best_mean", "category", "data_short"]
+        if not phone:
+            cols = [
+                "name", "pm25_best_mean", "category", "data_short", "source", "pm25_7d", "pm25_mean"
+            ]  # fmt: skip
         view = rank[cols]
         event = st.dataframe(
             view,
@@ -93,6 +158,7 @@ def render() -> None:
                 "source": t("source"),
                 "pm25_mean": st.column_config.NumberColumn(t("cams_model"), format="%.0f"),
                 "category": t("category"),
+                "data_short": st.column_config.TextColumn(t("data_col"), width="medium"),
                 "pm25_7d": st.column_config.NumberColumn(t("avg_7d"), format="%.0f"),
             },
         )

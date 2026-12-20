@@ -27,8 +27,14 @@ best as (
         local_date,
         avg(pm25_best) as pm25_best_mean,
         max(pm25_best) as pm25_best_max,
-        cast(sum(case when pm25_best_source in ('reference', 'sensors') then 1 else 0 end)
-            as {{ dbt.type_int() }}) as hours_ground,
+        cast(sum(case when pm25_best_source in ('reference', 'sensors', 'sensors_limited')
+            then 1 else 0 end) as {{ dbt.type_int() }}) as hours_ground,
+        cast(sum(case when pm25_best_source = 'sensors_limited' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_sensors_limited,
+        cast(sum(case when pm25_provenance = 'calibrated' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_calibrated,
+        cast(sum(case when pm25_provenance = 'estimated' then 1 else 0 end)
+            as {{ dbt.type_int() }}) as hours_estimated,
         cast(sum(case when pm25_best_source = 'reference' then 1 else 0 end)
             as {{ dbt.type_int() }}) as hours_reference,
         cast(sum(case when pm25_best_source = 'cams_city' then 1 else 0 end)
@@ -88,7 +94,23 @@ select
             then 'mixed'
         else 'cams'
     end as pm25_best_source,
-    coalesce(b.hours_ground, 0) as hours_ground
+    coalesce(b.hours_ground, 0) as hours_ground,
+    -- P0-2: what kind of number the day is. "measured"/"calibrated" only when at least 75 %
+    -- of the day's hours come from sensors, so one sensor reporting for an hour or two can't
+    -- make an estimated day look measured; "mixed" in between; "estimated" with no sensor hour.
+    case
+        when b.hours_best is null or b.hours_best = 0 then 'unavailable'
+        when b.hours_ground * 4 >= b.hours_best * 3
+            then case when b.hours_calibrated * 2 >= b.hours_ground then 'calibrated' else 'measured' end
+        when b.hours_ground = 0 then 'estimated'
+        else 'mixed'
+    end as pm25_provenance,
+    case when b.hours_best > 0 then b.hours_ground / cast(b.hours_best as {{ dbt.type_float() }}) end
+        as sensor_share,
+    coalesce(b.hours_sensors_limited, 0) as hours_sensors_limited,
+    coalesce(b.hours_calibrated, 0) as hours_calibrated,
+    coalesce(b.hours_estimated, 0) as hours_estimated,
+    coalesce(b.hours_best, 0) / 24.0 as completeness
 from air as a
 left join {{ ref('int_fires_city_daily') }} as f
     on f.city_code = a.city_code

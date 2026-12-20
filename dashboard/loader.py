@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import provenance
 import requests
 import streamlit as st
 
@@ -57,7 +58,20 @@ def _table(name: str, data_version: str) -> pd.DataFrame:
         # data published before Fix 1: fall back to the raw model value
         df["pm25_best_mean"] = df["pm25_mean"]
         df["pm25_best_source"] = "cams"
+    if name == "city_daily":
+        df = provenance.ensure_provenance(df)  # P0-2 (older exports: derived from the source)
     return df
+
+
+def city_status() -> pd.DataFrame | None:
+    """P0-2: per-city sensor counts and coverage (None for data published before it)."""
+    if not has("city_status"):
+        return None
+    df = table("city_status")
+    for col in ("as_of_utc", "last_sensor_reading_utc", "last_value_utc", "last_sensor_value_utc"):
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
+    return df.set_index("city_code")
 
 
 @st.cache_data(ttl=300)

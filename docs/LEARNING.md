@@ -1209,3 +1209,50 @@ control the day it is approved.
    absent from captured logs.
 4. *How do retries interact with deduplication?* Across runs the published feed prevents repeats.
    Within a run, a small ledger of delivered messages lets a retry send only what failed.
+
+## P0-2: Saying what each number is
+
+**In one sentence:** a number from a sensor and a number from a computer model looked the same on
+the site, so every value now carries a label (measured, calibrated, partly estimated, computer
+estimate, no data) and the age of its newest real reading.
+
+### Terms
+
+| Term | Plain meaning |
+|---|---|
+| **Data provenance** | Where a value came from and what was done to it on the way |
+| **Lineage** | The chain of tables a value passed through (Bronze → Silver → Gold) |
+| **Reference-grade** | An accurate, certified instrument (official monitor). Calibrated low-cost sensors are *not* this |
+| **Calibration** | Correcting a sensor brand's known error using times it stood next to a reference monitor |
+| **Coverage / completeness** | Share of hours that have a value at all; share of those that came from sensors |
+| **Freshness** | Age of the newest *observation*, not of the page or the pipeline run |
+| **Leave-one-out test** | Hide one part of the data, predict it from the rest, measure the error. Here: hide sensors, compare 1 sensor with the median of the others |
+| **Silent imputation** | Filling a missing value without saying so (e.g. drawing a line across a missing day). Banned here: gaps stay gaps |
+| **dbt unit test** | A test of one model's SQL on a few hand-written input rows with the expected output, run before the model is built |
+
+### What was found and changed
+
+* Abbottabad showed the model almost all the time while 1–2 real sensors were reporting: the
+  3-sensor rule meant "robust truth", and it was being used for display as well.
+* The rule was **tested, not just lowered**: one sensor 14.4 µg/m³ off, the adjusted model
+  23.7–27.2. So the *display* uses 1–2 sensors (named `sensors_limited`), while the *truth used
+  for judging* forecasts and scores keeps 3+. Two jobs, two rules.
+* New `fct_city_status`: sensors active / reporting, newest reading, 7-day sensor share.
+* Dashboard: labels everywhere, empty map rings for estimates, a "sensor-measured only" ranking,
+  one dot per day in charts with gaps for missing days, a warning box on estimated city pages.
+
+### Interview questions
+
+1. **Why keep a 3-sensor rule for training truth but allow 1 sensor for display?** Display asks
+   "what is the best value we have?"; training and scoring ask "what can we treat as truth?".
+   One noisy device is fine for the first (it still beats the model), not for the second.
+2. **How did you test that one sensor is good enough?** Leave-one-out on city-hours with 5+
+   sensors: compare one sensor, two, and the model with the median of the remaining sensors.
+3. **Why not reject single readings far from the model?** Because the model is the worse source:
+   such a gate rejected readings that were still closer to the truth than the model.
+4. **Why measure freshness from the observation time?** A pipeline can run on time and still
+   publish old data (a sensor stops). Users care how old the air reading is.
+5. **How do you avoid misleading charts?** No interpolation over missing days, a mark per day
+   showing its source, dashed lines for estimated cities, and the label next to every number.
+6. **How did you keep older data and consumers working?** New columns only (nothing renamed),
+   a fallback that derives the label from the old source column, a changelog entry.

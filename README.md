@@ -17,7 +17,7 @@ bilingual dashboard.
 
 | Analytic | What it does |
 |---|---|
-| **Best-estimate PM2.5** | Low-cost sensors calibrated per brand against reference monitors (error −32 % to −38 % on held-out data); the CAMS model adjusted to sensor data where there are none (−21 % in a leave-one-city-out test). Every value says where it came from. [Method and results](docs/CALIBRATION.md) |
+| **Best-estimate PM2.5** | Low-cost sensors calibrated per brand against reference monitors (error −32 % to −38 % on held-out data); the CAMS model adjusted to sensor data where there are none (−21 % in a leave-one-city-out test). Every value says what it is (● sensor measured, ● calibrated, ◐ partly estimated, ○ computer estimate) and how fresh its newest sensor reading is; cities with only 1–2 sensors now show those sensors (tested: still about twice as close as the estimate). [Method and results](docs/CALIBRATION.md), [labels and limits](docs/DATA_QUALITY.md) |
 | **Source reliability score** | Monthly 0–100 score per sensor and model: completeness, validity (stuck / outlier checks) and agreement with the best ground truth |
 | **Upwind smoke risk** | Satellite fires upwind of each city in the last 48 h, weighted by fire power and distance. A warning sign, not proof of cause: it adds only a small signal beyond today's pollution (stated on the site with the numbers) |
 | **Forecast scorecard** | LightGBM, LSTM and their average (the published forecast) for the next 2 days, walk-forward backtested against CAMS and "tomorrow = today": the average beats "tomorrow = today" by 10.5% (next day) and 13.5% (day after) |
@@ -31,7 +31,7 @@ bilingual dashboard.
 | Ingestion | Python (Open-Meteo / CAMS, ERA5, OpenAQ, NASA FIRMS) |
 | Data lake (Bronze / Silver) | Parquet on Hugging Face Hub (private) |
 | Processing | Apache Spark (PySpark) |
-| Warehouse (Gold) | dbt on BigQuery (sandbox) and DuckDB; 97 data tests |
+| Warehouse (Gold) | dbt on BigQuery (sandbox) and DuckDB; 111 data tests + 3 unit tests |
 | Orchestration | Apache Airflow DAG, run twice a day on GitHub Actions, with retries and run records |
 | Forecasting | LightGBM, PyTorch LSTM |
 | Streaming + alerts | Apache Kafka, Spark Structured Streaming, Telegram bot |

@@ -3,16 +3,60 @@
 from __future__ import annotations
 
 import altair as alt
+import pandas as pd
 import streamlit as st
-from loader import table
+from loader import city_status, table
 from style import chart_theme
-from ui import city_names, ltr, month_label, t
+from ui import city_names, fresh_label, ltr, month_label, pkt, t
+
+
+def coverage_table(names: dict[str, str]) -> None:
+    """P0-2: per city, how much of the last 7 days came from sensors, and how fresh."""
+    status = city_status()
+    if status is None:
+        return
+    st.subheader(t("cov_title"))
+    st.caption(t("cov_caption"))
+    now = pd.Timestamp.now(tz="UTC")
+    rows = pd.DataFrame(
+        {
+            "city": [names.get(c, c) for c in status.index],
+            "kind": [
+                t("cov_" + (k if isinstance(k, str) else "unavailable"))
+                for k in status["coverage_7d"]
+            ],
+            "measured": (status["measured_share_7d"].fillna(0) * 100).round(0).to_numpy(),
+            "calibrated": (status["calibrated_share_7d"].fillna(0) * 100).round(0).to_numpy(),
+            "reporting": status["sensors_reporting_24h"].to_numpy(),
+            "active": status["sensors_active_7d"].to_numpy(),
+            "last": [
+                "–" if pd.isna(v) else f"{pkt(v)} · {fresh_label(v, now)}"
+                for v in status["last_sensor_reading_utc"]
+            ],
+        }
+    ).sort_values("measured", ascending=False)
+    st.dataframe(
+        rows,
+        hide_index=True,
+        column_config={
+            "city": t("city"),
+            "kind": t("data_col"),
+            "measured": st.column_config.ProgressColumn(
+                t("cov_measured"), min_value=0, max_value=100, format="%d%%"
+            ),
+            "calibrated": st.column_config.NumberColumn(t("cov_calibrated"), format="%d%%"),
+            "reporting": t("sensors_reporting"),
+            "active": t("cov_active"),
+            "last": t("cov_last"),
+        },
+    )
 
 
 def render() -> None:
     st.info(t("expert_note"), icon="ℹ️")
     cities = table("cities")
     names = city_names(cities)
+    coverage_table(names)
     relia = table("source_reliability")
     scored = relia[relia["reliability_score"].notna()]
     last_month = scored["month"].max()

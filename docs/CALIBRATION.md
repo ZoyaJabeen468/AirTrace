@@ -21,6 +21,14 @@ Final coefficients (refitted on all paired hours), µg/m³ and % RH:
 | Hawanama | no change (calibration did not beat the raw readings) |
 
 **Limits.** The fits come from the cities and years where reference monitors existed (mainly Islamabad, Lahore, Karachi) and are applied to every city. Humidity is the city's modelled RH, not the sensor's own. Reference monitors stopped in Feb 2026, so the calibration cannot be re-checked until they return.
+## Cities with only 1 or 2 sensors (P0-2)
+
+Values from 3+ sensors are a median, robust to one faulty device. Since P0-2 the displayed value
+also uses 1–2 sensors (`sensors_limited`) before falling back to the model: in a leave-one-out
+test on 133,462 city-hours, one sensor was off by 14.4 µg/m³ against the other sensors, the
+adjusted model by 23.7–27.2. The 3-sensor consensus is still the truth used for the tests on this
+page, the forecasts and the reliability scores. Details: [DATA_QUALITY.md](DATA_QUALITY.md).
+
 ## Part 2: adjusting the CAMS model where there are no sensors
 
 CAMS reads well below the ground in Pakistan's smog. Cities without sensors get CAMS × the ratio (sum of ground truth ÷ sum of CAMS) over the last 30 days in all other cities. Test: hide each sensor city's own data, adjust its CAMS with the other cities' ratio, and compare with its real daily truth.

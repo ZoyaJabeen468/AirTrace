@@ -1,0 +1,141 @@
+# P0-2 unit tests: tiny hand-made inputs, checked on every `dbt build` (DuckDB and BigQuery).
+unit_tests:
+  - name: city_hourly_provenance_tiers
+    description: >
+      Each hour takes the first available source and is labelled by what it is. Abbottabad
+      regression: 1 or 2 sensors reporting must give a sensor value, not the national estimate.
+    model: fct_city_hourly
+    given:
+      - input: ref('int_city_hourly')
+        format: csv
+        rows: |
+          city_code,ts_utc,local_date,pm25
+          ABT,2026-12-01 01:00:00,2026-12-01,20
+          ABT,2026-12-01 02:00:00,2026-12-01,20
+          ISB,2026-12-01 01:00:00,2026-12-01,30
+          LHE,2026-12-01 01:00:00,2026-12-01,30
+          SGD,2026-12-01 01:00:00,2026-12-01,30
+          SGD,2026-12-01 02:00:00,2026-12-01,
+      - input: ref('fct_source_comparison_hourly')
+        format: csv
+        rows: |
+          city_code,ts_utc,lowcost_median_pm25,lowcost_sensors,lowcost_calibrated_sensors,reference_monitors,best_truth_pm25,truth_source
+          ABT,2026-12-01 01:00:00,40,1,0,0,,none
+          ABT,2026-12-01 02:00:00,60,2,1,0,,none
+          ISB,2026-12-01 01:00:00,80,4,0,0,80,lowcost_consensus
+      - input: ref('int_cams_ratio_daily')
+        format: csv
+        rows: |
+          city_code,local_date,city_ratio,national_ratio
+          ABT,2026-12-01,,1.5
+          ISB,2026-12-01,2,1.5
+          LHE,2026-12-01,2,1.5
+          SGD,2026-12-01,,1.5
+    expect:
+      format: csv
+      rows: |
+        city_code,ts_utc,pm25_best,pm25_best_source,pm25_provenance,sensors_used,sensors_calibrated
+        ABT,2026-12-01 01:00:00,40,sensors_limited,measured,1,0
+        ABT,2026-12-01 02:00:00,60,sensors_limited,calibrated,2,1
+        ISB,2026-12-01 01:00:00,80,sensors,measured,4,0
+        LHE,2026-12-01 01:00:00,60,cams_city,estimated,0,0
+        SGD,2026-12-01 01:00:00,45,cams_national,estimated,0,0
+        SGD,2026-12-01 02:00:00,,,unavailable,0,0
+
+  - name: city_daily_provenance_needs_75_percent_sensor_hours
+    description: >
+      A day is measured only when 75 %+ of its hours came from sensors; a couple of sensor
+      hours in an estimated day make it mixed, never measured.
+    model: fct_city_daily
+    given:
+      - input: ref('int_city_hourly')
+        format: csv
+        rows: |
+          city_code,local_date,pm25
+          AAA,2026-12-01,10
+          BBB,2026-12-01,10
+          CCC,2026-12-01,10
+          DDD,2026-12-01,10
+          EEE,2026-12-01,10
+          FFF,2026-12-01,
+      - input: ref('fct_city_hourly')
+        format: csv
+        rows: |
+          city_code,local_date,pm25_best,pm25_best_source,pm25_provenance
+          AAA,2026-12-01,10,sensors,measured
+          AAA,2026-12-01,10,sensors,measured
+          AAA,2026-12-01,10,sensors_limited,measured
+          AAA,2026-12-01,10,cams_city,estimated
+          BBB,2026-12-01,10,sensors_limited,measured
+          BBB,2026-12-01,10,cams_national,estimated
+          BBB,2026-12-01,10,cams_national,estimated
+          BBB,2026-12-01,10,cams_national,estimated
+          CCC,2026-12-01,10,sensors,calibrated
+          CCC,2026-12-01,10,sensors,calibrated
+          DDD,2026-12-01,10,cams_national,estimated
+          EEE,2026-12-01,10,sensors,measured
+          EEE,2026-12-01,10,sensors,measured
+          EEE,2026-12-01,10,cams_city,estimated
+          EEE,2026-12-01,10,cams_city,estimated
+          FFF,2026-12-01,,,unavailable
+      - input: ref('int_fires_city_daily')
+        rows: []
+      - input: ref('int_sensor_daily')
+        rows: []
+    expect:
+      format: csv
+      rows: |
+        city_code,pm25_provenance,hours_ground,hours_sensors_limited,hours_estimated,sensor_share
+        AAA,measured,3,1,1,0.75
+        BBB,mixed,1,1,3,0.25
+        CCC,calibrated,2,0,0,1.0
+        DDD,estimated,0,0,1,0.0
+        EEE,mixed,2,0,2,0.5
+        FFF,unavailable,0,0,0,
+
+  - name: city_status_counts_and_coverage
+    description: >
+      Sensor counts, shares and coverage over the 7 days ending at the data's newest hour;
+      a city with no data at all is unavailable, not estimated.
+    model: fct_city_status
+    given:
+      - input: ref('dim_city')
+        format: csv
+        rows: |
+          city_code
+          ABT
+          KSR
+          ZZZ
+      - input: ref('fct_city_hourly')
+        format: csv
+        rows: |
+          city_code,ts_utc,pm25_best,pm25_provenance,sensors_used
+          ABT,2026-12-10 10:00:00,40,measured,1
+          ABT,2026-12-10 11:00:00,42,calibrated,2
+          ABT,2026-12-10 12:00:00,41,measured,1
+          ABT,2026-12-10 09:00:00,30,estimated,0
+          ABT,2026-12-01 09:00:00,30,measured,1
+          KSR,2026-12-10 12:00:00,70,estimated,0
+      - input: ref('int_sensor_hourly_calibrated')
+        format: csv
+        rows: |
+          city_code,sensor_id,ts_utc,is_flagged,calibration
+          ABT,1,2026-12-10 12:00:00,false,raw
+          ABT,2,2026-12-10 11:00:00,false,calibrated
+          ABT,3,2026-12-10 11:00:00,true,raw
+          ABT,4,2026-12-01 11:00:00,false,raw
+      - input: ref('stg_openaq_sensors')
+        format: csv
+        rows: |
+          sensor_id,city_code
+          1,ABT
+          2,ABT
+          3,ABT
+          4,ABT
+    expect:
+      format: csv
+      rows: |
+        city_code,sensors_linked,sensors_active_7d,sensors_reporting_24h,sensors_calibrated_7d,readings_24h,valid_readings_24h,latest_provenance,hours_with_value_7d,measured_share_7d,coverage_7d
+        ABT,4,3,2,1,3,2,measured,4,0.75,sensor
+        KSR,0,0,0,0,0,0,estimated,1,0.0,estimated
+        ZZZ,0,0,0,0,0,0,,0,,unavailable

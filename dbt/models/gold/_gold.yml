@@ -51,16 +51,31 @@ models:
       - name: pm25_best
         description: >
           Fix 1. The best estimate of the PM2.5 people breathe (µg/m³): a reference monitor,
-          else the calibrated low-cost consensus, else CAMS adjusted by the city's or the
-          national ground/CAMS ratio, else raw CAMS. pm25_best_source says which.
+          else the calibrated low-cost consensus (3+ sensors), else (P0-2) the median of the
+          1-2 sensors that reported, else CAMS adjusted by the city's or the national
+          ground/CAMS ratio, else raw CAMS. pm25_best_source says which.
         data_tests:
           - value_between: {arguments: {min_value: 0, max_value: 2000}}
       - name: pm25_best_source
         data_tests:
           - accepted_values:
-              arguments: {values: [reference, sensors, cams_city, cams_national, cams]}
+              arguments: {values: [reference, sensors, sensors_limited, cams_city, cams_national, cams]}
       - name: cams_adjust_ratio
-        description: The ratio applied to CAMS for this hour (null when ground truth was used).
+        description: The ratio applied to CAMS for this hour (null when sensors were used).
+      - name: pm25_provenance
+        description: >
+          P0-2. What kind of number pm25_best is: measured (sensor readings as reported),
+          calibrated (sensor readings, at least one corrected by its provider's calibration;
+          low-cost sensors, not reference-grade), estimated (CAMS model, no sensor that hour)
+          or unavailable.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [measured, calibrated, estimated, unavailable]}
+      - name: sensors_used
+        description: P0-2. Number of sensors behind a sensor-based value (0 for estimates).
+      - name: sensors_calibrated
+        description: P0-2. How many of sensors_used were calibrated.
 
   - name: fct_city_daily
     description: >
@@ -83,13 +98,35 @@ models:
         description: US EPA category of pm25_best_mean.
       - name: pm25_best_source
         description: >
-          Where the day's value mostly came from: reference, sensors (calibrated low-cost),
-          cams_city / cams_national (adjusted model), mixed, or cams (raw model).
+          Where the day's value mostly came from: reference, sensors (low-cost sensors, 1 or
+          more), cams_city / cams_national (adjusted model), mixed, or cams (raw model).
+          A majority rule kept for compatibility; pm25_provenance is the stricter label.
         data_tests:
           - accepted_values:
               arguments: {values: [reference, sensors, cams_city, cams_national, mixed, cams]}
       - name: hours_ground
-        description: Hours of the day with ground truth (reference or calibrated sensors).
+        description: Hours of the day whose value came from sensors (reference or low-cost, 1+ sensors since P0-2).
+      - name: pm25_provenance
+        description: >
+          P0-2. measured / calibrated when at least 75 % of the day's hours come from sensors
+          (calibrated when at least half of those hours used calibrated readings), estimated
+          when no hour did, mixed in between, unavailable when the day has no value.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [measured, calibrated, mixed, estimated, unavailable]}
+      - name: sensor_share
+        description: P0-2. Share of the day's hours with a value that came from sensors (0-1).
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 1}}
+      - name: hours_sensors_limited
+        description: P0-2. Hours whose value came from only 1-2 sensors.
+      - name: hours_calibrated
+        description: P0-2. Hours whose sensor value used calibrated readings.
+      - name: hours_estimated
+        description: P0-2. Hours whose value is a CAMS model estimate.
+      - name: completeness
+        description: P0-2. Hours with any value / 24 (today is partial until the day ends).
       - name: hours_with_pm25
         data_tests:
           - value_between: {arguments: {min_value: 0, max_value: 24}}
@@ -103,6 +140,40 @@ models:
         description: Satellite fire detections within 100 km of the city that day.
       - name: sensor_pm25_mean
         description: Average daily PM2.5 of the city's ground sensors, calibrated and with flagged readings removed (null when none reported).
+
+  - name: fct_city_status
+    description: >
+      P0-2. One row per city over the 7 days (168 hours) ending at the data's newest hour:
+      sensors linked, active and reporting, valid readings, last sensor time, and the share
+      of hours that were measured, calibrated or estimated.
+    columns:
+      - name: city_code
+        data_tests: [unique, not_null]
+      - name: sensors_linked
+        description: Sensors ever linked to the city (OpenAQ locations within reach).
+      - name: sensors_active_7d
+        description: Sensors with at least one reading (valid or flagged) in the 7 days.
+      - name: sensors_reporting_24h
+        description: Sensors with at least one valid (unflagged) reading in the last 24 hours.
+      - name: valid_readings_24h
+        description: Unflagged sensor-hours in the last 24 hours (readings_24h counts all).
+      - name: last_sensor_reading_utc
+        description: Newest valid sensor reading in the city (null = none in 7 days).
+      - name: last_value_utc
+        description: Newest hour with any PM2.5 value; latest_provenance says what kind.
+      - name: measured_share_7d
+        description: Share of the week's hours with a value that came from sensors (0-1).
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 1}}
+      - name: estimated_share_7d
+        description: Share of the week's hours that were model estimates (0-1).
+      - name: completeness_7d
+        description: Hours with any value / 168.
+      - name: coverage_7d
+        description: sensor (75 %+ of hours from sensors), mixed, estimated or unavailable.
+        data_tests:
+          - accepted_values:
+              arguments: {values: [sensor, mixed, estimated, unavailable]}
 
   - name: fct_sensor_daily
     description: Each ground sensor's daily PM2.5 next to the CAMS value for its city (basis for Module 5).
@@ -130,7 +201,7 @@ models:
       - unique_combination: {arguments: {columns: [city_code, ts_utc]}}
     columns:
       - name: truth_source
-        description: reference, lowcost_consensus (3+ sensors) or none.
+        description: reference, lowcost_consensus (3+ sensors) or none. The judging truth stays at 3+ sensors.
         data_tests:
           - accepted_values: {arguments: {values: [reference, lowcost_consensus, none]}}
       - name: reference_minus_cams

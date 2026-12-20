@@ -39,6 +39,12 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
         f"select * from {G}.fct_city_daily order by city_code, local_date",
         True,
     ),
+    # P0-2: per city, how much is measured vs estimated, how fresh, how many sensors
+    "city_status": (
+        "fct_city_status",
+        f"select * from {G}.fct_city_status order by city_code",
+        True,
+    ),
     "city_hourly": (
         "fct_city_hourly",
         f"select * from {G}.fct_city_hourly order by city_code, ts_utc",
@@ -159,6 +165,18 @@ DEPRECATED = {
 
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
+    (
+        "2026-12-20",
+        "Data provenance (P0-2). New `city_status` table (sensors active and reporting, "
+        "last sensor reading, share of measured / calibrated / estimated hours over 7 days). "
+        "`city_hourly` gains `pm25_provenance` (measured, calibrated, estimated, unavailable), "
+        "`sensors_used`, `sensors_calibrated`; `city_daily` gains `pm25_provenance` (also "
+        "`mixed`), `sensor_share`, `hours_sensors_limited`, `hours_calibrated`, "
+        "`hours_estimated`, `completeness`. `pm25_best_source` has a new hourly value, "
+        "`sensors_limited`: hours with 1-2 sensors now use those sensors instead of the model "
+        "estimate (a leave-one-out test found one calibrated sensor about half as wrong as the "
+        "estimate). Forecasts and reliability scores are still judged against 3+ sensors only.",
+    ),
     (
         "2026-12-20",
         "New `alerts_daily.json` and `alerts.xml`: daily smog alerts in English and Urdu "

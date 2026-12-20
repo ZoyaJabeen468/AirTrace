@@ -8,7 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from i18n import MONTHS_UR
-from loader import has, hour_by_month, smoke_daily, table
+from loader import city_status, has, hour_by_month, smoke_daily, table
 from style import chart_theme
 from ui import (
     advice,
@@ -17,11 +17,14 @@ from ui import (
     city_names,
     compass,
     day_label,
+    fresh_label,
     is_phone,
     latest_day,
     ltr,
     model_name,
+    pkt,
     pm_fmt,
+    prov_badge,
     source_label,
     t,
     ur,
@@ -44,6 +47,43 @@ def pick_city(cities: pd.DataFrame) -> str:
     return code
 
 
+def provenance_details(row: pd.DataFrame, kind: str, st_row) -> None:
+    """P0-2: what kind of number the headline is, how many sensors, how fresh."""
+    lines = []
+    if len(row) and "hours_ground" in row.columns:
+        r = row.iloc[0]
+        hours = int(round(float(r.get("completeness", 0) or 0) * 24)) or int(
+            r.get("hours_with_pm25", 0) or 0
+        )
+        ground = int(r["hours_ground"])
+        if kind == "estimated":
+            st.warning(t("city_estimate_warn"), icon="⚠️")
+        elif kind == "mixed":
+            st.warning(t("city_mixed_warn", h=ground, n=hours), icon="◐")
+        else:
+            lines.append(t("city_hours", h=ground, n=hours))
+        limited = int(r.get("hours_sensors_limited", 0) or 0)
+        if limited and kind != "estimated":
+            lines.append(t("city_limited", h=limited))
+    if st_row is not None:
+        lines.append(
+            t(
+                "city_sensors_now",
+                k=int(st_row["sensors_reporting_24h"]),
+                a=int(st_row["sensors_active_7d"]),
+            )
+        )
+        last = st_row["last_sensor_reading_utc"]
+        if pd.isna(last):
+            lines.append(t("city_no_reading"))
+        else:
+            lines.append(t("city_last_reading", time=pkt(last), fresh=fresh_label(last)))
+    if kind == "calibrated":
+        lines.append(t("calibrated_note"))
+    if lines:
+        st.caption("  \n".join(lines))
+
+
 def render() -> None:
     cities = table("cities")
     daily = table("city_daily")
@@ -57,6 +97,9 @@ def render() -> None:
     pm = float(row["pm25_best_mean"].iloc[0]) if len(row) else None
     cams = row["pm25_mean"].iloc[0] if len(row) else None
     src = row["pm25_best_source"].iloc[0] if len(row) else None
+    kind = row["pm25_provenance"].iloc[0] if len(row) else "unavailable"
+    status = city_status()
+    st_row = status.loc[code] if status is not None and code in status.index else None
     week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
 
     # side by side on wide screens; stacked on phones, where narrow columns break the words
@@ -66,7 +109,7 @@ def render() -> None:
             f"""<div class='aq-card'>
 <h3>{html.escape(t("today_in", city=names[code], day=day_label(latest)))}</h3>
 <div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³ PM2.5</span></div>
-<div style='margin:.5rem 0'>{badge(pm, big=True)}</div>
+<div style='margin:.5rem 0'>{badge(pm, big=True)} {prov_badge(kind)}</div>
 <div class='aq-muted'><b>{t("advice")}:</b> {html.escape(advice(pm))}</div>
 <div class='aq-muted' style='margin-top:.3rem'><b>{t("source")}:</b>
 {html.escape(source_label(src))}</div>
@@ -79,8 +122,12 @@ def render() -> None:
         m2.metric(t("x_who"), "–" if pm is None else ltr(f"{pm / 15:.0f}×"), help=t("who_help"))
         m3, m4 = st.columns(2)
         m3.metric(t("cams_model"), pm_fmt(cams))
-        reporting = row["sensors_reporting"].iloc[0] if len(row) else None
+        if st_row is not None:
+            reporting = st_row["sensors_reporting_24h"]
+        else:  # data published before P0-2
+            reporting = row["sensors_reporting"].iloc[0] if len(row) else None
         m4.metric(t("sensors_reporting"), "–" if pd.isna(reporting) else f"{int(reporting)}")
+    provenance_details(row, kind, st_row)
 
     st.subheader(t("trend"))
     days = st.select_slider(
@@ -90,7 +137,8 @@ def render() -> None:
         format_func=lambda d: t("days_n", n=d),
     )
     d = mine[mine["local_date"] > latest - pd.Timedelta(days=days)]
-    st.altair_chart(pm_trend(d), use_container_width=True)
+    start = latest - pd.Timedelta(days=days - 1)
+    st.altair_chart(pm_trend(d, start, latest), use_container_width=True)
     st.caption(t("trend_caption"))
 
     fc_col, smoke_col = st.columns(2)

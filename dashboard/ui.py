@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 import pandas as pd
+import provenance as pv
 import streamlit as st
 from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR
 from style import ADVICE, CATEGORIES, MODEL_NAMES, level
@@ -55,6 +56,33 @@ def badge(pm: float | None, big: bool = False) -> str:
     return f"<span class='{cls}' style='background:{c[4]};color:{c[5]}'>{name}</span>"
 
 
+def prov_label(kind) -> str:
+    """'● Sensor measured', '○ Computer estimate'... (symbol + words, never colour alone)."""
+    kind = kind if kind in pv.KINDS else "unavailable"
+    return f"{pv.SYMBOL[kind]} {t('prov_' + kind)}"
+
+
+def prov_badge(kind) -> str:
+    kind = kind if kind in pv.KINDS else "unavailable"
+    style = "sensor" if kind in pv.SENSOR_KINDS else kind
+    return f"<span class='aq-prov aq-prov-{style}'>{html.escape(prov_label(kind))}</span>"
+
+
+def fresh_label(last_obs, now=None) -> str:
+    now = now if now is not None else pd.Timestamp.now(tz="UTC")
+    return t("fresh_" + pv.freshness(last_obs, now))
+
+
+def pkt(ts) -> str:
+    """A UTC timestamp as Pakistan time, e.g. '20 Dec 14:00'."""
+    v = pd.Timestamp(ts)
+    v = v.tz_localize("UTC") if v.tzinfo is None else v
+    v = v.tz_convert("Asia/Karachi")
+    if ur():
+        return f"{v.day} {MONTHS_UR[v.month - 1]} {v:%H:%M}"
+    return v.strftime("%d %b %H:%M")
+
+
 def month_label(ts: pd.Timestamp) -> str:
     return f"{MONTHS_UR[ts.month - 1]} {ts.year}" if ur() else ts.strftime("%B %Y")
 
@@ -95,6 +123,15 @@ div[data-testid="stMetricLabel"] p {color: #666666;}
   font-size: .85rem; line-height: 1.6; white-space: nowrap;
 }
 .aq-badge-big {font-size: 1.05rem; padding: 4px 14px;}
+/* P0-2 provenance chips: solid = sensors, dashed outline = computer estimate */
+.aq-prov {
+  display: inline-block; padding: 1px 10px; border-radius: 6px; font-size: .85rem;
+  font-weight: 600; line-height: 1.6; white-space: nowrap; border: 1.5px solid #191919;
+}
+.aq-prov-sensor {background: #191919; color: #ffffff;}
+.aq-prov-mixed {background: #f0f0f0; color: #191919;}
+.aq-prov-estimated {background: #ffffff; color: #191919; border-style: dashed;}
+.aq-prov-unavailable {background: #ffffff; color: #666666; border-color: #9e9e9e;}
 .aq-card {
   background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; padding: 16px 18px;
   margin-bottom: 12px;
