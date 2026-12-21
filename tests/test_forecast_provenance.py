@@ -180,7 +180,7 @@ def test_provenance_never_reads_days_after_the_issue_day():
 @pytest.fixture(scope="module")
 def synthetic_features():
     pytest.importorskip("lightgbm")
-    from tests.test_forecast import synthetic
+    from test_forecast import synthetic  # tests/ is on the path (no __init__.py)
 
     return synthetic(days=300)
 
