@@ -12,6 +12,9 @@ unit_tests:
           city_code,ts_utc,local_date,pm25
           ABT,2026-12-01 01:00:00,2026-12-01,20
           ABT,2026-12-01 02:00:00,2026-12-01,20
+          ABT,2026-12-01 03:00:00,2026-12-01,20
+          ABT,2026-12-01 04:00:00,2026-12-01,20
+          SKZ,2026-12-01 01:00:00,2026-12-01,20
           ISB,2026-12-01 01:00:00,2026-12-01,30
           LHE,2026-12-01 01:00:00,2026-12-01,30
           SGD,2026-12-01 01:00:00,2026-12-01,30
@@ -19,28 +22,35 @@ unit_tests:
       - input: ref('fct_source_comparison_hourly')
         format: csv
         rows: |
-          city_code,ts_utc,lowcost_median_pm25,lowcost_sensors,lowcost_calibrated_sensors,reference_monitors,best_truth_pm25,truth_source
-          ABT,2026-12-01 01:00:00,40,1,0,0,,none
-          ABT,2026-12-01 02:00:00,60,2,1,0,,none
-          ISB,2026-12-01 01:00:00,80,4,0,0,80,lowcost_consensus
+          city_code,ts_utc,lowcost_median_pm25,lowcost_min_pm25,lowcost_max_pm25,lowcost_sensors,lowcost_calibrated_sensors,reference_monitors,best_truth_pm25,truth_source
+          ABT,2026-12-01 01:00:00,40,40,40,1,0,0,,none
+          ABT,2026-12-01 02:00:00,60,50,70,2,1,0,,none
+          ABT,2026-12-01 03:00:00,130,50,210,2,0,0,,none
+          ABT,2026-12-01 04:00:00,20,10,30,2,0,0,,none
+          SKZ,2026-12-01 01:00:00,155,150,160,2,0,0,,none
+          ISB,2026-12-01 01:00:00,80,60,100,4,0,0,80,lowcost_consensus
       - input: ref('int_cams_ratio_daily')
         format: csv
         rows: |
           city_code,local_date,city_ratio,national_ratio
           ABT,2026-12-01,,1.5
+          SKZ,2026-12-01,,1.5
           ISB,2026-12-01,2,1.5
           LHE,2026-12-01,2,1.5
           SGD,2026-12-01,,1.5
     expect:
       format: csv
       rows: |
-        city_code,ts_utc,pm25_best,pm25_best_source,pm25_provenance,sensors_used,sensors_calibrated
-        ABT,2026-12-01 01:00:00,40,sensors_limited,measured,1,0
-        ABT,2026-12-01 02:00:00,60,sensors_limited,calibrated,2,1
-        ISB,2026-12-01 01:00:00,80,sensors,measured,4,0
-        LHE,2026-12-01 01:00:00,60,cams_city,estimated,0,0
-        SGD,2026-12-01 01:00:00,45,cams_national,estimated,0,0
-        SGD,2026-12-01 02:00:00,,,unavailable,0,0
+        city_code,ts_utc,pm25_best,pm25_best_source,pm25_provenance,sensors_used,sensors_calibrated,sensor_agreement
+        ABT,2026-12-01 01:00:00,40,sensors_limited,measured,1,0,single
+        ABT,2026-12-01 02:00:00,60,sensors_limited,calibrated,2,1,agree
+        ABT,2026-12-01 03:00:00,130,sensors_limited,measured,2,0,disagree
+        ABT,2026-12-01 04:00:00,20,sensors_limited,measured,2,0,agree
+        SKZ,2026-12-01 01:00:00,155,sensors_limited,measured,2,0,agree
+        ISB,2026-12-01 01:00:00,80,sensors,measured,4,0,consensus
+        LHE,2026-12-01 01:00:00,60,cams_city,estimated,0,0,none
+        SGD,2026-12-01 01:00:00,45,cams_national,estimated,0,0,none
+        SGD,2026-12-01 02:00:00,,,unavailable,0,0,none
 
   - name: city_daily_provenance_needs_75_percent_sensor_hours
     description: >
@@ -81,6 +91,8 @@ unit_tests:
       - input: ref('int_fires_city_daily')
         rows: []
       - input: ref('int_sensor_daily')
+        rows: []
+      - input: ref('int_cams_ratio_daily')
         rows: []
     expect:
       format: csv
@@ -139,3 +151,137 @@ unit_tests:
         ABT,4,3,2,1,3,2,measured,4,0.75,sensor
         KSR,0,0,0,0,0,0,estimated,1,0.0,estimated
         ZZZ,0,0,0,0,0,0,,0,,unavailable
+
+  - name: city_daily_sensor_check
+    description: >
+      P0-2b. A day is "corroborated" only when 75 %+ of its hours are cross-checked; 2 sensors far apart
+      in a quarter of the sensor hours make it "sensors_disagree"; mostly one sensor is
+      "uncorroborated"; no sensor hour is "no_sensor". The day's CAMS ratios are carried over.
+    model: fct_city_daily
+    given:
+      - input: ref('int_city_hourly')
+        format: csv
+        rows: |
+          city_code,local_date,pm25
+          COR,2026-12-01,10
+          DIS,2026-12-01,10
+          ONE,2026-12-01,10
+          EST,2026-12-01,10
+      - input: ref('fct_city_hourly')
+        format: csv
+        rows: |
+          city_code,local_date,pm25_best,pm25_best_source,pm25_provenance,sensor_agreement
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,agree
+          COR,2026-12-01,10,sensors_limited,measured,single
+          COR,2026-12-01,10,sensors_limited,measured,single
+          COR,2026-12-01,10,sensors_limited,measured,single
+          COR,2026-12-01,10,sensors_limited,measured,single
+          COR,2026-12-01,10,sensors_limited,measured,single
+          COR,2026-12-01,10,sensors_limited,measured,single
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,disagree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          DIS,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,agree
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          ONE,2026-12-01,10,sensors_limited,measured,single
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+          EST,2026-12-01,10,cams_national,estimated,none
+      - input: ref('int_fires_city_daily')
+        rows: []
+      - input: ref('int_sensor_daily')
+        rows: []
+      - input: ref('int_cams_ratio_daily')
+        format: csv
+        rows: |
+          city_code,local_date,city_ratio,national_ratio
+          COR,2026-12-01,2.5,1.4
+          EST,2026-12-01,,1.4
+    expect:
+      format: csv
+      rows: |
+        city_code,sensor_check,hours_corroborated,hours_single_sensor,hours_sensors_disagree,cams_city_ratio,cams_national_ratio
+        COR,corroborated,18,6,0,2.5,1.4
+        DIS,sensors_disagree,18,0,6,,
+        ONE,uncorroborated,17,7,0,,
+        EST,no_sensor,0,0,0,,1.4

@@ -50,6 +50,17 @@ def from_source(source) -> str:
     return _FROM_SOURCE.get(source, "unavailable")
 
 
+SENSOR_CHECKS = ["corroborated", "sensors_disagree", "uncorroborated", "no_sensor"]
+
+
+def ranking_kind(kind, check) -> str:
+    """Short kind for the ranking: sensor / disagree / mixed / estimated / unavailable.
+    A sensor day whose 2 sensors disagree (P0-2b) is shown as such, never as plain "sensor"."""
+    if kind in SENSOR_KINDS:
+        return "disagree" if check == "sensors_disagree" else "sensor"
+    return kind if kind in KINDS else "unavailable"
+
+
 def ensure_provenance(daily: pd.DataFrame) -> pd.DataFrame:
     """city_daily with a pm25_provenance column, also for data published before P0-2."""
     out = daily.copy()
@@ -61,6 +72,8 @@ def ensure_provenance(daily: pd.DataFrame) -> pd.DataFrame:
     out["pm25_provenance"] = out["pm25_provenance"].where(
         out["pm25_provenance"].isin(KINDS), "unavailable"
     )
+    if "sensor_check" not in out.columns:  # data published before P0-2b: not known
+        out["sensor_check"] = None
     return out
 
 

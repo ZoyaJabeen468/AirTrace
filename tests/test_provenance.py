@@ -243,3 +243,67 @@ def test_city_status_is_published():
 
     assert "city_status" in open_data.TABLES
     assert open_data.TABLES["city_status"][0] == "fct_city_status"
+
+
+# ---------------------------------------------------------------- P0-2b
+
+
+@pytest.mark.parametrize(
+    ("kind", "check", "expected"),
+    [
+        ("measured", "corroborated", "sensor"),
+        ("calibrated", "uncorroborated", "sensor"),
+        ("measured", "sensors_disagree", "disagree"),
+        ("calibrated", "sensors_disagree", "disagree"),
+        ("mixed", "sensors_disagree", "mixed"),
+        ("estimated", "no_sensor", "estimated"),
+        (None, None, "unavailable"),
+    ],
+)
+def test_ranking_never_shows_disagreeing_sensors_as_plain_sensor_data(kind, check, expected):
+    assert pv.ranking_kind(kind, check) == expected
+
+
+def test_older_exports_have_an_unknown_sensor_check():
+    out = pv.ensure_provenance(
+        pd.DataFrame({"pm25_best_mean": [1.0], "pm25_best_source": ["sensors"]})
+    )
+    assert out["sensor_check"].isna().all()
+
+
+def test_disagreement_and_alert_estimate_texts_exist_in_both_languages():
+    import i18n
+
+    for key in (
+        "cov_disagree",
+        "prov_disagree_chip",
+        "city_disagree_warn",
+        "fc_cams_raw",
+        "fc_alert_est",
+        "fc_alert_note_city",
+        "fc_alert_note_other",
+        "banner_est",
+    ):
+        en, ur = i18n.STR[key]
+        assert en and re.search(r"[\u0600-\u06ff]", ur), key
+
+
+def test_filter_choice_survives_a_language_switch(monkeypatch):
+    import ui
+
+    state: dict = {"lang": "en"}
+    monkeypatch.setattr(ui.st, "session_state", state)
+    options = ["all", "sensor"]
+    index, key_en = ui.sticky_choice("rank_filter", options, "all")
+    assert index == 0
+    ui.remember("rank_filter", "sensor")
+    state["lang"] = "ur"
+    index, key_ur = ui.sticky_choice("rank_filter", options, "all")
+    assert index == 1 and key_ur != key_en  # same choice, a fresh widget for the new label
+
+
+def test_forecast_inputs_do_not_use_the_new_display_columns():
+    """Forecasts learn from the 3-sensor truth and CAMS only: P0-2/P0-2b columns stay out."""
+    sql = (GOLD / "fct_forecast_features.sql").read_text(encoding="utf-8")
+    for col in ("pm25_best", "pm25_provenance", "sensor_check", "sensor_agreement", "d.*"):
+        assert col not in sql

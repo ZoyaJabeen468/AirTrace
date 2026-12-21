@@ -31,7 +31,7 @@ bilingual dashboard.
 | Ingestion | Python (Open-Meteo / CAMS, ERA5, OpenAQ, NASA FIRMS) |
 | Data lake (Bronze / Silver) | Parquet on Hugging Face Hub (private) |
 | Processing | Apache Spark (PySpark) |
-| Warehouse (Gold) | dbt on BigQuery (sandbox) and DuckDB; 111 data tests + 3 unit tests |
+| Warehouse (Gold) | dbt on BigQuery (sandbox) and DuckDB; 115 data tests + 4 unit tests |
 | Orchestration | Apache Airflow DAG, run twice a day on GitHub Actions, with retries and run records |
 | Forecasting | LightGBM, PyTorch LSTM |
 | Streaming + alerts | Apache Kafka, Spark Structured Streaming, Telegram bot |

@@ -21,6 +21,11 @@ vars:
   smoke_decay_km: 100      # a fire's weight falls to 37% every 100 km (exp(-d/100))
   # Module 7 forecasting
   min_truth_hours: 18      # a day of ground truth needs at least 18 hourly values
+  # P0-2b: two sensors "disagree" in an hour when the higher one reads more than 2x the lower
+  # one AND they are more than 30 µg/m³ apart (docs/DATA_QUALITY.md: at that point the pair's
+  # mean is about as far off as the CAMS estimate; the gap floor spares clean-air hours)
+  pair_disagree_ratio: 2
+  pair_disagree_gap: 30
   # Fix 1: best-truth PM2.5
   min_lowcost_sensors: 3   # low-cost consensus needs this many sensors in the hour
   cams_ratio_days: 30      # CAMS is adjusted with the truth/CAMS ratio of the last 30 days

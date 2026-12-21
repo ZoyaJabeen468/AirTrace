@@ -10,6 +10,15 @@ how bad the air will be TODAY and TOMORROW (Pakistan time):
 * the computer estimate (CAMS) corrected with the city's own recent numbers, the same
   correction the "Our number" values use (CAMS alone reads far too low in smog).
 
+  P0-2b safeguard: that correction ("multiplier") is our number / CAMS over the last 7 days,
+  and a day only counts with its own value when it can be trusted: sensor-corroborated
+  (an official monitor, 3+ sensors or 2 agreeing sensors in 75 %+ of its hours) or a pure
+  estimate.
+  A day resting on ONE sensor, on 2 sensors that disagree, or on a few sensor hours counts
+  as the model estimate of that day instead (CAMS x the 3+-sensor ratio, which is what the
+  site showed before P0-2). With fewer than 3 usable days the national ratio is used.
+  So one unverified sensor can never set a city's alerts.
+
 A city gets an alert when a day is "Unhealthy" or worse (PM2.5 >= 55.5). Each city and day
 is announced once; a second message only if the level gets worse. The history (30 days)
 is published with the open dataset as alerts_daily.json and alerts.xml (an RSS feed),
@@ -65,6 +74,8 @@ HISTORY_DAYS = 30
 EVENING_HOUR = 18  # from 6 pm Pakistan time, "today" is over: only tomorrow is announced
 RATIO_DAYS = 7
 RATIO_LIMITS = (0.5, 3.0)  # same clamp as the CAMS adjustment in dbt
+MIN_RATIO_DAYS = 3  # fewer usable days than this: use the national ratio instead
+TRUSTED_CHECKS = {"corroborated", "no_sensor"}  # fct_city_daily.sensor_check
 
 # EPA PM2.5 levels (lower bound, English, Urdu); alerts start at index 3
 LEVELS = [
@@ -128,12 +139,80 @@ def topic(city_name: str | None = None) -> str:
 # ---------- what will the air be like? ---------------------------------------------------
 
 
-def cams_ratio(daily: pd.DataFrame) -> pd.Series:
-    """Per city: our number / raw CAMS over the last complete days (ratio of sums)."""
-    full = daily[daily["hours_with_pm25"] >= 20].dropna(subset=["pm25_best_mean", "pm25_mean"])
-    recent = full[full["local_date"] > full["local_date"].max() - pd.Timedelta(days=RATIO_DAYS)]
-    g = recent.groupby("city_code")[["pm25_best_mean", "pm25_mean"]].sum()
-    return (g["pm25_best_mean"] / g["pm25_mean"]).clip(*RATIO_LIMITS)
+def alert_grade(daily: pd.DataFrame) -> pd.Series:
+    """Each day's value as the multiplier may use it (P0-2b safeguard, see the docstring).
+
+    Trusted days (sensor-corroborated, or no sensor at all, i.e. already an estimate) keep
+    our number. Other sensor days (one sensor, 2 sensors that disagree, a few sensor hours)
+    count as the model estimate: CAMS x the city's 3+-sensor ratio, else the national one.
+    Data published before P0-2b has no sensor_check: every day is used as it is.
+    """
+    value = daily["pm25_best_mean"]
+    if "sensor_check" not in daily.columns:
+        return value
+    ratio = daily["cams_city_ratio"].fillna(daily["cams_national_ratio"])
+    estimate = daily["pm25_mean"] * ratio
+    trusted = daily["sensor_check"].isin(TRUSTED_CHECKS)
+    return value.where(trusted, estimate)
+
+
+def cams_ratio(daily: pd.DataFrame) -> pd.DataFrame:
+    """Per city: the multiplier for raw CAMS, our number / CAMS over the last complete days
+    (ratio of sums), from trusted days only (alert_grade), clamped to RATIO_LIMITS.
+
+    Columns: ratio, basis ("recent_days" or "national" when the city has fewer than
+    MIN_RATIO_DAYS usable days), days_used, sensor_days (days whose sensor value was used).
+    """
+    d = daily.assign(value=alert_grade(daily))
+    full = d[d["hours_with_pm25"] >= 20].dropna(subset=["value", "pm25_mean"])
+    end = full["local_date"].max()
+    recent = full[full["local_date"] > end - pd.Timedelta(days=RATIO_DAYS)]
+    sensor = (
+        recent["sensor_check"].eq("corroborated")
+        if "sensor_check" in recent.columns
+        else pd.Series(False, index=recent.index)
+    )
+    g = (
+        recent.assign(sensor=sensor)
+        .groupby("city_code")
+        .agg(
+            value=("value", "sum"),
+            cams=("pm25_mean", "sum"),
+            days_used=("value", "size"),
+            sensor_days=("sensor", "sum"),
+        )
+    )
+    out = pd.DataFrame(
+        {
+            "ratio": (g["value"] / g["cams"]).clip(*RATIO_LIMITS),
+            "basis": "recent_days",
+            "days_used": g["days_used"].astype(int),
+            "sensor_days": g["sensor_days"].astype(int),
+        }
+    )
+    national = national_ratio(daily)
+    thin = out["days_used"] < MIN_RATIO_DAYS
+    if national is not None:
+        out.loc[thin, "ratio"] = national
+        out.loc[thin, "basis"] = "national"
+        missing = sorted(set(daily["city_code"]) - set(out.index))
+        extra = pd.DataFrame(
+            {"ratio": national, "basis": "national", "days_used": 0, "sensor_days": 0},
+            index=pd.Index(missing, name="city_code"),
+        )
+        out = pd.concat([out, extra])
+    return out
+
+
+def national_ratio(daily: pd.DataFrame) -> float | None:
+    """The newest national ground/CAMS ratio (3+-sensor truth), if the data has it."""
+    if "cams_national_ratio" not in daily.columns:
+        return None
+    r = daily.dropna(subset=["cams_national_ratio"])
+    if r.empty:
+        return None
+    newest = r[r["local_date"] == r["local_date"].max()]
+    return float(newest["cams_national_ratio"].median().clip(*RATIO_LIMITS))
 
 
 def expected(daily: pd.DataFrame, forecasts: pd.DataFrame, days: list[date]) -> pd.DataFrame:
@@ -147,9 +226,13 @@ def expected(daily: pd.DataFrame, forecasts: pd.DataFrame, days: list[date]) -> 
     ours = ours[["city_code", "target_date", "predicted_pm25"]].assign(source="forecast")
     cams = f[f["model"] == "cams"][["city_code", "target_date", "predicted_pm25"]]
     ratio = cams_ratio(daily)
+    mult = cams["city_code"].map(ratio["ratio"]).fillna(1.0)
     cams = cams.assign(
-        predicted_pm25=cams["predicted_pm25"] * cams["city_code"].map(ratio).fillna(1.0),
+        predicted_pm25=cams["predicted_pm25"] * mult,
         source="corrected_cams",
+        multiplier=mult,
+        multiplier_basis=cams["city_code"].map(ratio["basis"]).fillna("none"),
+        multiplier_sensor_days=cams["city_code"].map(ratio["sensor_days"]).fillna(0),
     )
     have = set(zip(ours["city_code"], ours["target_date"], strict=True))
     cams = cams[
@@ -270,6 +353,16 @@ def build(open_dir: Path, now: datetime, history: list[dict]) -> dict:
                 "pm25": round(float(r.pm25), 1),
                 "level": int(r.level),
                 "source": r.source,
+                # P0-2b: for corrected CAMS, the multiplier and what it rests on
+                **(
+                    {
+                        "multiplier": round(float(r.multiplier), 2),
+                        "multiplier_basis": r.multiplier_basis,
+                        "multiplier_sensor_days": int(r.multiplier_sensor_days),
+                    }
+                    if r.source == "corrected_cams"
+                    else {}
+                ),
             }
             for r in exp.sort_values(["day", "pm25"], ascending=[True, False]).itertuples()
         ],  # fmt: skip

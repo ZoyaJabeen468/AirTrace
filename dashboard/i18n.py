@@ -59,6 +59,26 @@ STR: dict[str, tuple[str, str]] = {
         "● سینسر · ◐ جزوی اندازہ · ○ کمپیوٹر اندازہ (کوئی سینسر نہیں)۔",
     ),
     "rank_show": ("Show", "دکھائیں"),
+    "cov_disagree": ("⚠ Sensors disagree", "⚠ سینسر متفق نہیں"),
+    "prov_disagree_chip": ("⚠ Sensors disagree", "⚠ سینسر متفق نہیں"),
+    "city_disagree_warn": (
+        "**The 2 sensors here disagree.** In {h} of {n} sensor hours one read more than twice the other (and more than 30 apart). The number shown is their average: we cannot tell which sensor is right. Smog alerts for this city do not rely on these readings.",
+        "**یہاں کے 2 سینسر متفق نہیں۔** {n} میں سے {h} سینسر گھنٹوں میں ایک سینسر نے دوسرے سے دو گنا سے زیادہ (اور 30 سے زیادہ فرق) بتایا۔ دکھایا گیا عدد دونوں کی اوسط ہے: ہم نہیں بتا سکتے کہ کون سا سینسر درست ہے۔ اس شہر کے اسموگ الرٹ ان ریڈنگز پر انحصار نہیں کرتے۔",
+    ),
+    "fc_cams_raw": ("Computer estimate (CAMS), uncorrected", "کمپیوٹر اندازہ (CAMS)، بغیر درستی"),
+    "fc_alert_est": (
+        "Smog-alert estimate: CAMS × {m}",
+        "اسموگ الرٹ کا اندازہ: CAMS × {m}",
+    ),
+    "fc_alert_note_city": (
+        "The smog-alert estimate is the computer estimate multiplied by {m}, learned from the last 7 days ({s} of them from cross-checked sensors in this city), because CAMS reads too low in smog. It is a model estimate, not a measurement, and it is what the smog alerts use.",
+        "اسموگ الرٹ کا اندازہ کمپیوٹر اندازے کو {m} سے ضرب دے کر بنتا ہے، جو پچھلے 7 دنوں سے سیکھا گیا ({s} دن اس شہر کے جانچے ہوئے سینسروں سے)، کیونکہ CAMS اسموگ میں بہت کم بتاتا ہے۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں، اور اسموگ الرٹ یہی استعمال کرتے ہیں۔",
+    ),
+    "fc_alert_note_other": (
+        "The smog-alert estimate is the computer estimate multiplied by {m}, learned from other cities' sensors (this city has no cross-checked sensor days this week), because CAMS reads too low in smog. It is a model estimate, not a measurement, and it is what the smog alerts use.",
+        "اسموگ الرٹ کا اندازہ کمپیوٹر اندازے کو {m} سے ضرب دے کر بنتا ہے، جو دوسرے شہروں کے سینسروں سے سیکھا گیا (اس ہفتے اس شہر کا کوئی جانچا ہوا سینسر دن نہیں)، کیونکہ CAMS اسموگ میں بہت کم بتاتا ہے۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں، اور اسموگ الرٹ یہی استعمال کرتے ہیں۔",
+    ),
+    "banner_est": ("computer estimate, no sensor check", "کمپیوٹر اندازہ، سینسر سے جانچا نہیں گیا"),
     "rank_all": ("All cities", "تمام شہر"),
     "rank_sensor": ("Sensor-measured only", "صرف سینسر والے"),
     "rank_none": ("No city has sensor data for this day.", "اس دن کسی شہر کا سینسر ڈیٹا نہیں۔"),

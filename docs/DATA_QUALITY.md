@@ -82,12 +82,86 @@ apply.
 **What did not change.** The **3-sensor consensus stays the truth** used to judge forecasts,
 learn CAMS ratios and score reliability (`fct_source_comparison_hourly.best_truth_pm25`,
 `min_lowcost_sensors: 3`). The forecast models, their scores and the reliability scores are
-untouched. Only the displayed value and the labels changed. One knock-on effect: when a city
-has no forecast, the daily smog alerts correct its CAMS value with "our number ÷ raw CAMS" over
-recent days (`daily_alerts.cams_ratio`). For cities with 1–2 sensors "our number" now follows
-those sensors, so that correction moves a little towards the sensors.
+untouched. Only the displayed value and the labels changed.
 
-## 4. Freshness
+**Correction (P0-2b): the knock-on effect on the smog alerts was large, not small.** An earlier
+version of this page said the alert correction would "move a little towards the sensors". The
+deployment check showed otherwise. For a city with no forecast of its own, the smog alert is raw
+CAMS × a multiplier, "our number ÷ raw CAMS" over the last 7 days (`daily_alerts.cams_ratio`,
+clamped to 0.5–3). Once "our number" followed 1–2 sensors, the multiplier for the 14–20 Dec 2026
+window rose from 1.39 to 3.00 in Sukkur, 1.39 → 2.73 Hyderabad, 1.39 → 2.43 Larkana and
+1.42 → 1.74 Abbottabad, and the 20 Dec run sent alerts for Abbottabad, Hyderabad and Sukkur.
+Hyderabad and Larkana rested on a single sensor; Abbottabad on two that disagree (section 4).
+Section 4 describes the safeguard that now applies.
+
+## 4. When 2 sensors disagree, and what the smog alerts use (P0-2b)
+
+**Detecting a disagreeing pair.** The peer check (`int_sensor_hourly_flags`) needs 3 sensors, so it
+can never catch two sensors that disagree. Abbottabad shows why this matters: sensor 14671500
+read about 199–214 µg/m³ while 14671546 read 30–61, and the page showed their mean (131) against
+a CAMS value of 45. We cannot tell which one is right: there is no official monitor there.
+
+The rule was set from data, not picked: in city-hours with 5+ sensors (2025 onwards, 133,462
+pairs, 12 cities), every pair of sensors was compared with the median of the *other* sensors.
+
+| high ÷ low reading | share of pairs | pair mean off by | model estimate off by |
+|---|---|---|---|
+| under 1.5× | 75 % | 9.2 | 26.3 |
+| 1.5–2× | 14 % | 14.8 | 28.4 |
+| 2–3× | 7 % | 17.0 | 29.3 |
+| 3–4× | 1.6 % | 19.2 | 33.1 |
+| 4× and over | 1.7 % | 29.2 | 40.1 |
+
+(µg/m³, mean absolute error.) A pair is **"disagree"** when the higher reading is more than
+**2×** the lower one *and* more than **30 µg/m³** above it (`pair_disagree_ratio`,
+`pair_disagree_gap` in `dbt_project.yml`). That marks 6 % of pair-hours, where the pair mean is
+off by 27 µg/m³ on average against 10 for the rest. The pair mean is still better than the model
+(43.5) even then, so **the displayed value is not changed**: it is labelled instead.
+
+* `fct_city_hourly.sensor_agreement`: `reference`, `consensus` (3+), `agree` (2 within the rule),
+  `disagree`, `single` (1 sensor), `none`.
+* `fct_city_daily`: `hours_corroborated` (reference, 3+ or an agreeing pair),
+  `hours_single_sensor`, `hours_sensors_disagree`, and `sensor_check`:
+  `sensors_disagree` (a quarter or more of the sensor hours disagree), `corroborated` (75 %+ of
+  the day's hours cross-checked), `uncorroborated`, `no_sensor`. Also the day's CAMS ratios
+  (`cams_city_ratio`, `cams_national_ratio`).
+* Dashboard: "⚠ Sensors disagree" next to the label on the city page, in the ranking and on the
+  map, and a warning saying the value is the average of the two and which one is right is unknown.
+  The headline "worst air (sensor-measured)" tile skips such cities.
+
+**The alert safeguard.** In the 7-day multiplier a day keeps its own value only when it can be
+trusted: `sensor_check` = `corroborated` (sensor-checked) or `no_sensor` (already the model
+estimate). A day resting on one sensor, on a disagreeing pair, or on too few cross-checked hours
+counts as **CAMS × the city's 3+-sensor ratio** for that day, else the national ratio, which is
+what those days showed before P0-2. The other rules are unchanged: complete days only (20+ hours),
+the last 7, ratio of sums, clamp 0.5–3, Unhealthy from 55.5. New: a city with **fewer than 3**
+usable days gets the latest national ratio (it used to get 1.0, raw CAMS). The alert feed shows
+`multiplier`, `multiplier_basis` (`recent_days` or `national`) and `multiplier_sensor_days` for
+every corrected-CAMS row. **One unverified sensor can no longer set a city's alerts**, and two
+sensors that agree for most of the day still count. Thresholds were not changed.
+
+Replay over the 90 days to 15 Dec 2026 (local warehouse; the multiplier for each day applied to
+the next day's CAMS mean):
+
+| city | median multiplier: before P0-2 / P0-2 / now | alert-level days: before / P0-2 / now |
+|---|---|---|
+| Sukkur | 1.36 / 2.41 / 1.36 | 40 / 70 / 42 |
+| Hyderabad | 1.65 / 2.83 / 2.39 | 35 / 47 / 43 |
+| Abbottabad | 1.36 / 1.20 / 1.24 | 25 / 16 / 22 |
+| Larkana, Lahore, Kasur, Turbat | unchanged | unchanged |
+
+Hyderabad stays higher than before P0-2 because, until early December, its own 3+-sensor
+cross-check put the ground level at about 3× CAMS (`cams_city_ratio` 2.9–3.0): that is a
+checked ratio, not one sensor. ("Before P0-2" in this table is approximated per day.)
+
+**City page vs alert.** The city page used to show only raw CAMS for cities without a forecast
+(e.g. Abbottabad 34, "Moderate") while the alert used the corrected value (61, "Unhealthy"). Now
+the forecast card names raw CAMS "uncorrected" and adds a "Smog-alert estimate: CAMS × 1.41"
+line with the value the alerts use, explaining where the multiplier comes from. The smog banner
+says when the worst city is a computer estimate ("Turbat (345, computer estimate, no sensor
+check)").
+
+## 5. Freshness
 
 Measured from the **observation's own timestamp** (`last_sensor_reading_utc`), not from when the
 page is opened or when the pipeline ran.
@@ -101,7 +175,7 @@ page is opened or when the pipeline ran.
 
 The site-wide "data is X hours old" warning (Fix 5) is unchanged.
 
-## 5. Tests
+## 6. Tests
 
 * dbt unit tests (`dbt/models/gold/_unit_tests.yml`, run on every `dbt build` on DuckDB and
   BigQuery): the hourly tiers (Abbottabad with 1 sensor → `sensors_limited`, `measured`, 40; with
@@ -114,13 +188,22 @@ The site-wide "data is X hours old" warning (Fix 5) is unchanged.
   zones, freshness boundaries, ranking with missing values, the sensor-only filter, map styles
   (an estimate is never filled), history gaps not filled, compare-page period labels, the
   3-sensor truth unchanged, the Abbottabad unit test present, `city_status` published.
+* P0-2b: dbt unit tests for `sensor_agreement` (a 50/210 pair → disagree, 10/30 → agree because
+  the gap is under 30, 150/160 → agree) and `sensor_check` (corroborated, sensors_disagree,
+  uncorroborated, no_sensor); `tests/test_daily_alerts.py` for the multiplier: no sensor, one
+  sensor, two agreeing, two disagreeing, 3+ sensors and mixed weeks, too few days, a city with no
+  complete day, extreme values clamped, old data without the new columns, and an end-to-end
+  build where one high sensor cannot raise an alert; `tests/test_provenance.py` for the ranking
+  label, the language-proof filter, both languages' texts, and forecast inputs unchanged.
 
-## 6. Known limits
+## 7. Known limits
 
 * **Calibration age.** The brand corrections were tested against the official monitors whose
   data ends in February 2026. Sensors drift; the corrections have not been re-checked since.
 * **One sensor can be wrong.** With 1–2 sensors the peer check has nobody to compare with. The
   city page says how many hours used only 1–2 sensors, and the "1 or 2 sensors" source is named.
+  Two sensors that disagree are flagged (section 4), but two that are wrong *in the same way*
+  cannot be caught, and a single sensor cannot be checked at all.
   Cities that often rely on 1 sensor: Bahawalpur, Multan, Gujranwala, Hyderabad, Larkana, and
   Abbottabad for part of the time.
 * **Distance.** A city's sensors are matched by distance; Abbottabad's main sensor is about 10 km

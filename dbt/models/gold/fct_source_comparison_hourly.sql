@@ -21,7 +21,10 @@ lowcost as (
         {{ median_agg('pm25_raw') }} as lowcost_median_raw_pm25,
         count(*) as lowcost_sensors,
         -- P0-2: how many of them were corrected by their provider's calibration
-        sum(case when calibration = 'calibrated' then 1 else 0 end) as lowcost_calibrated_sensors
+        sum(case when calibration = 'calibrated' then 1 else 0 end) as lowcost_calibrated_sensors,
+        -- P0-2b: lowest and highest sensor, so 2 disagreeing sensors can be recognised
+        min(pm25) as lowcost_min_pm25,
+        max(pm25) as lowcost_max_pm25
     from clean
     where not is_reference_grade
     group by 1, 2
@@ -53,6 +56,8 @@ select
     coalesce(l.lowcost_sensors, 0) as lowcost_sensors,
     cast(coalesce(l.lowcost_calibrated_sensors, 0) as {{ dbt.type_int() }})
         as lowcost_calibrated_sensors,
+    l.lowcost_min_pm25,
+    l.lowcost_max_pm25,
     r.reference_pm25,
     coalesce(r.reference_monitors, 0) as reference_monitors,
     l.lowcost_median_pm25 - a.pm25 as lowcost_minus_cams,

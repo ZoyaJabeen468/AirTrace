@@ -277,3 +277,108 @@ def test_dashboard_topic_names_match_the_sender():
 
     for name in ("Lahore", "Dera Ismail Khan", "Rawalpindi"):
         assert f"{notify.PREFIX}-{notify.slug(name)}" == da.topic(name)
+
+
+# ---------- P0-2b: the CAMS multiplier is protected from unverified sensors ----------------
+
+NATIONAL = 1.4
+
+
+def ratio_daily(cases: dict[str, tuple[str, float]], days: int = 7, city_ratio=None):
+    """city -> (sensor_check, our number / CAMS) for each of `days` complete days."""
+    dates = pd.date_range("2026-12-13", periods=days)
+    rows = [
+        {
+            "city_code": code,
+            "local_date": d,
+            "hours_with_pm25": 24,
+            "pm25_mean": 50.0,
+            "pm25_best_mean": 50.0 * factor,
+            "sensor_check": check,
+            "cams_city_ratio": (city_ratio or {}).get(code),
+            "cams_national_ratio": NATIONAL,
+        }
+        for code, (check, factor) in cases.items()
+        for d in dates
+    ]
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize(
+    ("check", "factor", "expected", "sensor_days"),
+    [
+        ("no_sensor", NATIONAL, NATIONAL, 0),  # no sensor: the estimate, as before
+        ("uncorroborated", 3.5, NATIONAL, 0),  # one sensor: never sets the multiplier
+        ("corroborated", 2.5, 2.5, 7),  # two agreeing sensors (or 3+): used
+        ("sensors_disagree", 2.9, NATIONAL, 0),  # two sensors far apart: not used
+    ],
+)
+def test_multiplier_uses_only_trusted_days(check, factor, expected, sensor_days):
+    r = da.cams_ratio(ratio_daily({"XXX": (check, factor)})).loc["XXX"]
+    assert r["ratio"] == pytest.approx(expected)
+    assert r["basis"] == "recent_days" and r["sensor_days"] == sensor_days
+
+
+def test_untrusted_days_fall_back_to_the_citys_own_consensus_ratio_first():
+    d = ratio_daily({"XXX": ("uncorroborated", 3.5)}, city_ratio={"XXX": 2.0})
+    assert da.cams_ratio(d).loc["XXX", "ratio"] == pytest.approx(2.0)
+
+
+def test_three_or_more_sensors_and_mixed_weeks():
+    d = ratio_daily({"LHE": ("corroborated", 2.0)})
+    # a week where 3 days rest on one high sensor: those days count as the estimate
+    one = ratio_daily({"HDD": ("corroborated", 2.0)})
+    one.loc[one.index[:3], ["sensor_check", "pm25_best_mean"]] = ["uncorroborated", 200.0]
+    r = da.cams_ratio(pd.concat([d, one]))
+    assert r.loc["LHE", "ratio"] == pytest.approx(2.0)
+    assert r.loc["HDD", "ratio"] == pytest.approx((3 * NATIONAL + 4 * 2.0) / 7)
+    assert r.loc["HDD", "sensor_days"] == 4
+
+
+def test_extreme_multipliers_are_clamped_and_never_come_from_one_sensor():
+    r = da.cams_ratio(ratio_daily({"AGR": ("corroborated", 5.0), "ONE": ("uncorroborated", 5.0)}))
+    assert r.loc["AGR", "ratio"] == pytest.approx(da.RATIO_LIMITS[1])
+    assert r.loc["ONE", "ratio"] == pytest.approx(NATIONAL)
+
+
+def test_too_few_usable_days_use_the_national_ratio():
+    d = ratio_daily({"THN": ("corroborated", 2.5)}, days=2)
+    d = pd.concat([d, ratio_daily({"LHE": ("corroborated", 2.0)})])
+    r = da.cams_ratio(d).loc["THN"]
+    assert r["basis"] == "national" and r["ratio"] == pytest.approx(NATIONAL)
+
+
+def test_a_city_with_no_complete_days_gets_the_national_ratio_not_raw_cams():
+    d = ratio_daily({"LHE": ("corroborated", 2.0), "GAP": ("no_sensor", NATIONAL)})
+    d.loc[d["city_code"] == "GAP", "hours_with_pm25"] = 10  # never a complete day
+    r = da.cams_ratio(d).loc["GAP"]
+    assert r["basis"] == "national" and r["ratio"] == pytest.approx(NATIONAL)
+
+
+def test_data_from_before_the_safeguard_keeps_the_old_rule():
+    d = ratio_daily({"KHI": ("corroborated", 2.0)}).drop(
+        columns=["sensor_check", "cams_city_ratio", "cams_national_ratio"]
+    )
+    assert da.cams_ratio(d).loc["KHI", "ratio"] == pytest.approx(2.0)
+
+
+def test_one_high_sensor_cannot_trigger_an_alert(tmp_path):
+    """The Abbottabad case: one or two disagreeing sensors read 3-4x CAMS all week."""
+    folder = write_open(tmp_path / "open", khi_cams=(35.0, 35.0))
+    daily = pd.read_parquet(folder / "city_daily.parquet")
+    daily["sensor_check"] = "corroborated"
+    daily["cams_city_ratio"] = None
+    daily["cams_national_ratio"] = NATIONAL
+    khi = daily["city_code"] == "KHI"
+    daily.loc[khi, "pm25_best_mean"] = 50.0 * 3.5
+    daily.loc[khi, "sensor_check"] = "sensors_disagree"
+    daily.to_parquet(folder / "city_daily.parquet")
+    feed = da.build(folder, MORNING, [])
+    assert "KHI" not in by_city(feed)  # 35 x 1.4 = 49: below Unhealthy
+    khi_out = [o for o in feed["outlook"] if o["city_code"] == "KHI"]
+    assert {o["multiplier"] for o in khi_out} == {NATIONAL}
+    assert {o["multiplier_sensor_days"] for o in khi_out} == {0}
+    # with trusted sensor days the same readings would have raised an alert (35 x 3 = 105)
+    daily.loc[khi, "sensor_check"] = "corroborated"
+    daily.to_parquet(folder / "city_daily.parquet")
+    assert "KHI" in by_city(da.build(folder, MORNING, []))

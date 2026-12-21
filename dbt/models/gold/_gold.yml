@@ -76,6 +76,16 @@ models:
         description: P0-2. Number of sensors behind a sensor-based value (0 for estimates).
       - name: sensors_calibrated
         description: P0-2. How many of sensors_used were calibrated.
+      - name: sensor_agreement
+        description: >
+          P0-2b. How well a sensor-based value is cross-checked: reference (official monitor),
+          consensus (3+ sensors), agree (2 sensors within 2x / 30 µg/m³), disagree (2 sensors
+          further apart; the value is their mean and which one is right is unknown), single
+          (1 sensor), none (no sensor).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [reference, consensus, agree, disagree, single, none]}
 
   - name: fct_city_daily
     description: >
@@ -127,6 +137,26 @@ models:
         description: P0-2. Hours whose value is a CAMS model estimate.
       - name: completeness
         description: P0-2. Hours with any value / 24 (today is partial until the day ends).
+      - name: hours_corroborated
+        description: P0-2b. Hours whose value was cross-checked (monitor, 3+ sensors or 2 agreeing sensors).
+      - name: hours_single_sensor
+        description: P0-2b. Hours whose value came from 1 sensor only.
+      - name: hours_sensors_disagree
+        description: P0-2b. Hours where the 2 reporting sensors disagreed (fct_city_hourly.sensor_agreement).
+      - name: sensor_check
+        description: >
+          P0-2b. corroborated (75 %+ of the day's hours cross-checked), sensors_disagree (2 sensors far apart in
+          25 %+ of the sensor hours), uncorroborated (otherwise, e.g. mostly one sensor),
+          no_sensor (the value is an estimate). Used by the daily smog alerts to decide which
+          days may set a city's CAMS multiplier.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [corroborated, sensors_disagree, uncorroborated, no_sensor]}
+      - name: cams_city_ratio
+        description: P0-2b. The city's own ground/CAMS ratio in force that day (from 3+-sensor truth), if any.
+      - name: cams_national_ratio
+        description: P0-2b. The national ground/CAMS ratio in force that day (from 3+-sensor truth).
       - name: hours_with_pm25
         data_tests:
           - value_between: {arguments: {min_value: 0, max_value: 24}}
@@ -206,6 +236,10 @@ models:
           - accepted_values: {arguments: {values: [reference, lowcost_consensus, none]}}
       - name: reference_minus_cams
         description: Reference monitor minus CAMS (positive = the model under-estimates).
+      - name: lowcost_min_pm25
+        description: P0-2b. Lowest unflagged low-cost sensor that hour (calibrated).
+      - name: lowcost_max_pm25
+        description: P0-2b. Highest unflagged low-cost sensor that hour (calibrated).
 
   - name: fct_source_reliability
     description: >

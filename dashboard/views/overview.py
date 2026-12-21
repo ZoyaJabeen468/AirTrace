@@ -16,7 +16,9 @@ from ui import (
     is_phone,
     latest_day,
     prov_label,
+    remember,
     source_label,
+    sticky_choice,
     t,
 )
 
@@ -42,11 +44,17 @@ def render() -> None:
     today["fill"] = [f for f, _, _ in styles]
     today["line"] = [ln for _, ln, _ in styles]
     today["line_w"] = [w for _, _, w in styles]
-    today["data"] = today["pm25_provenance"].map(prov_label)
-    # short form for the ranking table (the full words are in the map tooltip)
-    today["data_short"] = today["pm25_provenance"].map(
-        lambda k: t("cov_" + ("sensor" if pv.is_sensor(k) else k))
-    )
+    kinds = [
+        pv.ranking_kind(k, c)
+        for k, c in zip(today["pm25_provenance"], today["sensor_check"], strict=True)
+    ]
+    # full words for the map tooltip, short ones for the ranking (P0-2b: disagreeing
+    # sensors are said so in both)
+    today["data"] = [
+        prov_label(k) + (f" · {t('prov_disagree_chip')}" if r == "disagree" else "")
+        for k, r in zip(today["pm25_provenance"], kinds, strict=True)
+    ]
+    today["data_short"] = [t("cov_" + r) for r in kinds]
     today["radius"] = 12000 + today["pm25_best_mean"].clip(upper=300) * 250
     # outline in metres like the radius (a ring about 1/8 of it; estimates thicker)
     today["line_m"] = today["radius"] * today["line_w"] / 16
@@ -69,8 +77,11 @@ def render() -> None:
     unhealthy = int((today["pm25_best_mean"] >= CATEGORIES[3][2]).sum())
     k1, k2, k3, k4 = st.columns(4)
     k1.metric(t("day_shown"), day_label(latest))
-    if len(measured):  # the headline "worst" only from cities that were really measured
-        worst = measured.iloc[0]
+    # the headline "worst" only from cities that were really measured, and (P0-2b) not on
+    # the word of 2 sensors that disagree
+    checked = measured[measured["sensor_check"] != "sensors_disagree"]
+    if len(checked):
+        worst = checked.iloc[0]
         k2.metric(f"{t('worst_sensor')} · {worst['pm25_best_mean']:.0f} µg/m³", worst["name"])
     else:
         worst = ranked.iloc[0]
@@ -125,23 +136,28 @@ def render() -> None:
                 )
     with right:
         st.subheader(t("ranking"))
+        options = ["all", "sensor"]
+        index, key = sticky_choice("rank_filter", options, "all")  # survives a language switch
         show = st.radio(
             t("rank_show"),
-            ["all", "sensor"],
+            options,
+            index=index,
             format_func=lambda k: t("rank_all" if k == "all" else "rank_sensor"),
             horizontal=True,
-            key="rank_filter",
+            key=key,
         )
+        remember("rank_filter", show)
         rank = pv.ranking(today, sensor_only=show == "sensor")
         if rank.empty:
             st.info(t("rank_none"))
             return
         province = "province"
-        # the data column is kept on phones too: an estimate must never pass for a measurement
-        cols = ["name", "pm25_best_mean", "category", "data_short"]
+        # the data column sits next to the city, on phones too and in Urdu (whose wider
+        # script pushed it off-screen): an estimate must never pass for a measurement
+        cols = ["name", "data_short", "pm25_best_mean", "category"]
         if not phone:
             cols = [
-                "name", "pm25_best_mean", "category", "data_short", "source", "pm25_7d", "pm25_mean"
+                "name", "data_short", "pm25_best_mean", "category", "source", "pm25_7d", "pm25_mean"
             ]  # fmt: skip
         view = rank[cols]
         event = st.dataframe(
@@ -158,7 +174,7 @@ def render() -> None:
                 "source": t("source"),
                 "pm25_mean": st.column_config.NumberColumn(t("cams_model"), format="%.0f"),
                 "category": t("category"),
-                "data_short": st.column_config.TextColumn(t("data_col"), width="medium"),
+                "data_short": st.column_config.TextColumn(t("data_col"), width="small"),
                 "pm25_7d": st.column_config.NumberColumn(t("avg_7d"), format="%.0f"),
             },
         )

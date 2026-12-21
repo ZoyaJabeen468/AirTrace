@@ -101,11 +101,11 @@ def smog_banner() -> None:
         if len(bad):
             names = city_names(table("cities"))
             w = bad.loc[bad["pm25"].idxmax()]
-            st.warning(
-                t("banner", when=t(word), n=len(bad), m=len(d),
-                  worst=f"{names.get(w['city_code'], w['city_code'])} ({ltr(f'{w.pm25:.0f}')})"),
-                icon="😷",
-            )  # fmt: skip
+            # P0-2b: a corrected-CAMS value is a model estimate: say so, never imply a sensor
+            est = f", {t('banner_est')}" if w.get("source") == "corrected_cams" else ""
+            name = names.get(w["city_code"], w["city_code"])
+            worst = f"{name} ({ltr(f'{w.pm25:.0f}')}{est})"
+            st.warning(t("banner", when=t(word), n=len(bad), m=len(d), worst=worst), icon="😷")
             st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon="🔔")
             return
 

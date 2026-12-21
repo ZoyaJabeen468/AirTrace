@@ -16,6 +16,14 @@
 --                   estimated    the CAMS model, adjusted or not (no sensor that hour)
 --                   unavailable  no value at all
 --   sensors_used / sensors_calibrated  how many sensors are behind a sensor-based value
+--   sensor_agreement  P0-2b, how well a sensor-based value is cross-checked:
+--                   reference   an official monitor
+--                   consensus   3+ sensors (the median; one bad sensor can't move it)
+--                   agree       2 sensors within {{ var('pair_disagree_ratio') }}x / {{ var('pair_disagree_gap') }} µg/m³ of each other
+--                   disagree    2 sensors further apart: the value is their mean, but which
+--                               one is right is unknown
+--                   single      1 sensor, nothing to compare it with
+--                   none        no sensor (an estimate) or no value
 -- best_truth_pm25 (3+ sensors) is unchanged: forecasts, CAMS ratios and reliability scores
 -- are still judged against the consensus only.
 with base as (
@@ -24,6 +32,8 @@ with base as (
         x.best_truth_pm25,
         x.truth_source,
         x.lowcost_median_pm25,
+        x.lowcost_min_pm25,
+        x.lowcost_max_pm25,
         coalesce(x.lowcost_sensors, 0) as lowcost_sensors,
         coalesce(x.lowcost_calibrated_sensors, 0) as lowcost_calibrated_sensors,
         coalesce(x.reference_monitors, 0) as reference_monitors,
@@ -81,7 +91,18 @@ labelled as (
             when pm25_best_source in ('sensors', 'sensors_limited')
                 then case when lowcost_calibrated_sensors > 0 then 'calibrated' else 'measured' end
             else 'estimated'
-        end as pm25_provenance
+        end as pm25_provenance,
+        case
+            when pm25_best_source = 'reference' then 'reference'
+            when pm25_best_source = 'sensors' then 'consensus'
+            when pm25_best_source = 'sensors_limited' and lowcost_sensors = 1 then 'single'
+            when pm25_best_source = 'sensors_limited'
+                and lowcost_max_pm25 > {{ var('pair_disagree_ratio') }} * lowcost_min_pm25
+                and lowcost_max_pm25 - lowcost_min_pm25 > {{ var('pair_disagree_gap') }}
+                then 'disagree'
+            when pm25_best_source = 'sensors_limited' then 'agree'
+            else 'none'
+        end as sensor_agreement
     from best
 )
 
@@ -119,5 +140,6 @@ select
     {{ pm25_category('pm25_best') }} as pm25_best_category,
     pm25_provenance,
     cast(sensors_used as {{ dbt.type_int() }}) as sensors_used,
-    cast(sensors_calibrated as {{ dbt.type_int() }}) as sensors_calibrated
+    cast(sensors_calibrated as {{ dbt.type_int() }}) as sensors_calibrated,
+    sensor_agreement
 from labelled

@@ -56,6 +56,21 @@ def badge(pm: float | None, big: bool = False) -> str:
     return f"<span class='{cls}' style='background:{c[4]};color:{c[5]}'>{name}</span>"
 
 
+def sticky_choice(name: str, options: list[str], default: str) -> tuple[int, str]:
+    """(index, widget key) for a widget whose label changes with the language.
+
+    Streamlit treats a widget with a new label as a new widget, so a translated label would
+    reset the choice when the language changes. The choice is kept under its own name and
+    the widget gets one key per language; call remember() with the result."""
+    choice = st.session_state.get(name, default)
+    index = options.index(choice) if choice in options else options.index(default)
+    return index, f"{name}__{lang()}"
+
+
+def remember(name: str, value) -> None:
+    st.session_state[name] = value
+
+
 def prov_label(kind) -> str:
     """'● Sensor measured', '○ Computer estimate'... (symbol + words, never colour alone)."""
     kind = kind if kind in pv.KINDS else "unavailable"

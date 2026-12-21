@@ -1256,3 +1256,40 @@ estimate, no data) and the age of its newest real reading.
    showing its source, dashed lines for estimated cities, and the label next to every number.
 6. **How did you keep older data and consumers working?** New columns only (nothing renamed),
    a fallback that derives the label from the old source column, a changelog entry.
+
+## P0-2b: When two sensors disagree, and keeping alerts safe
+
+**What went wrong.** P0-2 let 1–2 sensors set the *displayed* value. The smog alerts for
+cities without a forecast correct CAMS with "our number ÷ CAMS" over 7 days, so that change
+quietly fed one sensor (Hyderabad, Larkana) or two disagreeing ones (Abbottabad) into the
+alerts: the multiplier jumped from about 1.4 to as much as 3.0, and alerts went out. The lesson:
+**a change in one table can change every consumer of it**. The deployment check caught it.
+
+**Terms.**
+* *Downstream consumer*: anything that reads a table (dashboard, alerts, models). Changing a
+  column's meaning changes them all.
+* *Corroboration*: a reading confirmed by an independent one (a monitor, 3+ sensors, or a second
+  sensor that agrees).
+* *Safeguard / fallback*: when the evidence is too weak, use a known, conservative value (here,
+  CAMS × the 3+-sensor ratio, else the national ratio) instead of the raw input.
+
+**What was done.**
+* `fct_source_comparison_hourly` keeps the lowest and highest sensor; `fct_city_hourly` labels
+  each hour `consensus`, `agree`, `disagree`, `single`; `fct_city_daily` gets `sensor_check`.
+* The disagreement rule (> 2× and > 30 µg/m³) came from a study of 133,462 sensor pairs judged
+  against the other sensors in the same hour, not from a guess.
+* The value shown is not changed (the pair mean still beats the model); it is labelled.
+* The alert multiplier uses only trusted days; the feed says which basis was used.
+
+### Interview questions
+
+1. **Why did a display change affect alerts?** The alert code reused the displayed value as
+   "ground truth" for its multiplier. Find every reader of a column before changing what it means.
+2. **How can you detect a bad sensor when there are only two?** You can't tell *which* is bad, only
+   that they disagree. Mark it, don't guess, and don't let it drive decisions.
+3. **Why not just take the lower reading?** No evidence says the lower one is right; under-warning
+   in smog is also a harm. Falling back to an independent, checked ratio is defensible.
+4. **How did you choose 2× and 30 µg/m³?** Leave-one-out on hours with 5+ sensors: error of the
+   pair mean by how far apart the pair was; the rule flags the 6 % of pairs with large errors.
+5. **How did you check the fix?** Unit tests for every case (no sensor to 3+, too few days,
+   clamping, old data), and a 90-day replay of the multiplier and alert days before and after.

@@ -166,6 +166,17 @@ DEPRECATED = {
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
     (
+        "2026-12-21",
+        "Disagreeing sensors and alert safeguard (P0-2b). `city_hourly` gains "
+        "`sensor_agreement` (reference, consensus, agree, disagree, single, none); "
+        "`city_daily` gains `sensor_check` (corroborated, sensors_disagree, uncorroborated, "
+        "no_sensor), `hours_corroborated`, `hours_single_sensor`, `hours_sensors_disagree`, "
+        "`cams_city_ratio`, `cams_national_ratio`. Two sensors disagree when one reads more "
+        "than 2x the other and more than 30 ug/m3 apart. The smog alerts' CAMS multiplier now "
+        "uses only sensor-checked or fully estimated days, and `alerts_daily.json` outlook "
+        "rows show `multiplier`, `multiplier_basis` and `multiplier_sensor_days`.",
+    ),
+    (
         "2026-12-20",
         "Data provenance (P0-2). New `city_status` table (sensors active and reporting, "
         "last sensor reading, share of measured / calibrated / estimated hours over 7 days). "

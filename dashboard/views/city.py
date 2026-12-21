@@ -8,7 +8,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 from i18n import MONTHS_UR
-from loader import city_status, has, hour_by_month, smoke_daily, table
+from loader import alerts, city_status, has, hour_by_month, smoke_daily, table
 from style import chart_theme
 from ui import (
     advice,
@@ -30,6 +30,7 @@ from ui import (
     ur,
 )
 
+from views import notify
 from views.charts import pm_trend
 
 
@@ -56,6 +57,11 @@ def provenance_details(row: pd.DataFrame, kind: str, st_row) -> None:
             r.get("hours_with_pm25", 0) or 0
         )
         ground = int(r["hours_ground"])
+        if r.get("sensor_check") == "sensors_disagree":  # P0-2b
+            st.warning(
+                t("city_disagree_warn", h=int(r.get("hours_sensors_disagree", 0) or 0), n=ground),
+                icon="⚠️",
+            )
         if kind == "estimated":
             st.warning(t("city_estimate_warn"), icon="⚠️")
         elif kind == "mixed":
@@ -98,6 +104,12 @@ def render() -> None:
     cams = row["pm25_mean"].iloc[0] if len(row) else None
     src = row["pm25_best_source"].iloc[0] if len(row) else None
     kind = row["pm25_provenance"].iloc[0] if len(row) else "unavailable"
+    check = row["sensor_check"].iloc[0] if len(row) else None
+    chip = (
+        f" <span class='aq-prov aq-prov-mixed'>{html.escape(t('prov_disagree_chip'))}</span>"
+        if check == "sensors_disagree"
+        else ""
+    )
     status = city_status()
     st_row = status.loc[code] if status is not None and code in status.index else None
     week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
@@ -109,7 +121,7 @@ def render() -> None:
             f"""<div class='aq-card'>
 <h3>{html.escape(t("today_in", city=names[code], day=day_label(latest)))}</h3>
 <div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³ PM2.5</span></div>
-<div style='margin:.5rem 0'>{badge(pm, big=True)} {prov_badge(kind)}</div>
+<div style='margin:.5rem 0'>{badge(pm, big=True)} {prov_badge(kind)}{chip}</div>
 <div class='aq-muted'><b>{t("advice")}:</b> {html.escape(advice(pm))}</div>
 <div class='aq-muted' style='margin-top:.3rem'><b>{t("source")}:</b>
 {html.escape(source_label(src))}</div>
@@ -154,18 +166,40 @@ def render() -> None:
             fc = fc[fc["model"].isin([ours, "cams"])]
         if fc.empty:
             st.info(t("no_forecast"))
+        # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
+        # value too, named for what it is, so the page and the alert never disagree silently
+        alert_est = {
+            r.day: r
+            for r in notify.outlook(alerts()).itertuples()
+            if r.city_code == code and r.source == "corrected_cams"
+        }
+        note = None
         for day, g in fc.groupby("target_date"):
             lines = "".join(
-                f"<div style='margin:.25rem 0'>{html.escape(model_name(r.model))}: "
+                f"<div style='margin:.25rem 0'>"
+                f"{html.escape(t('fc_cams_raw') if r.model == 'cams' else model_name(r.model))}: "
                 f"<b>{pm_fmt(r.predicted_pm25)}</b> {badge(r.predicted_pm25)}</div>"
                 for r in g.sort_values(
                     "model", key=lambda m: m != "cams", ascending=False
                 ).itertuples()
             )
+            a = alert_est.get(pd.Timestamp(day).date())
+            if a is not None and pd.notna(getattr(a, "multiplier", None)):
+                m = f"{a.multiplier:.2f}"
+                lines += (
+                    f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_est', m=m))}: "
+                    f"<b>{pm_fmt(a.pm25)}</b> {badge(a.pm25)}</div>"
+                )
+                days = int(getattr(a, "multiplier_sensor_days", 0) or 0)
+                note = (
+                    t("fc_alert_note_city", m=m, s=days) if days else t("fc_alert_note_other", m=m)
+                )
             st.markdown(
                 f"<div class='aq-card'><h3>{day_label(day)}</h3>{lines}</div>",
                 unsafe_allow_html=True,
             )
+        if note:
+            st.caption(note)
     with smoke_col:
         st.subheader(t("smoke_today"))
         attr = smoke_daily()
