@@ -1293,3 +1293,37 @@ alerts: the multiplier jumped from about 1.4 to as much as 3.0, and alerts went 
    pair mean by how far apart the pair was; the rule flags the 6 % of pairs with large errors.
 5. **How did you check the fix?** Unit tests for every case (no sensor to 3+, too few days,
    clamping, old data), and a 90-day replay of the multiplier and alert days before and after.
+
+## P0-3 step 1: Recording what each forecast could see
+
+**Why.** The P0.3 investigation found forecasts made from 16-day-old sensor truth, evening
+forecasts made from a day that had not ended, and live weather from a different source
+(forecast model) than training (ERA5). None of this was visible, because a forecast file held
+only the numbers. You cannot judge, or explain, a prediction without knowing its inputs.
+
+**Terms.**
+* *Provenance / lineage*: where a value came from and what it was built on.
+* *Train/serve skew*: the model sees different kinds of input when it is used than when it was
+  trained (here ERA5 vs forecast-model weather).
+* *Not recorded vs unavailable*: "we did not write it down" (old files) is different from "the
+  data did not exist". Mixing them up would make old forecasts look broken.
+
+**What was done.** `forecast/predict.py` adds seven columns to every new forecast, computed
+only from data on or before the issue day; `forecasts_latest` publishes them (typed NULLs and
+`not_recorded` for older files); the BigQuery loader now merges the columns of all forecast
+files, so an old file read first cannot drop the new columns.
+
+**How we proved nothing else changed.** The current code was run twice on the same data
+(identical: it is deterministic), then the new code: all 66 predictions identical. A test adds
+an unfinished next day with absurd values and checks the forecasts do not move.
+
+### Interview questions
+
+1. **Why store input metadata with each prediction instead of recomputing it later?** Data is
+   revised (late sensor readings, ERA5 replacing forecast weather); only a snapshot taken at
+   prediction time tells you what the model actually saw.
+2. **How did you make sure a "metadata only" change didn't change the model?** Same data, same
+   seeds, compare every prediction before and after; plus a test that future data cannot reach
+   the features.
+3. **How do you add columns to an append-only dataset without rewriting history?** Read with
+   union-by-name, fill missing columns with typed NULLs, and label them "not recorded".

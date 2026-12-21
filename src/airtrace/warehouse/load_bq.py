@@ -23,6 +23,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import pyarrow as pa
 import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 
@@ -50,13 +51,21 @@ DATASET = "airtrace_silver"
 LOCATION = "US"  # BigQuery sandbox default; dbt's prod target uses the same
 
 
-def combine_parquet(table_dir: Path, out_file: Path) -> int:
+def combine_parquet(table_dir: Path, out_file: Path, unify: bool = False) -> int:
     """Stream every Parquet file under `table_dir` into one file. Returns the row count.
 
     Hive partition folders (year=2024/) are not turned into columns: every value
     they hold is already a real column (e.g. ts_utc), so nothing is lost.
     """
     dataset = ds.dataset(table_dir, format="parquet")  # skips _SUCCESS and .crc files
+    # Files written at different times can have different columns (P0.3 added forecast
+    # provenance columns to new issued forecasts only). Use every file's columns, so a
+    # column is never dropped because the first file is old; older files get NULLs there.
+    # Only for tables asked to (the forecast files); Spark tables keep their single schema.
+    schemas = [f.physical_schema for f in dataset.get_fragments()] if unify else []
+    if schemas:
+        unified = pa.unify_schemas(schemas, promote_options="permissive")
+        dataset = ds.dataset(table_dir, format="parquet", schema=unified)
     rows = 0
     # BigQuery reads microsecond timestamps as TIMESTAMP, but nanosecond ones as plain
     # INT64 numbers, so times are always written in microseconds.
@@ -86,7 +95,7 @@ def load_table(client, base: Path, name: str, workdir: Path, folder: Path | None
     from google.cloud import bigquery
 
     local = workdir / f"{name}.parquet"
-    rows = combine_parquet(folder or base / name, local)
+    rows = combine_parquet(folder or base / name, local, unify=name in EXTRA_TABLES)
     job_config = bigquery.LoadJobConfig(
         source_format=bigquery.SourceFormat.PARQUET,
         write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,

@@ -106,6 +106,7 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
         with ours as (
             select model, city_code, cast(issue_date as date) as issue_date,
                    cast(target_date as date) as target_date, lead_day, predicted_pm25,
+                   cast(issued_at_utc as timestamp) as issued_at_utc, {provenance},
                    row_number() over (partition by model, city_code, lead_day
                                       order by issue_date desc, issued_at_utc desc) as rn
             from read_parquet('{data}/forecast/issued/**/*.parquet', union_by_name = true)
@@ -121,11 +122,17 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
             where target_date >= (select min(target_date) from ours where rn = 1)
         )
         select model, city_code, issue_date, target_date, lead_day,
-               round(predicted_pm25, 1) as predicted_pm25
+               round(predicted_pm25, 1) as predicted_pm25,
+               issued_at_utc, truth_latest_date, truth_age_days, truth_hours_on_issue_day,
+               cams_hours_on_issue_day, weather_source,
+               -- P0.3: files issued before P0.3 did not record their inputs
+               coalesce(input_day_status, 'not_recorded') as input_day_status
         from ours where rn = 1
         union all
+        -- CAMS is not our model: our input provenance does not apply to it
         select model, city_code, issue_date, target_date, lead_day,
-               round(predicted_pm25, 1)
+               round(predicted_pm25, 1),
+               null, null, null, null, null, null, null
         from cams where rn = 1
         order by city_code, lead_day, model
         """,
@@ -165,6 +172,14 @@ DEPRECATED = {
 
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
+    (
+        "2026-12-22",
+        "Forecast input provenance (P0.3 step 1). `forecasts_latest` gains `issued_at_utc`, "
+        "`truth_latest_date`, `truth_age_days`, `truth_hours_on_issue_day`, "
+        "`cams_hours_on_issue_day`, `weather_source` and `input_day_status` (complete, "
+        "partial, stale, unavailable; not_recorded for forecasts issued before this change). "
+        "They describe what the models could see; forecast values are unchanged.",
+    ),
     (
         "2026-12-21",
         "Disagreeing sensors and alert safeguard (P0-2b). `city_hourly` gains "
@@ -212,10 +227,43 @@ CHANGELOG = [
     ),
 ]
 
+# P0.3: input provenance of our forecasts (see airtrace.forecast.predict). Files issued
+# before P0.3 lack these columns, so the export fills them with typed NULLs.
+FORECAST_PROVENANCE = {
+    "truth_latest_date": "date",
+    "truth_age_days": "bigint",
+    "truth_hours_on_issue_day": "bigint",
+    "cams_hours_on_issue_day": "bigint",
+    "weather_source": "varchar",
+    "input_day_status": "varchar",
+}
+
+
+def provenance_select(con, data: Path) -> str:
+    """Select list for the provenance columns: the column where any issued file has it,
+    else a typed NULL (older files never recorded it)."""
+    glob = f"{data.as_posix()}/forecast/issued/**/*.parquet"
+    present = set(
+        con.sql(f"select * from read_parquet('{glob}', union_by_name = true) limit 0").columns
+    )
+    return ", ".join(
+        f"cast({c} as {t}) as {c}" if c in present else f"cast(null as {t}) as {c}"
+        for c, t in FORECAST_PROVENANCE.items()
+    )
+
+
 EXTRA_DOCS = {
     "forecasts_latest": "The newest forecast of each model (combined = average of "
     "LightGBM and LSTM, the one the website shows; LightGBM; LSTM; CAMS) per city "
-    "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³.",
+    "and target day (lead_day 1 = issued the day before), daily mean PM2.5 in µg/m³. "
+    "Input provenance of our models (P0.3; empty for CAMS): `issued_at_utc` when the "
+    "forecast was made; `truth_latest_date` newest day with sensor truth (official monitor "
+    "or 3+ sensors, 18+ hours) on or before the issue day and `truth_age_days` its age; "
+    "`truth_hours_on_issue_day` and `cams_hours_on_issue_day` hours available for the issue "
+    "day; `weather_source` (era5, forecast_model, mixed); `input_day_status`: complete, "
+    "partial (day not over, or no own truth, or missing CAMS hours), stale (truth older "
+    "than the day before), unavailable (no truth or no CAMS), or not_recorded (issued "
+    "before P0.3: unknown, not missing).",
     "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
     "Module 2), newest first. These runs mix live readings with simulated street sensors; "
     "`is_simulated_smog` marks the city given a simulated smog episode.",
@@ -245,7 +293,10 @@ def export(data: Path, out: Path) -> dict:
             if name in needs and not any((data / needs[name]).rglob("*.parquet")):
                 log.warning("No files in %s yet: skipping %s", data / needs[name], name)
                 continue
-            rel = con.sql(sql.format(data=data.as_posix()))
+            extra = {}
+            if name == "forecasts_latest":
+                extra["provenance"] = provenance_select(con, data)
+            rel = con.sql(sql.format(data=data.as_posix(), **extra))
             rel.write_parquet(str(out / f"{name}.parquet"), compression="zstd")
             if csv:
                 rel.write_csv(str(out / f"{name}.csv"))

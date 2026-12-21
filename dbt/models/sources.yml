@@ -46,3 +46,28 @@ sources:
           external_location: >-
             read_parquet('{{ env_var('AIRTRACE_DATA_DIR', 'data') }}/forecast/issued/**/*.parquet',
             union_by_name = true)
+        columns:
+          - name: issued_at_utc
+            description: When the pipeline run made the forecast (UTC clock time).
+          # P0.3 step 1: input provenance. Only in files issued from 22 Dec 2026; NULL in
+          # older files, where it was not recorded (unknown, not missing). Not tested here:
+          # the DuckDB build runs before the day's forecast, when no file may have them yet.
+          - name: truth_latest_date
+            description: >
+              Newest local day with sensor truth (official monitor or 3+ sensors, 18+ hours,
+              int_city_truth_daily) on or before the issue day.
+          - name: truth_age_days
+            description: Issue day minus truth_latest_date (0 = the issue day has its own truth).
+          - name: truth_hours_on_issue_day
+            description: Hours of sensor truth (best_truth_pm25) on the issue day, 0-24.
+          - name: cams_hours_on_issue_day
+            description: Hours of CAMS PM2.5 on the issue day, 0-24.
+          - name: weather_source
+            description: >
+              Weather product of the issue day's hours in stg_weather_hourly: era5
+              (reanalysis), forecast_model, mixed, or NULL if there was none.
+          - name: input_day_status
+            description: >
+              complete (issue day over, own truth, 24 CAMS hours); partial (day not over when
+              issued, or truth only from the day before, or CAMS hours missing); stale (newest
+              truth older than the day before); unavailable (no truth or no CAMS hours).
