@@ -19,6 +19,12 @@ how bad the air will be TODAY and TOMORROW (Pakistan time):
   site showed before P0-2). With fewer than 3 usable days the national ratio is used.
   So one unverified sensor can never set a city's alerts.
 
+P0.3 transparency: where an outlook row or alert uses our forecast, it carries the input
+provenance recorded when THAT forecast was issued (forecast/predict.py): status, newest
+qualifying sensor truth and its age, issue time, and a plain note when the inputs were
+stale, unavailable, partial or not recorded. This only describes the inputs: values,
+levels, the choice of source and the repeat rules are exactly as before.
+
 A city gets an alert when a day is "Unhealthy" or worse (PM2.5 >= 55.5). Each city and day
 is announced once; a second message only if the level gets worse. The history (30 days)
 is published with the open dataset as alerts_daily.json and alerts.xml (an RSS feed),
@@ -105,6 +111,15 @@ ADVICE = {
     ),
 }
 DAY_WORDS = {0: ("today", "آج"), 1: ("tomorrow", "کل")}
+
+# P0.3: input provenance of our forecast, copied from forecasts_latest into the feed
+FORECAST_PROVENANCE = {
+    "input_day_status": "forecast_input_day_status",
+    "truth_latest_date": "forecast_truth_latest_date",
+    "truth_age_days": "forecast_truth_age_days",
+    "issued_at_utc": "forecast_issued_at_utc",
+}
+TRUTH_MAX_AGE_DAYS = 2  # same rule as the website's forecast display (forecast_rules.py)
 
 
 def level_of(pm25: float) -> int:
@@ -223,7 +238,13 @@ def expected(daily: pd.DataFrame, forecasts: pd.DataFrame, days: list[date]) -> 
     ours = f[f["model"] == "combined"]
     if ours.empty:  # data from before Fix 7
         ours = f[f["model"] == "lightgbm"]
-    ours = ours[["city_code", "target_date", "predicted_pm25"]].assign(source="forecast")
+    # P0.3: the forecast's own input provenance travels with it (describes, changes nothing)
+    prov = [c for c in FORECAST_PROVENANCE if c in ours.columns]
+    ours = (
+        ours[["city_code", "target_date", "predicted_pm25", *prov]]
+        .rename(columns=FORECAST_PROVENANCE)
+        .assign(source="forecast")
+    )
     cams = f[f["model"] == "cams"][["city_code", "target_date", "predicted_pm25"]]
     ratio = cams_ratio(daily)
     mult = cams["city_code"].map(ratio["ratio"]).fillna(1.0)
@@ -240,6 +261,102 @@ def expected(daily: pd.DataFrame, forecasts: pd.DataFrame, days: list[date]) -> 
     ]
     out = pd.concat([ours, cams], ignore_index=True).dropna(subset=["predicted_pm25"])
     return out.rename(columns={"predicted_pm25": "pm25", "target_date": "day"})
+
+
+# ---------- P0.3: what the forecast behind an alert could see ----------------------------
+
+
+def _given(v) -> bool:
+    return not (v is None or (not isinstance(v, str) and pd.isna(v)))
+
+
+def input_state(status, age) -> str:
+    """complete, partial, dated (truth exactly 2 days old), stale (older), unavailable,
+    not_recorded (forecast issued before P0.3) or unknown. Mirrors the website's
+    dashboard/forecast_rules.display_state, so pages and messages say the same."""
+    status = str(status) if _given(status) else None
+    age = int(age) if _given(age) else None
+    if status == "unavailable":
+        return "unavailable"
+    if age is not None and age > TRUTH_MAX_AGE_DAYS:
+        return "stale"
+    if status in (None, "not_recorded"):
+        return "not_recorded"
+    if status == "stale":
+        return "stale" if age is None else "dated"
+    return status if status in ("partial", "complete") else "unknown"
+
+
+def input_note(state: str, truth: str | None, age: int | None, lang: str = "en") -> str | None:
+    """One plain sentence on the forecast's inputs, None when nothing needs saying."""
+    if state == "stale":
+        if lang == "ur":
+            when = f" (آخری: {truth}، {age} دن پرانا)" if truth else ""
+            return (
+                "نوٹ: یہ اندازہ ہماری ماڈل پیش گوئی پر مبنی ہے جو تازہ قابلِ اعتماد سینسر ڈیٹا "
+                f"کے بغیر بنی{when}۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں۔"
+            )
+        when = f" (newest: {truth}, {age} days old)" if truth else ""
+        return (
+            "Note: this outlook uses our model forecast, made without recent qualifying sensor "
+            f"data{when}. It is a model estimate, not a measurement."
+        )
+    if state == "dated":
+        if lang == "ur":
+            return (
+                "نوٹ: یہ اندازہ ہماری ماڈل پیش گوئی پر مبنی ہے جو "
+                f"{age} دن پرانے سینسر ڈیٹا سے بنی (آخری: {truth})۔"
+            )
+        return (
+            "Note: this outlook uses our model forecast, made from sensor data "
+            f"{age} days old (newest: {truth})."
+        )
+    if state == "partial":
+        if lang == "ur":
+            return (
+                "نوٹ: یہ اندازہ ہماری ماڈل پیش گوئی پر مبنی ہے جو "
+                "پورے دن کا ان پٹ ڈیٹا آنے سے پہلے بنی۔"
+            )
+        return (
+            "Note: this outlook uses our model forecast, made before a complete day's input "
+            "data was available."
+        )
+    if state == "unavailable":
+        if lang == "ur":
+            return (
+                "نوٹ: یہ اندازہ ہماری ماڈل پیش گوئی پر مبنی ہے جو "
+                "ضروری ان پٹ ڈیٹا دستیاب نہ ہونے کے وقت بنی۔"
+            )
+        return (
+            "Note: this outlook uses our model forecast, made while its required input data "
+            "was unavailable."
+        )
+    if state in ("not_recorded", "unknown"):
+        if lang == "ur":
+            return "نوٹ: اس اندازے کے پیچھے پیش گوئی کے ڈیٹا کی تازگی ریکارڈ نہیں کی گئی۔"
+        return "Note: input-data freshness was not recorded for the forecast behind this outlook."
+    return None
+
+
+def forecast_inputs(row) -> dict:
+    """Feed fields for a row that uses our forecast: the provenance recorded when that
+    forecast was issued (never worked out again from today's data)."""
+    status = row.get("forecast_input_day_status")
+    truth = row.get("forecast_truth_latest_date")
+    age = row.get("forecast_truth_age_days")
+    issued = row.get("forecast_issued_at_utc")
+    truth = pd.Timestamp(truth).date().isoformat() if _given(truth) else None
+    age = int(age) if _given(age) else None
+    state = input_state(status, age)
+    return {
+        "forecast_input_day_status": str(status) if _given(status) else "not_recorded",
+        "forecast_truth_latest_date": truth,
+        "forecast_truth_age_days": age,
+        "forecast_issued_at_utc": (
+            pd.Timestamp(issued).isoformat(timespec="seconds") if _given(issued) else None
+        ),
+        "forecast_input_note": input_note(state, truth, age),
+    }
 
 
 # ---------- messages -------------------------------------------------------------------
@@ -263,6 +380,14 @@ def city_message(name: str, name_ur: str, rows: list[dict], today: date) -> tupl
     if any(r["source"] == "corrected_cams" for r in rows):  # no forecast of our own here
         en += " (Computer estimate: this city has few or no air sensors.)"
         ur += " (کمپیوٹر کا اندازہ: اس شہر میں سینسر کم یا نہیں ہیں۔)"
+    # P0.3: say what the forecast behind the alert could see (one run = one forecast)
+    ours = [r for r in rows if r["source"] == "forecast" and r.get("forecast_input_note")]
+    if ours:
+        r = ours[0]
+        state = input_state(r["forecast_input_day_status"], r["forecast_truth_age_days"])
+        truth, age = r["forecast_truth_latest_date"], r["forecast_truth_age_days"]
+        en += " " + input_note(state, truth, age, "en")
+        ur += " " + input_note(state, truth, age, "ur")
     return title, en, ur
 
 
@@ -314,9 +439,15 @@ def build(open_dir: Path, now: datetime, history: list[dict]) -> dict:
     new = []
     for code, g in exp[exp["level"] >= ALERT_FROM].groupby("city_code"):
         rows = [
-            {"day": r.day, "pm25": float(r.pm25), "level": int(r.level), "source": r.source}
-            for r in g.itertuples()
-            if int(r.level) > sent.get((code, r.day.isoformat()), -1)
+            {
+                "day": r["day"],
+                "pm25": float(r["pm25"]),
+                "level": int(r["level"]),
+                "source": r["source"],
+                **(forecast_inputs(r) if r["source"] == "forecast" else {}),
+            }
+            for _, r in g.iterrows()
+            if int(r["level"]) > sent.get((code, r["day"].isoformat()), -1)
         ]
         if not rows:
             continue
@@ -363,6 +494,8 @@ def build(open_dir: Path, now: datetime, history: list[dict]) -> dict:
                     if r.source == "corrected_cams"
                     else {}
                 ),
+                # P0.3: for our forecast, the inputs it was made from
+                **(forecast_inputs(r._asdict()) if r.source == "forecast" else {}),
             }
             for r in exp.sort_values(["day", "pm25"], ascending=[True, False]).itertuples()
         ],  # fmt: skip

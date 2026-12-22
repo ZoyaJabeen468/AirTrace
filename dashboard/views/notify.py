@@ -7,6 +7,7 @@ import html
 import re
 from datetime import UTC, datetime, timedelta
 
+import forecast_rules as fr
 import pandas as pd
 import streamlit as st
 from loader import alerts, base_url, table
@@ -57,12 +58,64 @@ def today_pkt():
 
 
 def outlook(feed: dict | None) -> pd.DataFrame:
-    """Rows for today and later (Pakistan time): city_code, day, pm25, level, source."""
+    """Rows for today and later (Pakistan time): city_code, day, pm25, level, source, and
+    (P0.3) input_state of the forecast behind a row (None for corrected CAMS)."""
     if not feed or not feed.get("outlook"):
-        return pd.DataFrame(columns=["city_code", "day", "pm25", "level", "source"])
+        o = pd.DataFrame(columns=["city_code", "day", "pm25", "level", "source"])
+        return fr.with_alert_states(o)
     o = pd.DataFrame(feed["outlook"])
     o["day"] = pd.to_datetime(o["day"]).dt.date
-    return o[o["day"] >= today_pkt()]
+    return fr.with_alert_states(o[o["day"] >= today_pkt()])
+
+
+WARN_STATES = ("stale", "unavailable", "partial", "dated")  # said with a warning sign
+
+
+def alert_note(row) -> str | None:
+    """P0.3: the sentence about the forecast behind an outlook row; None when there is
+    nothing to say (complete inputs, or corrected CAMS, which has its own note)."""
+    state = row.get("input_state")
+    if not isinstance(state, str) or state == "complete":
+        return None
+
+    def given(v) -> bool:
+        return not (v is None or (not isinstance(v, str) and pd.isna(v)))
+
+    truth, age = row.get("forecast_truth_latest_date"), row.get("forecast_truth_age_days")
+    text = t(
+        f"alert_note_{state}",
+        truth=day_label(pd.Timestamp(truth)) if given(truth) else "–",
+        age=ltr(f"{int(age)}") if given(age) else "–",
+    )
+    return f"⚠️ {text}" if state in WARN_STATES else text
+
+
+def banner_text(o: pd.DataFrame, names: dict) -> str | None:
+    """Fix 6: the one-line smog banner for today (else tomorrow); None if no unhealthy day.
+    P0-2b: a corrected-CAMS value says it is a computer estimate; P0.3: a value from our
+    forecast made from out-of-date or incomplete inputs says so too."""
+    for day, word in ((today_pkt(), "banner_today"),
+                      (today_pkt() + timedelta(days=1), "banner_tomorrow")):  # fmt: skip
+        d = o[o["day"] == day]
+        bad = d[d["level"] >= 3]
+        if len(bad):
+            w = bad.loc[bad["pm25"].idxmax()]
+            name = names.get(w["city_code"], w["city_code"])
+            worst = f"{name} ({ltr(f'{w.pm25:.0f}')}{banner_label(w)})"
+            text = t("banner", when=t(word), n=len(bad), m=len(d), worst=worst)
+            limited = int(bad["input_state"].isin(WARN_STATES).sum())
+            if limited:
+                text += " " + t("banner_limited_n", k=limited)
+            return text
+    return None
+
+
+def banner_label(row) -> str:
+    """The short label after the worst city's value in the smog banner ('' if none)."""
+    if row.get("source") == "corrected_cams":
+        return f", {t('banner_est')}"
+    state = row.get("input_state")
+    return f", {t('banner_in_' + state)}" if state in WARN_STATES else ""
 
 
 def when(day) -> str:
@@ -96,9 +149,12 @@ def render() -> None:
                 + "</span>"
                 for r in g.sort_values("day").itertuples()
             )
+            ours = g[g["source"] == "forecast"]
+            said = alert_note(ours.iloc[0]) if len(ours) else None
+            note = f"<div class='aq-muted'>{html.escape(said)}</div>" if said else ""
             rows.append(
                 f"<div style='margin:.35rem 0'><b>{html.escape(names.get(code, code))}</b>"
-                f"<br>{cells}</div>"
+                f"<br>{cells}{note}</div>"
             )
         st.markdown("".join(rows), unsafe_allow_html=True)
         st.caption(t("notify_star"))

@@ -135,6 +135,63 @@ STR: dict[str, tuple[str, str]] = {
         "اسموگ الرٹ کا اندازہ کمپیوٹر اندازے کو {m} سے ضرب دے کر بنتا ہے، جو دوسرے شہروں کے سینسروں سے سیکھا گیا (اس ہفتے اس شہر کا کوئی جانچا ہوا سینسر دن نہیں)، کیونکہ CAMS اسموگ میں بہت کم بتاتا ہے۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں، اور اسموگ الرٹ یہی استعمال کرتے ہیں۔",
     ),
     "banner_est": ("computer estimate, no sensor check", "کمپیوٹر اندازہ، سینسر سے جانچا نہیں گیا"),
+    # P0.3: what the forecast behind a smog-alert value could see (same rules as the city page)
+    "banner_in_stale": (
+        "our forecast, made without recent sensor data",
+        "ہماری پیش گوئی، تازہ سینسر ڈیٹا کے بغیر بنی",
+    ),
+    "banner_in_unavailable": (
+        "our forecast, made while input data was unavailable",
+        "ہماری پیش گوئی، ضروری ڈیٹا دستیاب نہ ہونے پر بنی",
+    ),
+    "banner_in_partial": (
+        "our forecast, made before a full day's data",
+        "ہماری پیش گوئی، پورے دن کے ڈیٹا سے پہلے بنی",
+    ),
+    "banner_in_dated": (
+        "our forecast, from 2-day-old sensor data",
+        "ہماری پیش گوئی، 2 دن پرانے سینسر ڈیٹا سے",
+    ),
+    "banner_limited_n": (
+        "For {k} of these cities the outlook uses our forecast made from out-of-date or incomplete input data.",
+        "ان میں سے {k} شہروں کا اندازہ ہماری اس پیش گوئی پر مبنی ہے جو پرانے یا نامکمل ان پٹ ڈیٹا سے بنی۔",
+    ),
+    "alert_note_stale": (
+        "Uses our model forecast, made without recent qualifying sensor data (newest: {truth}, {age} days old). It is a model estimate, not a measurement.",
+        "ہماری ماڈل پیش گوئی پر مبنی، جو تازہ قابلِ اعتماد سینسر ڈیٹا کے بغیر بنی (آخری: {truth}، {age} دن پرانا)۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں۔",
+    ),
+    "alert_note_unavailable": (
+        "Uses our model forecast, made while its required input data was unavailable. It is a model estimate, not a measurement.",
+        "ہماری ماڈل پیش گوئی پر مبنی، جو ضروری ان پٹ ڈیٹا دستیاب نہ ہونے کے وقت بنی۔ یہ ماڈل کا اندازہ ہے، پیمائش نہیں۔",
+    ),
+    "alert_note_partial": (
+        "Uses our model forecast, made before a complete day's input data was available (newest sensor data: {truth}).",
+        "ہماری ماڈل پیش گوئی پر مبنی، جو پورے دن کا ان پٹ ڈیٹا آنے سے پہلے بنی (تازہ ترین سینسر ڈیٹا: {truth})۔",
+    ),
+    "alert_note_dated": (
+        "Uses our model forecast, made from sensor data {age} days old (newest: {truth}).",
+        "ہماری ماڈل پیش گوئی پر مبنی، جو {age} دن پرانے سینسر ڈیٹا سے بنی (آخری: {truth})۔",
+    ),
+    "alert_note_not_recorded": (
+        "Input-data freshness was not recorded for the forecast behind this outlook.",
+        "اس اندازے کے پیچھے پیش گوئی کے ڈیٹا کی تازگی ریکارڈ نہیں کی گئی۔",
+    ),
+    "alert_note_unknown": (
+        "The input-data freshness of the forecast behind this outlook could not be read.",
+        "اس اندازے کے پیچھے پیش گوئی کے ڈیٹا کی تازگی معلوم نہیں ہو سکی۔",
+    ),
+    "fc_alert_model": (
+        "Value used in the smog-alert outlook (our forecast)",
+        "اسموگ الرٹ کے اندازے میں استعمال شدہ عدد (ہماری پیش گوئی)",
+    ),
+    "fc_alert_kept": (
+        "The smog alerts still use our forecast here, so a warning is not dropped only because sensor data is late.",
+        "یہاں اسموگ الرٹ اب بھی ہماری پیش گوئی استعمال کرتے ہیں، تاکہ صرف سینسر ڈیٹا دیر سے آنے کی وجہ سے انتباہ ختم نہ ہو۔",
+    ),
+    "fc_alert_uses_this": (
+        "The smog-alert outlook for this city uses this forecast.",
+        "اس شہر کا اسموگ الرٹ کا اندازہ یہی پیش گوئی استعمال کرتا ہے۔",
+    ),
     "rank_all": ("All cities", "تمام شہر"),
     "rank_sensor": ("Sensor-measured only", "صرف سینسر والے"),
     "rank_none": ("No city has sensor data for this day.", "اس دن کسی شہر کا سینسر ڈیٹا نہیں۔"),

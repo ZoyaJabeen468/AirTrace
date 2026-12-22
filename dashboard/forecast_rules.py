@@ -61,6 +61,34 @@ def display_state(model, status, truth_age) -> str:
     return "unknown"
 
 
+def alert_state(source, status, age) -> str | None:
+    """P0.3: the input state of the forecast behind a smog-alert outlook row, from the
+    provenance the alert feed recorded for that forecast; None for corrected-CAMS rows
+    (not our forecast). The feed's builder (daily_alerts.input_state) uses the same rule."""
+    if source != "forecast":
+        return None
+    return display_state("combined", status, age)
+
+
+def with_alert_states(outlook: pd.DataFrame) -> pd.DataFrame:
+    """The alert outlook plus `input_state` (feeds from before P0.3: not_recorded)."""
+    out = outlook.copy()
+    fields = ("forecast_input_day_status", "forecast_truth_age_days", "forecast_truth_latest_date")
+    for col in fields:
+        if col not in out.columns:
+            out[col] = pd.NA
+    out["input_state"] = [
+        alert_state(s, st, a)
+        for s, st, a in zip(
+            out["source"],
+            out["forecast_input_day_status"],
+            out["forecast_truth_age_days"],
+            strict=True,
+        )
+    ]
+    return out
+
+
 def public(state: str) -> bool:
     """May the public pages show this forecast's number as our forecast?"""
     return state not in WITHHELD

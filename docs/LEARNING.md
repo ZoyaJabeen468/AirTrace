@@ -1352,3 +1352,29 @@ as "Our forecast" next to good ones would tell people they are equally trustwort
    inputs. Judging them with today's data would invent history; we say we don't know.
 3. **How do you test a UI rule without a browser?** Streamlit's AppTest runs the real page code
    in-process with fake data; assert on the rendered elements.
+
+## P0-3: Alert transparency without changing the alerts
+
+**Why.** The city page stopped showing stale forecasts, but the smog alerts still used them.
+The alert audit found that removing them would have lowered Faisalabad's alert while its own
+cross-checked sensors showed Very unhealthy air. For a public-health warning, a missed alert
+costs more than an over-careful one, so the alerts stay as they are and say what they rest on.
+
+**Terms.**
+* *Provenance travels with the value*: the alert copies the input record of the exact forecast
+  it used, so an alert sent on Monday still says what Monday's forecast knew, even after newer
+  forecasts arrive. Nothing is recomputed later from today's data.
+* *Behaviour-preserving change*: proven by rebuilding the feed from the same inputs with the
+  old and the new code and comparing every value, level, source and alert (only new fields and
+  an appended note may differ).
+* *One rule, two languages of code*: the feed (Python package) and the website use the same
+  classification; a test checks they agree for every case.
+
+### Interview questions
+
+1. **Why not just drop alerts based on stale forecasts?** It can turn a correct warning into a
+   missed one; we measured that it would have here. Disclose first, change policy on evidence.
+2. **How do you prove a "labels only" change did not change behaviour?** Run old and new code
+   on identical inputs and diff everything except the new fields.
+3. **How do you keep an append-only alert history honest when you add fields?** Never backfill
+   old records; new records carry the new fields; readers treat missing as "not recorded".

@@ -173,6 +173,15 @@ DEPRECATED = {
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
     (
+        "2026-12-23",
+        "Alert provenance (P0.3). In `alerts_daily.json`, outlook rows and alert days that use "
+        "our forecast gain `forecast_input_day_status`, `forecast_truth_latest_date`, "
+        "`forecast_truth_age_days`, `forecast_issued_at_utc` and `forecast_input_note`, copied "
+        "from the forecast that was used; new alert messages end with the same note when the "
+        "forecast's inputs were stale, unavailable, partial or not recorded. Alert values, "
+        "levels and rules are unchanged; older alerts are kept as they were sent.",
+    ),
+    (
         "2026-12-22",
         "Forecast input provenance (P0.3 step 1). `forecasts_latest` gains `issued_at_utc`, "
         "`truth_latest_date`, `truth_age_days`, `truth_hours_on_issue_day`, "

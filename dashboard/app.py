@@ -8,7 +8,6 @@ what you see is what you can download.
 from __future__ import annotations
 
 import sys
-from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -89,25 +88,15 @@ except Exception:  # the open dataset isn't reachable (not published yet, or a h
 def smog_banner() -> None:
     """Fix 6: one line on every page when unhealthy air is expected today (else tomorrow)."""
     from loader import alerts, table
-    from ui import city_names, ltr
+    from ui import city_names
 
     o = notify.outlook(alerts())
     if o.empty:
         return
-    for day, word in ((notify.today_pkt(), "banner_today"),
-                      (notify.today_pkt() + timedelta(days=1), "banner_tomorrow")):  # fmt: skip
-        d = o[o["day"] == day]
-        bad = d[d["level"] >= 3]
-        if len(bad):
-            names = city_names(table("cities"))
-            w = bad.loc[bad["pm25"].idxmax()]
-            # P0-2b: a corrected-CAMS value is a model estimate: say so, never imply a sensor
-            est = f", {t('banner_est')}" if w.get("source") == "corrected_cams" else ""
-            name = names.get(w["city_code"], w["city_code"])
-            worst = f"{name} ({ltr(f'{w.pm25:.0f}')}{est})"
-            st.warning(t("banner", when=t(word), n=len(bad), m=len(d), worst=worst), icon="😷")
-            st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon="🔔")
-            return
+    text = notify.banner_text(o, city_names(table("cities")))
+    if text:
+        st.warning(text, icon="😷")
+        st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon="🔔")
 
 
 head, switch = st.columns([5, 1], vertical_alignment="center")

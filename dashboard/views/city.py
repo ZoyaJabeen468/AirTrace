@@ -35,6 +35,15 @@ from views import notify
 from views.charts import pm_trend
 
 
+def alert_rows(outlook: pd.DataFrame, code: str) -> tuple[dict, dict]:
+    """This city's smog-alert outlook by day: rows using corrected CAMS (P0-2b) and rows
+    using our forecast, with the inputs that forecast was made from (P0.3)."""
+    mine = outlook[outlook["city_code"] == code]
+    alert_est = {r.day: r for r in mine.itertuples() if r.source == "corrected_cams"}
+    alert_fc = {r["day"]: r for _, r in mine[mine["source"] == "forecast"].iterrows()}
+    return alert_est, alert_fc
+
+
 def forecast_note(info) -> tuple[str, str] | None:
     """P0.3 step 2: what to say under our forecast, and how loudly ("warning" or
     "caption"); None if there is no forecast of ours. Wording: i18n fc_note_*."""
@@ -72,16 +81,27 @@ def forecast_lines(g: pd.DataFrame) -> str:
     return "".join(out)
 
 
-def forecast_section(fc: pd.DataFrame, code: str, latest, alert_est: dict) -> None:
+def forecast_section(
+    fc: pd.DataFrame, code: str, latest, alert_est: dict, alert_fc: dict | None = None
+) -> None:
     """Our forecast (the one everyone sees, by the P0.3 display rules) next to the raw
-    computer estimate, plus the smog-alert estimate where the alerts use corrected CAMS."""
+    computer estimate, plus the smog-alert estimate where the alerts use corrected CAMS,
+    and (P0.3) the alert's value where it uses a forecast this page withholds."""
+    alert_fc = alert_fc or {}
     rows, info = fr.city_forecast(fc, code, latest)
     if rows.empty:
         st.info(t("no_forecast"))
         return
+    withheld = info is not None and not fr.public(info["display_state"])
     note = None
     for day, g in rows.groupby("target_date"):
         lines = forecast_lines(g)
+        af = alert_fc.get(pd.Timestamp(day).date())
+        if withheld and af is not None:  # the alert still uses it: show what, and label it
+            lines += (
+                f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_model'))}: "
+                f"<b>{pm_fmt(af['pm25'])}</b> {badge(af['pm25'])}</div>"
+            )
         a = alert_est.get(pd.Timestamp(day).date())
         if a is not None and pd.notna(getattr(a, "multiplier", None)):
             m = f"{a.multiplier:.2f}"
@@ -102,9 +122,15 @@ def forecast_section(fc: pd.DataFrame, code: str, latest, alert_est: dict) -> No
             st.warning(text, icon="⚠️")
         else:
             st.caption(text)
-    withheld = info is not None and not fr.public(info["display_state"])
     if withheld and (rows["model"] == "cams").any():
         st.caption(t("fc_note_cams"))
+    if alert_fc:  # P0.3: the alerts use our forecast here
+        first = next(iter(alert_fc.values()))
+        said = notify.alert_note(first)
+        if withheld:
+            st.caption(" ".join(x for x in (t("fc_alert_kept"), said) if x))
+        elif info is not None and info["display_state"] != "complete":
+            st.caption(t("fc_alert_uses_this"))
     if note:
         st.caption(note)
 
@@ -234,12 +260,7 @@ def render() -> None:
         fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
         # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
         # value too, named for what it is, so the page and the alert never disagree silently
-        alert_est = {
-            r.day: r
-            for r in notify.outlook(alerts()).itertuples()
-            if r.city_code == code and r.source == "corrected_cams"
-        }
-        forecast_section(fc, code, latest, alert_est)
+        forecast_section(fc, code, latest, *alert_rows(notify.outlook(alerts()), code))
     with smoke_col:
         st.subheader(t("smoke_today"))
         attr = smoke_daily()

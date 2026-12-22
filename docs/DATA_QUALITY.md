@@ -189,6 +189,11 @@ Each forecast records its inputs (P0.3 step 1). The public city page uses them
 | unavailable | no truth or no CAMS on the issue day | **withheld**, reason shown, raw CAMS kept | value, "Withheld" |
 | not_recorded | issued before P0.3 (inputs never written down) | shown, "freshness was not recorded" | value, "Shown, input freshness not recorded" |
 
+The smog alerts keep using our forecast (values unchanged) but carry the same states: each
+alert day and outlook row has the input provenance of the forecast it used, and the banner,
+"Get alerts" page and city page show a note for stale, unavailable, partial, 2-day-old and
+not-recorded inputs (none for complete ones).
+
 Why 2 days: in the P0.3 investigation, forecasts issued without recent truth missed by
 21.3 µg/m³ on average against 12.9 for the rest. The smog alerts are not affected by this rule
 (see §7).
@@ -216,9 +221,12 @@ Why 2 days: in the P0.3 investigation, forecasts issued without recent truth mis
 
 ## 7. Known limits
 
-* P0.3 step 2 changes what the city page shows, not the smog alerts: the alert outlook (alert
-  messages, the "Get alerts" page and the smog banner) still uses our forecast for a city even
-  when the city page withholds it as stale. Changing that is an alert-logic decision.
+* The smog alerts still use our forecast for a city even when the city page withholds it as
+  stale (P0.3 alert audit: removing it would have lowered Faisalabad's alert against its own
+  cross-checked sensors). Since the alert-transparency change, every place that shows such an
+  alert value says so: the alert message, `alerts_daily.json` (`forecast_input_*` fields), the
+  smog banner, the "Get alerts" page and the city page ("Value used in the smog-alert outlook").
+  Whether alerts should use another source for stale cities awaits evidence (a backtest).
 
 * **Calibration age.** The brand corrections were tested against the official monitors whose
   data ends in February 2026. Sensors drift; the corrections have not been re-checked since.
