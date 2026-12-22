@@ -66,6 +66,62 @@ STR: dict[str, tuple[str, str]] = {
         "**یہاں کے 2 سینسر متفق نہیں۔** {n} میں سے {h} سینسر گھنٹوں میں ایک سینسر نے دوسرے سے دو گنا سے زیادہ (اور 30 سے زیادہ فرق) بتایا۔ دکھایا گیا عدد دونوں کی اوسط ہے: ہم نہیں بتا سکتے کہ کون سا سینسر درست ہے۔ اس شہر کے اسموگ الرٹ ان ریڈنگز پر انحصار نہیں کرتے۔",
     ),
     "fc_cams_raw": ("Computer estimate (CAMS), uncorrected", "کمپیوٹر اندازہ (CAMS)، بغیر درستی"),
+    # P0.3 step 2: how the input data behind our forecast is described (forecast_rules.py)
+    "fc_line_withheld": ("temporarily withheld", "عارضی طور پر روک دی گئی"),
+    "fc_line_unavailable": ("not available", "دستیاب نہیں"),
+    "fc_note_complete": (
+        "Our forecast was made {when} (Pakistan time) from a complete day of data for {day}, including sensor readings from that day.",
+        "ہماری پیش گوئی {when} (پاکستانی وقت) پر {day} کے پورے دن کے ڈیٹا سے بنی، جس میں اسی دن کی سینسر ریڈنگز شامل ہیں۔",
+    ),
+    "fc_note_partial": (
+        "This prediction was generated before a complete day's input data was available (made {when}, Pakistan time; latest sensor data: {truth}). Treat it with extra caution.",
+        "یہ پیش گوئی پورے دن کا ڈیٹا آنے سے پہلے بنی ({when} پاکستانی وقت؛ تازہ ترین سینسر ڈیٹا: {truth})۔ اسے زیادہ احتیاط سے دیکھیں۔",
+    ),
+    "fc_note_dated": (
+        "This prediction uses sensor data that is {age} days old (latest: {truth}). Treat it with extra caution.",
+        "یہ پیش گوئی {age} دن پرانے سینسر ڈیٹا پر مبنی ہے (آخری: {truth})۔ اسے زیادہ احتیاط سے دیکھیں۔",
+    ),
+    "fc_note_stale": (
+        "Our model forecast is temporarily withheld because the latest qualifying sensor data is more than two days old (latest: {truth}, {age} days before the forecast was made). Forecasts without recent sensor data were clearly less accurate in our tests.",
+        "ہماری ماڈل پیش گوئی عارضی طور پر روک دی گئی ہے کیونکہ قابلِ اعتماد سینسر کا تازہ ترین ڈیٹا دو دن سے زیادہ پرانا ہے (آخری: {truth}، پیش گوئی سے {age} دن پہلے)۔ ہمارے جائزوں میں تازہ سینسر ڈیٹا کے بغیر پیش گوئیاں واضح طور پر کم درست نکلیں۔",
+    ),
+    "fc_note_unavailable": (
+        "Our model forecast is unavailable because the required input data was not available.",
+        "ہماری ماڈل پیش گوئی دستیاب نہیں کیونکہ اس کے لیے ضروری ڈیٹا موجود نہیں تھا۔",
+    ),
+    "fc_note_not_recorded": (
+        "Input-data freshness was not recorded when this forecast was issued.",
+        "جب یہ پیش گوئی بنی، تب یہ ریکارڈ نہیں کیا گیا کہ اس کا ڈیٹا کتنا تازہ تھا۔",
+    ),
+    "fc_note_unknown": (
+        "The freshness of this forecast's input data could not be read.",
+        "اس پیش گوئی کے ڈیٹا کی تازگی معلوم نہیں ہو سکی۔",
+    ),
+    "fc_note_cams": (
+        "The computer estimate (CAMS) comes from a global atmospheric model: it is not a sensor measurement and not our forecast.",
+        "کمپیوٹر اندازہ (CAMS) ایک عالمی ماحولیاتی ماڈل سے آتا ہے: یہ سینسر کی پیمائش نہیں اور ہماری پیش گوئی بھی نہیں۔",
+    ),
+    "fc_input": ("Input data", "ان پٹ ڈیٹا"),
+    "fc_truth_age": ("Sensor data age (days)", "سینسر ڈیٹا کی عمر (دن)"),
+    "fc_public": ("Our forecast on public pages", "عام صفحات پر ہماری پیش گوئی"),
+    "fc_state_complete": ("Complete", "مکمل"),
+    "fc_state_partial": ("Partial day", "نامکمل دن"),
+    "fc_state_dated": ("Sensor data 2 days old", "سینسر ڈیٹا 2 دن پرانا"),
+    "fc_state_stale": ("Sensor data too old", "سینسر ڈیٹا بہت پرانا"),
+    "fc_state_unavailable": ("Inputs unavailable", "ان پٹ دستیاب نہیں"),
+    "fc_state_not_recorded": ("Not recorded (older forecast)", "ریکارڈ نہیں (پرانی پیش گوئی)"),
+    "fc_state_unknown": ("Unknown", "نامعلوم"),
+    "fc_pub_shown": ("Shown", "دکھائی جاتی ہے"),
+    "fc_pub_warned": ("Shown with a warning", "انتباہ کے ساتھ دکھائی جاتی ہے"),
+    "fc_pub_noted": (
+        "Shown, input freshness not recorded",
+        "دکھائی جاتی ہے، ڈیٹا کی تازگی ریکارڈ نہیں",
+    ),
+    "fc_pub_withheld": ("Withheld", "روک دی گئی"),
+    "fc_expert_caption": (
+        "Every model's number stays in this table for analysis. The public city page withholds our forecast when the newest qualifying sensor data is more than 2 days old, or when inputs were unavailable, and shows a warning for partial days or 2-day-old sensor data. The last columns show what the public sees.",
+        "تجزیے کے لیے ہر ماڈل کا عدد اس جدول میں رہتا ہے۔ عام شہر کا صفحہ ہماری پیش گوئی روک دیتا ہے جب قابلِ اعتماد سینسر کا تازہ ترین ڈیٹا 2 دن سے زیادہ پرانا ہو یا ان پٹ دستیاب نہ ہوں، اور نامکمل دن یا 2 دن پرانے سینسر ڈیٹا پر انتباہ دکھاتا ہے۔ آخری کالم بتاتے ہیں کہ عام صارف کیا دیکھتا ہے۔",
+    ),
     "fc_alert_est": (
         "Smog-alert estimate: CAMS × {m}",
         "اسموگ الرٹ کا اندازہ: CAMS × {m}",

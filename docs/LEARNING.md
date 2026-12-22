@@ -1327,3 +1327,28 @@ an unfinished next day with absurd values and checks the forecasts do not move.
    the features.
 3. **How do you add columns to an append-only dataset without rewriting history?** Read with
    union-by-name, fill missing columns with typed NULLs, and label them "not recorded".
+
+## P0-3 step 2: Not showing forecasts we have reason to distrust
+
+**Why.** Step 1 made each forecast say what it was built on. Four cities were being forecast
+from sensor data 16 days old, and in backtests such forecasts missed by much more. Showing them
+as "Our forecast" next to good ones would tell people they are equally trustworthy.
+
+**Terms.**
+* *Graceful degradation*: when an input is missing, fall back to something honest (the raw
+  CAMS estimate, labelled as a model, plus the reason) instead of a confident-looking number.
+* *Presentation layer vs model layer*: the model still runs and its numbers are kept (experts'
+  page, open dataset); only what ordinary visitors see changes. Easy to undo, easy to audit.
+* *Single source of truth for rules*: one pure module (`forecast_rules.py`) decides for every
+  page, so the city page and the experts' table cannot drift apart. A test renders both pages
+  for every state and checks they agree; it caught a real mismatch while building.
+
+### Interview questions
+
+1. **Why withhold a forecast instead of just adding a warning?** People read the number and skip
+   the warning. When we know the inputs are far out of date (and tests show such forecasts are
+   worse), not showing it is the honest choice; experts can still see it.
+2. **Why is "not recorded" different from "stale"?** Old forecasts never wrote down their
+   inputs. Judging them with today's data would invent history; we say we don't know.
+3. **How do you test a UI rule without a browser?** Streamlit's AppTest runs the real page code
+   in-process with fake data; assert on the rendered elements.

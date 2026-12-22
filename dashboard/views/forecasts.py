@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import altair as alt
+import forecast_rules as fr
 import pandas as pd
 import streamlit as st
 from loader import has, table
@@ -26,6 +27,16 @@ def render() -> None:
         ours = fc[fc["model"] != "cams"]
         if not ours.empty:  # the days our models forecast; CAMS shown for the same days
             wide = wide[wide["target_date"].isin(ours["target_date"].unique())]
+        # P0.3 step 2: every value stays here; these columns say what the inputs were and
+        # what the public city page does with our forecast (shown, warned, withheld)
+        states = fr.city_states(fc)
+        states["name"] = states["city_code"].map(names)
+        states["fc_input"] = states["display_state"].map(lambda s: t(f"fc_state_{s}"))
+        states["fc_public"] = states["public"].map(lambda s: t(f"fc_pub_{s}"))
+        states["fc_truth_age"] = pd.to_numeric(states["truth_age_days"], errors="coerce")
+        wide = wide.merge(
+            states[["name", "fc_input", "fc_truth_age", "fc_public"]], on="name", how="left"
+        )
         cfg = {
             "name": t("city"),
             "target_date": st.column_config.DateColumn(t("for_day")),
@@ -37,8 +48,12 @@ def render() -> None:
                 wide[m] = wide[m].map(lambda v: "–" if pd.isna(v) else f"{v:.0f}")
                 cfg[m] = st.column_config.TextColumn(model_name(m))
                 cfg[f"{m}_cat"] = f"{model_name(m)} · {t('category')}"
+        cfg["fc_input"] = t("fc_input")
+        cfg["fc_truth_age"] = st.column_config.NumberColumn(t("fc_truth_age"), format="%d")
+        cfg["fc_public"] = t("fc_public")
         st.dataframe(wide.sort_values(["target_date", "name"]), hide_index=True, column_config=cfg)
         st.caption(t("fc_caption"))
+        st.caption(t("fc_expert_caption"))
     else:
         st.info(t("no_forecast"))
 

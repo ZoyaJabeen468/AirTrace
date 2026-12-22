@@ -175,6 +175,24 @@ page is opened or when the pipeline ran.
 
 The site-wide "data is X hours old" warning (Fix 5) is unchanged.
 
+### Forecasts (P0.3 step 2)
+
+Each forecast records its inputs (P0.3 step 1). The public city page uses them
+(`dashboard/forecast_rules.py`):
+
+| Input state | Rule | Public city page | Experts' page |
+|---|---|---|---|
+| complete | truth from the issue day, day over, 24 CAMS hours | shown, with when and from what it was made | value, "Shown" |
+| partial | day not over, truth from the day before, or CAMS hours missing | shown with a warning | value, "Shown with a warning" |
+| dated | newest truth exactly 2 days old | shown with a warning | value, "Shown with a warning" |
+| stale | newest truth **more than 2 days** old | **withheld**, reason shown, raw CAMS kept | value, "Withheld" |
+| unavailable | no truth or no CAMS on the issue day | **withheld**, reason shown, raw CAMS kept | value, "Withheld" |
+| not_recorded | issued before P0.3 (inputs never written down) | shown, "freshness was not recorded" | value, "Shown, input freshness not recorded" |
+
+Why 2 days: in the P0.3 investigation, forecasts issued without recent truth missed by
+21.3 µg/m³ on average against 12.9 for the rest. The smog alerts are not affected by this rule
+(see §7).
+
 ## 6. Tests
 
 * dbt unit tests (`dbt/models/gold/_unit_tests.yml`, run on every `dbt build` on DuckDB and
@@ -197,6 +215,10 @@ The site-wide "data is X hours old" warning (Fix 5) is unchanged.
   label, the language-proof filter, both languages' texts, and forecast inputs unchanged.
 
 ## 7. Known limits
+
+* P0.3 step 2 changes what the city page shows, not the smog alerts: the alert outlook (alert
+  messages, the "Get alerts" page and the smog banner) still uses our forecast for a city even
+  when the city page withholds it as stale. Changing that is an alert-logic decision.
 
 * **Calibration age.** The brand corrections were tested against the official monitors whose
   data ends in February 2026. Sensors drift; the corrections have not been re-checked since.

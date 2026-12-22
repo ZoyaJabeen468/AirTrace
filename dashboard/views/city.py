@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 
 import altair as alt
+import forecast_rules as fr
 import pandas as pd
 import streamlit as st
 from i18n import MONTHS_UR
@@ -32,6 +33,80 @@ from ui import (
 
 from views import notify
 from views.charts import pm_trend
+
+
+def forecast_note(info) -> tuple[str, str] | None:
+    """P0.3 step 2: what to say under our forecast, and how loudly ("warning" or
+    "caption"); None if there is no forecast of ours. Wording: i18n fc_note_*."""
+    if info is None or info["display_state"] == "cams":
+        return None
+    state = info["display_state"]
+
+    def given(v) -> bool:
+        return not (v is None or (not isinstance(v, str) and pd.isna(v)))
+
+    truth = info.get("truth_latest_date")
+    age = info.get("truth_age_days")
+    issued = info.get("issued_at_utc")
+    text = t(
+        f"fc_note_{state}",
+        when=ltr(pkt(issued)) if given(issued) else "–",
+        day=day_label(pd.Timestamp(info["issue_date"])),
+        truth=day_label(pd.Timestamp(truth)) if given(truth) else "–",
+        age=ltr(f"{int(age)}") if given(age) else "–",
+    )
+    return ("warning" if fr.public_label(state) in ("warned", "withheld") else "caption"), text
+
+
+def forecast_lines(g: pd.DataFrame) -> str:
+    """One card's lines: our forecast first (or why it is withheld), then raw CAMS."""
+    out = []
+    for r in g.sort_values("model", key=lambda m: m != "cams", ascending=False).itertuples():
+        name = t("fc_cams_raw") if r.model == "cams" else model_name(r.model)
+        if fr.public(r.display_state):
+            value = f"<b>{pm_fmt(r.predicted_pm25)}</b> {badge(r.predicted_pm25)}"
+        else:  # withheld: the reason, never the number (it stays on the experts' page)
+            key = "fc_line_unavailable" if r.display_state == "unavailable" else "fc_line_withheld"
+            value = f"<i>{html.escape(t(key))}</i>"
+        out.append(f"<div style='margin:.25rem 0'>{html.escape(name)}: {value}</div>")
+    return "".join(out)
+
+
+def forecast_section(fc: pd.DataFrame, code: str, latest, alert_est: dict) -> None:
+    """Our forecast (the one everyone sees, by the P0.3 display rules) next to the raw
+    computer estimate, plus the smog-alert estimate where the alerts use corrected CAMS."""
+    rows, info = fr.city_forecast(fc, code, latest)
+    if rows.empty:
+        st.info(t("no_forecast"))
+        return
+    note = None
+    for day, g in rows.groupby("target_date"):
+        lines = forecast_lines(g)
+        a = alert_est.get(pd.Timestamp(day).date())
+        if a is not None and pd.notna(getattr(a, "multiplier", None)):
+            m = f"{a.multiplier:.2f}"
+            lines += (
+                f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_est', m=m))}: "
+                f"<b>{pm_fmt(a.pm25)}</b> {badge(a.pm25)}</div>"
+            )
+            days = int(getattr(a, "multiplier_sensor_days", 0) or 0)
+            note = t("fc_alert_note_city", m=m, s=days) if days else t("fc_alert_note_other", m=m)
+        st.markdown(
+            f"<div class='aq-card'><h3>{day_label(pd.Timestamp(day))}</h3>{lines}</div>",
+            unsafe_allow_html=True,
+        )
+    said = forecast_note(info)
+    if said:
+        kind, text = said
+        if kind == "warning":
+            st.warning(text, icon="⚠️")
+        else:
+            st.caption(text)
+    withheld = info is not None and not fr.public(info["display_state"])
+    if withheld and (rows["model"] == "cams").any():
+        st.caption(t("fc_note_cams"))
+    if note:
+        st.caption(note)
 
 
 def pick_city(cities: pd.DataFrame) -> str:
@@ -157,15 +232,6 @@ def render() -> None:
     with fc_col:
         st.subheader(t("next_days"))
         fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
-        fc = fc[fc["city_code"] == code] if len(fc) else fc
-        fc = fc[fc["target_date"] >= latest] if len(fc) else fc
-        # everyone sees one forecast: ours (the combined one, or LightGBM in older data)
-        # next to the computer estimate; every model is compared on the experts' page
-        if len(fc):
-            ours = next((m for m in ("combined", "lightgbm") if m in set(fc["model"])), None)
-            fc = fc[fc["model"].isin([ours, "cams"])]
-        if fc.empty:
-            st.info(t("no_forecast"))
         # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
         # value too, named for what it is, so the page and the alert never disagree silently
         alert_est = {
@@ -173,33 +239,7 @@ def render() -> None:
             for r in notify.outlook(alerts()).itertuples()
             if r.city_code == code and r.source == "corrected_cams"
         }
-        note = None
-        for day, g in fc.groupby("target_date"):
-            lines = "".join(
-                f"<div style='margin:.25rem 0'>"
-                f"{html.escape(t('fc_cams_raw') if r.model == 'cams' else model_name(r.model))}: "
-                f"<b>{pm_fmt(r.predicted_pm25)}</b> {badge(r.predicted_pm25)}</div>"
-                for r in g.sort_values(
-                    "model", key=lambda m: m != "cams", ascending=False
-                ).itertuples()
-            )
-            a = alert_est.get(pd.Timestamp(day).date())
-            if a is not None and pd.notna(getattr(a, "multiplier", None)):
-                m = f"{a.multiplier:.2f}"
-                lines += (
-                    f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_est', m=m))}: "
-                    f"<b>{pm_fmt(a.pm25)}</b> {badge(a.pm25)}</div>"
-                )
-                days = int(getattr(a, "multiplier_sensor_days", 0) or 0)
-                note = (
-                    t("fc_alert_note_city", m=m, s=days) if days else t("fc_alert_note_other", m=m)
-                )
-            st.markdown(
-                f"<div class='aq-card'><h3>{day_label(day)}</h3>{lines}</div>",
-                unsafe_allow_html=True,
-            )
-        if note:
-            st.caption(note)
+        forecast_section(fc, code, latest, alert_est)
     with smoke_col:
         st.subheader(t("smoke_today"))
         attr = smoke_daily()
