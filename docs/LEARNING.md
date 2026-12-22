@@ -1378,3 +1378,37 @@ costs more than an over-careful one, so the alerts stay as they are and say what
    on identical inputs and diff everything except the new fields.
 3. **How do you keep an append-only alert history honest when you add fields?** Never backfill
    old records; new records carry the new fields; readers treat missing as "not recorded".
+
+## P0-3 step 3: Scoring forecasts by the quality of their inputs
+
+**Why.** Step 2 hides forecasts made from old sensor data. That rule should rest on evidence:
+are such forecasts really worse, and from what age? This step measures it, without changing a
+single forecast.
+
+**Terms.**
+* *Point-in-time evaluation*: judge a forecast only with what was known when it was made. The
+  live forecasts recorded their inputs; the backtest's had to be *reconstructed* from today's
+  rebuilt data, which is close but not exact (late data, revised weather), so it is labelled so.
+* *First-issued vs latest-issued*: a forecast can be reissued later the same day with more
+  data. Scoring only the latest version flatters the model; scoring the first measures what
+  readers saw first. Each version is counted once, never as extra forecasts.
+* *A fair baseline*: persistence ("the last sensor day stays the same") must use the last day
+  known at issue time, and every model is scored on exactly the same rows as the baseline;
+  otherwise a model can look better just by being scored on easier days.
+* *Week-block bootstrap*: days in one week share weather, so they are not independent.
+  Resampling whole weeks gives honest ranges; a skill whose range includes 0 is not proof.
+* *Evidence thresholds set in advance*: "insufficient" below 50 forecasts or 4 weeks was fixed
+  before looking at results, so the labels cannot be bent to fit them.
+* *Selection effect*: a forecast can be scored only when its target day has truth, so the worst
+  stale periods (no truth for weeks) are missing from the stale group.
+
+### Interview questions
+
+1. **How do you test whether stale inputs hurt a forecast without leakage?** Classify each
+   forecast by what it could see when made (recorded, or reconstructed with the same rule),
+   build persistence from the same information, score both on the same rows.
+2. **Why report first-issued and latest-issued forecasts separately?** Reissues have more data;
+   mixing them, or counting each as a forecast, overstates accuracy and sample size.
+3. **Your skill is +20 % on 6 forecasts. Is the model good?** Not known: one week, no range;
+   label it insufficient and wait for the prospective period to grow.
+

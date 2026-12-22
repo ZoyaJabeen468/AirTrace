@@ -118,6 +118,104 @@ STR: dict[str, tuple[str, str]] = {
         "دکھائی جاتی ہے، ڈیٹا کی تازگی ریکارڈ نہیں",
     ),
     "fc_pub_withheld": ("Withheld", "روک دی گئی"),
+    # P0.3 step 3: accuracy by input-data quality (experts' page)
+    "fq_title": ("Accuracy by input data quality", "ان پٹ ڈیٹا کے معیار کے لحاظ سے درستگی"),
+    "fq_intro": (
+        "How close the forecasts were, grouped by how fresh and complete their sensor data "
+        "was when they were made. Each group is compared with persistence (the last sensor "
+        "day repeated) on exactly the same days. These are averages: fresh data does not make "
+        "any single forecast right.",
+        "پیش گوئیاں کتنی قریب رہیں، اس لحاظ سے کہ بناتے وقت ان کا سینسر ڈیٹا کتنا تازہ اور "
+        "مکمل تھا۔ ہر گروپ کا موازنہ انہی دنوں پر 'آخری سینسر والا دن دہرانے' سے کیا گیا ہے۔ "
+        "یہ اوسط ہیں: تازہ ڈیٹا کسی ایک پیش گوئی کے درست ہونے کی ضمانت نہیں۔",
+    ),
+    "fq_grouping": ("Group by", "گروپ بندی"),
+    "fq_model": ("Model", "ماڈل"),
+    "fq_g_input_status": ("Input status (pipeline)", "ان پٹ کی حالت (پائپ لائن)"),
+    "fq_g_display_state": ("Website rule (2-day limit)", "ویب سائٹ کا اصول (2 دن کی حد)"),
+    "fq_g_issue_day_truth": ("Sensor data on the issue day", "پیش گوئی کے دن کا سینسر ڈیٹا"),
+    "fq_g_truth_age": ("Age of newest sensor data", "تازہ ترین سینسر ڈیٹا کی عمر"),
+    "fq_g_issue_truth_hours": (
+        "Sensor hours on the issue day",
+        "پیش گوئی کے دن سینسر ڈیٹا کے گھنٹے",
+    ),
+    "fq_g_weather_source": ("Weather data", "موسمی ڈیٹا"),
+    "fq_all": ("All forecasts", "تمام پیش گوئیاں"),
+    "fq_in_complete": ("Complete", "مکمل"),
+    "fq_in_partial": (
+        "Partial (no sensor day of its own, or day not over)",
+        "جزوی (اپنے دن کا سینسر ڈیٹا نہیں، یا دن ختم نہیں ہوا)",
+    ),
+    "fq_in_stale": ("Stale (sensor data 2+ days old)", "پرانا (سینسر ڈیٹا 2 یا زیادہ دن پرانا)"),
+    "fq_in_unavailable": ("Unavailable", "دستیاب نہیں"),
+    "fq_in_not_recorded": (
+        "Not recorded (made before 21 Dec 2026)",
+        "ریکارڈ نہیں (21 دسمبر 2026 سے پہلے)",
+    ),
+    "fq_ds_complete": ("Shown: complete", "دکھائی گئی: مکمل"),
+    "fq_ds_partial": ("Shown with a warning: partial", "انتباہ کے ساتھ: جزوی"),
+    "fq_ds_dated": (
+        "Shown with a warning: sensor data 2 days old",
+        "انتباہ کے ساتھ: 2 دن پرانا ڈیٹا",
+    ),
+    "fq_ds_stale": (
+        "Withheld: sensor data more than 2 days old",
+        "روکی گئی: سینسر ڈیٹا 2 دن سے زیادہ پرانا",
+    ),
+    "fq_ds_unavailable": ("Withheld: input data unavailable", "روکی گئی: ڈیٹا دستیاب نہیں"),
+    "fq_ds_unknown": ("Unknown", "نامعلوم"),
+    "fq_idt_own": ("Had its own sensor day", "اپنے دن کا سینسر ڈیٹا تھا"),
+    "fq_idt_none": ("No qualifying sensor day", "قابلِ اعتماد سینسر ڈیٹا نہیں"),
+    "fq_idt_never": ("No sensor data at all", "کوئی سینسر ڈیٹا نہیں"),
+    "fq_days": ("{v} day(s)", "{v} دن"),
+    "fq_hours": ("{v} hour(s)", "{v} گھنٹے"),
+    "fq_wx_era5": ("ERA5 (reanalysis)", "ERA5 (بعد میں درست کیا گیا)"),
+    "fq_wx_forecast_model": ("Weather forecast model", "موسمی پیش گوئی ماڈل"),
+    "fq_wx_mixed": ("Mixed", "ملا جلا"),
+    "fq_wx_none": ("None", "کوئی نہیں"),
+    "fq_view": ("Version", "ورژن"),
+    "fq_view_first": ("First issued", "پہلی جاری شدہ"),
+    "fq_view_latest": ("Latest issued", "آخری جاری شدہ"),
+    "fq_view_only": ("Backtest", "بیک ٹیسٹ"),
+    "fq_group": ("Group", "گروپ"),
+    "fq_forecasts": ("Forecasts", "پیش گوئیاں"),
+    "fq_weeks": ("Weeks", "ہفتے"),
+    "fq_pers_mae": ("Persistence MAE", "دہرانے کی اوسط غلطی"),
+    "fq_bias": ("Bias", "جھکاؤ"),
+    "fq_skill": ("Skill vs persistence %", "دہرانے سے بہتری %"),
+    "fq_range": ("95% range", "95% حد"),
+    "fq_evidence": ("What it shows", "نتیجہ"),
+    "fq_ev_insufficient": ("Too few forecasts to judge", "فیصلے کے لیے بہت کم پیش گوئیاں"),
+    "fq_ev_better_than_persistence": ("Better than persistence", "دہرانے سے بہتر"),
+    "fq_ev_worse_than_persistence": ("Worse than persistence", "دہرانے سے خراب"),
+    "fq_ev_no_clear_difference": ("No clear difference", "واضح فرق نہیں"),
+    "fq_caption": (
+        "MAE: average miss in µg/m³ (lower is better). Bias: average of forecast minus "
+        "measured (negative = forecasts too low). Skill: how much smaller the miss was than "
+        "persistence's on the same days (negative = worse). The 95% range resamples whole "
+        "weeks; when it includes 0 the difference is not clear. Groups with fewer than 50 "
+        "forecasts or 4 weeks get no range. Both forecast days are counted together.",
+        "MAE: اوسط غلطی µg/m³ میں (کم بہتر)۔ جھکاؤ: پیش گوئی منفی پیمائش کی اوسط (منفی = "
+        "پیش گوئیاں کم)۔ بہتری: انہی دنوں پر دہرانے کے مقابلے میں غلطی کتنی کم رہی (منفی = "
+        "خراب)۔ 95% حد پورے ہفتے دوبارہ چن کر نکالی گئی؛ اگر اس میں 0 شامل ہو تو فرق واضح نہیں۔ "
+        "50 سے کم پیش گوئیوں یا 4 سے کم ہفتوں والے گروپ کی حد نہیں دی جاتی۔ دونوں دن ساتھ گنے گئے۔",
+    ),
+    "fq_backtest_note": (
+        "Past-year test: the input state of each day is reconstructed from today's rebuilt "
+        "data (late sensor data, calibration changes and revised weather mean it is not an "
+        "exact record of what was known at the time).",
+        "پچھلے سال کی جانچ: ہر دن کے ان پٹ کی حالت آج کے دوبارہ بنے ڈیٹا سے اخذ کی گئی ہے "
+        "(دیر سے آنے والا سینسر ڈیٹا، کیلیبریشن کی تبدیلیاں اور درست کیا گیا موسمی ڈیٹا اسے اُس "
+        "وقت کا بالکل درست ریکارڈ نہیں رہنے دیتے)۔",
+    ),
+    "fq_live_note": (
+        "Real forecasts: the input state recorded when each forecast was made. Forecasts made "
+        "before 21 Dec 2026 did not record it: they are 'not recorded', not 'stale'. The first "
+        "and the latest issued version of each forecast are scored separately.",
+        "اصل پیش گوئیاں: ہر پیش گوئی بناتے وقت ریکارڈ کی گئی ان پٹ کی حالت۔ 21 دسمبر 2026 سے "
+        "پہلے کی پیش گوئیوں نے یہ ریکارڈ نہیں کی: وہ 'ریکارڈ نہیں' ہیں، 'پرانی' نہیں۔ ہر پیش گوئی "
+        "کا پہلا اور آخری جاری شدہ ورژن الگ الگ جانچا گیا ہے۔",
+    ),
     "fc_expert_caption": (
         "Every model's number stays in this table for analysis. The public city page withholds our forecast when the newest qualifying sensor data is more than 2 days old, or when inputs were unavailable, and shows a warning for partial days or 2-day-old sensor data. The last columns show what the public sees.",
         "تجزیے کے لیے ہر ماڈل کا عدد اس جدول میں رہتا ہے۔ عام شہر کا صفحہ ہماری پیش گوئی روک دیتا ہے جب قابلِ اعتماد سینسر کا تازہ ترین ڈیٹا 2 دن سے زیادہ پرانا ہو یا ان پٹ دستیاب نہ ہوں، اور نامکمل دن یا 2 دن پرانے سینسر ڈیٹا پر انتباہ دکھاتا ہے۔ آخری کالم بتاتے ہیں کہ عام صارف کیا دیکھتا ہے۔",

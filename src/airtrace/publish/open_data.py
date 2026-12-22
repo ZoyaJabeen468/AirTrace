@@ -99,6 +99,8 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
         "order by forecast_set, model, city_code, issue_date, lead_day",
         True,
     ),
+    # P0.3 step 3: forecast accuracy by input quality (built in Python by forecast/quality)
+    "forecast_quality": (None, "", True),
     # the newest forecasts of every model (ours and CAMS) for the coming days
     "forecasts_latest": (
         None,
@@ -172,6 +174,13 @@ DEPRECATED = {
 
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
+    (
+        "2026-12-23",
+        "New `forecast_quality`: forecast accuracy by input-data quality (fresh, partial, "
+        "stale or not-recorded sensor truth), first-issued and latest-issued live forecasts "
+        "kept apart, every model compared with persistence on the same rows, with week-block "
+        "bootstrap ranges and an evidence label. Evaluation only: no forecast changed.",
+    ),
     (
         "2026-12-23",
         "Alert provenance (P0.3). In `alerts_daily.json`, outlook rows and alert days that use "
@@ -273,6 +282,22 @@ EXTRA_DOCS = {
     "partial (day not over, or no own truth, or missing CAMS hours), stale (truth older "
     "than the day before), unavailable (no truth or no CAMS), or not_recorded (issued "
     "before P0.3: unknown, not missing).",
+    "forecast_quality": "Forecast accuracy by input-data quality (P0.3 step 3; evaluation "
+    "only, no forecast is changed). One row per `forecast_set` (backtest = walk-forward test, "
+    "its input state RECONSTRUCTED from today's rebuilt data; live = issued forecasts, input "
+    "state as RECORDED, or `not_recorded` before 21 Dec 2026), `period` (all; prospective = "
+    "live forecasts issued from 21 Dec 2026), `view` (backtest: only; live: first = first "
+    "version issued, latest = last version issued before the target day ended), `grouping` "
+    "and `group` (input_status, display_state = the website's rule, issue_day_truth, "
+    "truth_age, issue_truth_hours, weather_source), `model` (cams = raw CAMS on the same rows, "
+    "live only) and `lead_day` (0 = days 1 and 2 together). Persistence = the last qualifying "
+    "sensor day known when the forecast was made, scored on exactly the same rows. `mae`, "
+    "`rmse` µg/m³; `bias` mean of forecast minus observed (negative = too low); "
+    "`category_agreement_pct` % of days in the same EPA level as observed; "
+    "`skill_vs_persistence_pct` 100 x (1 - MAE / persistence MAE), with a 95 % week-block "
+    "bootstrap range (`skill_range_low/high`, also `bias_range_low/high`). `evidence`: "
+    "insufficient (under 50 forecasts or 4 weeks: no range), better_than_persistence or "
+    "worse_than_persistence (range excludes 0), no_clear_difference (range includes 0).",
     "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
     "Module 2), newest first. These runs mix live readings with simulated street sensors; "
     "`is_simulated_smog` marks the city given a simulated smog episode.",
@@ -298,14 +323,27 @@ def export(data: Path, out: Path) -> dict:
     meta = {"refreshed_at_utc": datetime.now(UTC).isoformat(timespec="seconds"), "tables": {}}
     with _con(data) as con:
         for name, (_, sql, csv) in TABLES.items():
-            needs = {"forecasts_latest": "forecast/issued", "alerts_recent": "alerts"}
+            needs = {
+                "forecasts_latest": "forecast/issued",
+                "alerts_recent": "alerts",
+                "forecast_quality": "forecast",
+            }
             if name in needs and not any((data / needs[name]).rglob("*.parquet")):
                 log.warning("No files in %s yet: skipping %s", data / needs[name], name)
                 continue
             extra = {}
             if name == "forecasts_latest":
                 extra["provenance"] = provenance_select(con, data)
-            rel = con.sql(sql.format(data=data.as_posix(), **extra))
+            if name == "forecast_quality":
+                from airtrace.forecast import quality
+
+                summary = quality.build(quality.read_inputs(con, data))[1]
+                if summary.empty:
+                    log.warning("No scored forecasts yet: skipping %s", name)
+                    continue
+                rel = con.from_df(summary)
+            else:
+                rel = con.sql(sql.format(data=data.as_posix(), **extra))
             rel.write_parquet(str(out / f"{name}.parquet"), compression="zstd")
             if csv:
                 rel.write_csv(str(out / f"{name}.csv"))

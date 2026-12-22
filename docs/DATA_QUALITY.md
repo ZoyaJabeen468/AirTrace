@@ -194,9 +194,59 @@ alert day and outlook row has the input provenance of the forecast it used, and 
 "Get alerts" page and city page show a note for stale, unavailable, partial, 2-day-old and
 not-recorded inputs (none for complete ones).
 
-Why 2 days: in the P0.3 investigation, forecasts issued without recent truth missed by
-21.3 µg/m³ on average against 12.9 for the rest. The smog alerts are not affected by this rule
-(see §7).
+Why 2 days: in the P0.3 investigation, forecasts issued without the issue day's own truth
+missed by 21.3 µg/m³ on average against 12.9 for the rest. That supports "missing recent truth
+makes forecasts worse", not the exact 2-day line: step 3 below found the loss already at 1 day
+old, and too few cases at 2 or more days to place a boundary. The rule is a display policy and
+was not tuned on these results. The smog alerts are not affected by this rule (see §7).
+
+### Forecast accuracy by input quality (P0.3 step 3)
+
+`src/airtrace/forecast/quality.py` scores the forecasts we already have by the state of their
+inputs and publishes the open table `forecast_quality` (shown on the experts' Forecasts page).
+Evaluation only: no model, forecast, rule or alert changes.
+
+* **Two sets, never mixed.** *backtest*: the walk-forward test; its input state is
+  *reconstructed* with the same rule the live forecasts use (`forecast/predict.provenance`) on
+  today's rebuilt data, as if the forecast were made at 08:15 PKT the next morning. *live*:
+  issued forecasts with the state *recorded* when they were made; versions issued before
+  21 Dec 2026 are `not_recorded` (never reclassified from today's data, never "stale").
+* **Groups:** the pipeline's `input_day_status`, the website's rule (complete / partial /
+  dated / stale / unavailable), whether the issue day had its own qualifying truth, truth age
+  (0, 1, 2, 3–7, 8+ days), sensor hours on the issue day, and weather source.
+* **First and latest versions.** Live forecasts are reissued (two runs a day, re-runs). *first*
+  is the first version issued, *latest* the last one issued before the target day ended; each
+  keeps its own issue time and inputs; each is counted once per model, city, issue day and lead
+  day. Lead day 1 is usually issued during its own target day (the issue day is the last
+  complete day), which `hours_into_target_day` records.
+* **Persistence** is the last qualifying truth known when the forecast was made: the
+  forecast's own `truth_latest_date`, or, for versions without a record, the newest truth day
+  that had ended at `issued_at_utc`. Every model, raw CAMS (live only) and persistence are
+  scored on exactly the same rows.
+* **Uncertainty:** 95 % ranges of skill and bias from a week-block bootstrap (2,000 draws,
+  whole issue weeks resampled). Fixed in advance: fewer than 50 forecasts or 4 weeks =
+  "insufficient" (no range); a range above 0 = better than persistence, below 0 = worse,
+  including 0 = no clear difference.
+
+Results (published data of 22 Dec 2026, combined model, both lead days together):
+
+| Backtest group (reconstructed) | Forecasts | Weeks | MAE | Persistence MAE | Bias (95 % range) | Skill vs persistence (95 % range) |
+|---|---|---|---|---|---|---|
+| Issue day had its own truth | 9,299 | 61 | 12.9 | 14.8 | +0.1 (−1.3 to +1.4) | +12.3 % (+9.4 to +14.6): better |
+| No qualifying truth on the issue day | 215 | 50 | 21.3 | 17.1 | −11.4 (−18.6 to −5.1) | −24.3 % (−64 to +1): no clear difference |
+| … truth 1 day old | 102 | 36 | 18.5 | 18.4 | −10.2 (−17.0 to −5.0) | −0.1 % (−47 to +24): no clear difference |
+| … 2 days old | 37 | 22 | 23.1 | 13.8 | −13.5 | insufficient |
+| … 3–7 days old | 59 | 29 | 18.7 | 14.3 | −4.6 (−12.8 to +4.3) | −30.5 % (−127 to +16): no clear difference |
+| … 8+ days old | 17 | 9 | 42.9 | 25.8 | −37.2 | insufficient |
+
+What this supports: with the issue day's own truth, forecasts beat persistence (robust). Without
+it they miss by about 65 % more, read too low by about 11 µg/m³ (range excludes 0), and lose
+their advantage over persistence (the range is entirely below the complete-input range). The
+same holds inside the six cities with stale days (complete MAE 8.6 there). It does not support
+a precise threshold: the loss appears at 1 day old, and 2 days and older are too few to rank.
+Live forecasts (11 issue days, 3 weeks, only 6 with recorded inputs) are all "insufficient";
+reissued versions moved by a median 4 µg/m³ (29 of 259 changed health level), and the latest
+versions score better than the first ones, so a latest-version scorecard flatters slightly.
 
 ## 6. Tests
 
@@ -211,6 +261,12 @@ Why 2 days: in the P0.3 investigation, forecasts issued without recent truth mis
   zones, freshness boundaries, ranking with missing values, the sensor-only filter, map styles
   (an estimate is never filled), history gaps not filled, compare-page period labels, the
   3-sensor truth unchanged, the Abbottabad unit test present, `city_status` published.
+* P0.3 step 3, `tests/test_forecast_quality.py`: every input group, not-recorded vs unavailable,
+  first vs latest versions (with their own inputs, none after the target day), reissues counted
+  once, persistence only from what was known at issue time (recorded day, day not over, gaps),
+  models and baselines on the same rows, small groups "insufficient", evidence follows the
+  bootstrap range, backtest and live apart, no forecast file changed, the open table, and the
+  experts' page in English and Urdu.
 * P0-2b: dbt unit tests for `sensor_agreement` (a 50/210 pair → disagree, 10/30 → agree because
   the gap is under 30, 150/160 → agree) and `sensor_check` (corroborated, sensors_disagree,
   uncorroborated, no_sensor); `tests/test_daily_alerts.py` for the multiplier: no sensor, one
@@ -220,6 +276,15 @@ Why 2 days: in the P0.3 investigation, forecasts issued without recent truth mis
   label, the language-proof filter, both languages' texts, and forecast inputs unchanged.
 
 ## 7. Known limits
+
+* **Forecast evaluation by input quality (P0.3 step 3).** The backtest's input states are
+  reconstructed from today's rebuilt data, not recorded: late sensor data may have filled gaps
+  that existed at the time (so the reconstruction likely undercounts bad-input days), and
+  rebuilt weather is mostly ERA5 reanalysis, which a live forecast never has. A forecast whose
+  target day still has no truth cannot be scored, so the stale groups only contain days when
+  truth came back (Faisalabad, stale since 5 Dec, has none). Persistence values come from
+  today's truth table. Live results with recorded inputs start on 21 Dec 2026 and are far too
+  few; they are kept apart as the prospective period, and nothing was tuned on them.
 
 * The smog alerts still use our forecast for a city even when the city page withholds it as
   stale (P0.3 alert audit: removing it would have lowered Faisalabad's alert against its own

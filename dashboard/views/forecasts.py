@@ -1,4 +1,5 @@
-"""Forecasts (FE-2/FE-3): latest forecasts of every model and the accuracy scorecard."""
+"""Forecasts (FE-2/FE-3): latest forecasts of every model, the accuracy scorecard and
+(P0.3 step 3) accuracy by input-data quality."""
 
 from __future__ import annotations
 
@@ -136,3 +137,114 @@ def render() -> None:
                 },
             },
         )
+    quality_section(fset)
+
+
+QUALITY_GROUPINGS = (
+    "display_state",
+    "issue_day_truth",
+    "truth_age",
+    "input_status",
+    "issue_truth_hours",
+    "weather_source",
+)
+# natural order of the groups in each table (unknown or not recorded last)
+GROUP_ORDER = {
+    "display_state": ["complete", "partial", "dated", "stale", "unavailable"],
+    "input_status": ["complete", "partial", "stale", "unavailable"],
+    "issue_day_truth": [
+        "own truth on issue day",
+        "no qualifying truth on issue day",
+        "no qualifying truth at all",
+    ],
+    "truth_age": ["0", "1", "2", "3-7", "8+"],
+    "issue_truth_hours": ["24", "18-23", "1-17", "0"],
+    "weather_source": ["era5", "forecast_model", "mixed", "none"],
+}
+_IDT = {
+    "own truth on issue day": "fq_idt_own",
+    "no qualifying truth on issue day": "fq_idt_none",
+    "no qualifying truth at all": "fq_idt_never",
+}
+
+
+def group_label(grouping: str, value: str) -> str:
+    """Plain words for one evaluation group. not_recorded never reads as stale."""
+    if grouping == "all":
+        return t("fq_all")
+    if value == "not_recorded" or (value == "unknown" and grouping != "display_state"):
+        return t("fq_in_not_recorded")  # one label everywhere, never "stale"
+    if grouping == "input_status":
+        return t(f"fq_in_{value}")
+    if grouping == "display_state":
+        return t(f"fq_ds_{value}")
+    if grouping == "issue_day_truth":
+        return t(_IDT[value])
+    if grouping == "truth_age":
+        return t("fq_days", v=value)
+    if grouping == "issue_truth_hours":
+        return t("fq_hours", v=value)
+    return t(f"fq_wx_{value}")
+
+
+def quality_rows(q: pd.DataFrame, fset: str, grouping: str, model: str) -> pd.DataFrame:
+    """The table shown: all forecasts first, then each group; both lead days together."""
+    d = q[(q["forecast_set"] == fset) & (q["period"] == "all") & (q["lead_day"] == 0)]
+    d = d[(d["model"] == model) & d["grouping"].isin(["all", grouping])].copy()
+    rank = {g: i for i, g in enumerate(GROUP_ORDER.get(grouping, []))}
+    d["order"] = [
+        -1 if g == "all" else rank.get(v, 99)
+        for g, v in zip(d["grouping"], d["group"], strict=True)
+    ]
+    d = d.sort_values(["view", "order"])
+    d["group_label"] = [group_label(g, v) for g, v in zip(d["grouping"], d["group"], strict=True)]
+    d["view_label"] = d["view"].map(lambda v: t(f"fq_view_{v}"))
+    d["range"] = [
+        "–" if pd.isna(lo) else f"{lo:+.0f} to {hi:+.0f}"
+        for lo, hi in zip(d["skill_range_low"], d["skill_range_high"], strict=True)
+    ]
+    d["evidence_label"] = d["evidence"].map(lambda e: t(f"fq_ev_{e}"))
+    return d
+
+
+def quality_section(fset: str) -> None:
+    if not has("forecast_quality"):
+        return
+    q = table("forecast_quality")
+    st.subheader(t("fq_title"))
+    st.markdown(t("fq_intro"))
+    here = q[(q["forecast_set"] == fset) & (q["lead_day"] == 0)]
+    if here.empty:
+        st.info(t("no_scores"))
+        return
+    c1, c2 = st.columns(2)
+    groupings = [g for g in QUALITY_GROUPINGS if g in set(here["grouping"])]
+    grouping = c1.selectbox(
+        t("fq_grouping"), groupings, format_func=lambda g: t(f"fq_g_{g}"), key="fq_grouping"
+    )
+    models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(here["model"])]
+    model = c2.selectbox(t("fq_model"), models, format_func=model_name, key="fq_model")
+    d = quality_rows(q, fset, grouping, model)
+    cols = ["view_label"] if fset == "live" else []
+    cols += ["group_label", "forecasts", "weeks", "mae", "persistence_mae", "bias"]
+    cols += ["skill_vs_persistence_pct", "range", "evidence_label"]
+    st.dataframe(
+        d[cols],
+        hide_index=True,
+        column_config={
+            "view_label": t("fq_view"),
+            "group_label": st.column_config.TextColumn(t("fq_group"), width="large"),
+            "forecasts": st.column_config.NumberColumn(t("fq_forecasts")),
+            "weeks": st.column_config.NumberColumn(t("fq_weeks")),
+            "mae": st.column_config.NumberColumn("MAE", format="%.1f"),
+            "persistence_mae": st.column_config.NumberColumn(t("fq_pers_mae"), format="%.1f"),
+            "bias": st.column_config.NumberColumn(t("fq_bias"), format="%+.1f"),
+            "skill_vs_persistence_pct": st.column_config.NumberColumn(
+                t("fq_skill"), format="%+.1f"
+            ),
+            "range": t("fq_range"),
+            "evidence_label": st.column_config.TextColumn(t("fq_evidence"), width="medium"),
+        },
+    )
+    st.caption(t("fq_backtest_note") if fset == "backtest" else t("fq_live_note"))
+    st.caption(t("fq_caption"))
