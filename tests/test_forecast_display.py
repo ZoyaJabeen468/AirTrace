@@ -293,7 +293,8 @@ def test_experts_page_keeps_every_value_and_says_what_the_public_sees(data):
     assert day1.loc["Faisalabad", "combined"] == f"{VALUE['FSD'] + 1:.0f}"
     assert day1.loc["Faisalabad", "lightgbm"] == f"{VALUE['FSD'] + 2:.0f}"
     assert day1.loc["Faisalabad", "fc_public"] == "Withheld"
-    assert day1.loc["Faisalabad", "fc_truth_age"] == 16
+    assert day1.loc["Faisalabad", "fc_truth_age"] == "16"
+    assert day1.loc["Peshawar", "fc_truth_age"] == "–"  # not recorded: a dash, not "None"
     assert day1.loc["Larkana", "fc_input"] == "Inputs unavailable"
     assert day1.loc["Islamabad", "fc_public"] == "Shown"
     assert day1.loc["Rawalpindi", "fc_public"] == "Shown with a warning"
