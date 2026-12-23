@@ -63,7 +63,7 @@ log = get_logger("forecast.quality")
 
 OUR_MODELS = ("combined", "lightgbm", "lstm")
 BASE_MODEL = "lightgbm"  # issued in every live version: CAMS is scored on its rows
-PROSPECTIVE_FROM = pd.Timestamp("2026-12-21")  # input states recorded from this issue day
+PROSPECTIVE_FROM = pd.Timestamp("2026-12-21")  # issue day; its first version has no record yet
 PKT = pd.Timedelta(hours=5)
 MIN_FORECASTS = 50  # fewer scored forecasts than this: "insufficient"
 MIN_WEEKS = 4  # fewer distinct issue weeks than this: "insufficient"
@@ -343,6 +343,36 @@ def summarise(scored: pd.DataFrame) -> pd.DataFrame:
     return df.astype({c: float for c in num})  # None (no range) -> NaN, typed for Parquet
 
 
+def matched_comparison(scored: pd.DataFrame, model="combined", exclude=(), reps=BOOT_REPS) -> dict:
+    """Backtest error without the issue day's own truth, against forecasts WITH it for the same
+    city, month and lead day. Gaps cluster in some cities and seasons (Sukkur in winter), so the
+    plain group averages also compare harder places with easier ones; this removes that part.
+    `ratio` 1.2 = misses 20 % larger. The range resamples whole weeks of the gap forecasts and
+    takes the matched averages as given, so it is approximate."""
+    b = scored[(scored["forecast_set"] == "backtest") & (scored["model"] == model)]
+    b = b[~b["city_code"].isin(exclude) & b["persistence_pm25"].notna()].copy()
+    b["miss"] = (b["predicted_pm25"] - b["observed_pm25"]).abs()
+    b["month"] = b["issue_date"].dt.to_period("M")
+    key = ["city_code", "month", "lead_day"]
+    own = b["issue_day_truth"].eq("own truth on issue day")
+    ref = b[own].groupby(key)["miss"].mean().rename("matched")
+    g = b[~own].join(ref, on=key).dropna(subset=["matched"])
+    if g.empty:
+        return {"forecasts": 0}
+    _, i = np.unique(g["week"], return_inverse=True)
+    k = i.max() + 1
+    draw = np.random.default_rng(SEED).multinomial(k, np.ones(k) / k, size=reps)
+    r = (draw @ np.bincount(i, g["miss"])) / (draw @ np.bincount(i, g["matched"]))
+    lo, hi = np.nanpercentile(r, [2.5, 97.5])
+    return {
+        "forecasts": len(g),
+        "mae": round(g["miss"].mean(), 1),
+        "matched_mae": round(g["matched"].mean(), 1),
+        "ratio": round(g["miss"].mean() / g["matched"].mean(), 2),
+        "range": (round(float(lo), 2), round(float(hi), 2)),
+    }
+
+
 # ---------------------------------------------------------------- from the warehouse
 
 
@@ -440,6 +470,8 @@ def main() -> int:
             "forecasts", "weeks", "mae", "persistence_mae", "skill_vs_persistence_pct",
             "skill_range_low", "skill_range_high", "evidence"]  # fmt: skip
     print(summary[summary["model"].isin(["combined", "lightgbm"])][keep].to_string(index=False))
+    print("\nNo own truth vs same city, month and lead day:", matched_comparison(scored))
+    print("... without Sukkur:", matched_comparison(scored, exclude=("SKZ",)))
     log.info("%d scored forecasts, %d summary rows", len(scored), len(summary))
     return 0
 

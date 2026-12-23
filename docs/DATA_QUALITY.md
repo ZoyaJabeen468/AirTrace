@@ -210,7 +210,7 @@ Evaluation only: no model, forecast, rule or alert changes.
   *reconstructed* with the same rule the live forecasts use (`forecast/predict.provenance`) on
   today's rebuilt data, as if the forecast were made at 08:15 PKT the next morning. *live*:
   issued forecasts with the state *recorded* when they were made; versions issued before
-  21 Dec 2026 are `not_recorded` (never reclassified from today's data, never "stale").
+  recording began (22 Dec 2026 PKT) are `not_recorded` (never reclassified from today's data, never "stale").
 * **Groups:** the pipeline's `input_day_status`, the website's rule (complete / partial /
   dated / stale / unavailable), whether the issue day had its own qualifying truth, truth age
   (0, 1, 2, 3–7, 8+ days), sensor hours on the issue day, and weather source.
@@ -239,14 +239,28 @@ Results (published data of 22 Dec 2026, combined model, both lead days together)
 | … 3–7 days old | 59 | 29 | 18.7 | 14.3 | −4.6 (−12.8 to +4.3) | −30.5 % (−127 to +16): no clear difference |
 | … 8+ days old | 17 | 9 | 42.9 | 25.8 | −37.2 | insufficient |
 
-What this supports: with the issue day's own truth, forecasts beat persistence (robust). Without
-it they miss by about 65 % more, read too low by about 11 µg/m³ (range excludes 0), and lose
-their advantage over persistence (the range is entirely below the complete-input range). The
-same holds inside the six cities with stale days (complete MAE 8.6 there). It does not support
-a precise threshold: the loss appears at 1 day old, and 2 days and older are too few to rank.
-Live forecasts (11 issue days, 3 weeks, only 6 with recorded inputs) are all "insufficient";
-reissued versions moved by a median 4 µg/m³ (29 of 259 changed health level), and the latest
-versions score better than the first ones, so a latest-version scorecard flatters slightly.
+What this supports:
+
+* **Supported:** with the issue day's own truth, forecasts beat persistence.
+* **Supported, but smaller than the table suggests:** without it they are less accurate. The
+  table's gap (21.3 against 12.9, 65 %) partly compares harder cities and seasons with easier
+  ones: Sukkur alone is 58 of the 215 forecasts, mostly in winter smog, where the model reads
+  too low even with fresh data. Against the same city, month and lead day the misses are 24 %
+  larger (range +7 % to +46 %; without Sukkur +30 %, +8 % to +58 %;
+  `quality.matched_comparison`).
+* **Not established:** that these forecasts generally read too low (without Sukkur the bias is
+  -3.2, range -7.5 to +2.0), or that they are worse than persistence (only the two-days-ahead
+  forecasts are: -41 %, -87 to -7; next-day ones show no clear difference).
+* **No threshold:** the loss shows at 1 day old; 2 days and older are too few to rank, so the
+  2-day line is neither confirmed nor refuted.
+* **Partial days** made before the day is over (evening runs) cannot be tested by the backtest:
+  its days are always over, so its "partial" means truth 1 day old.
+* **Live:** 11 issue days in 3 weeks, 6 forecasts per model with recorded inputs: all
+  "insufficient". Reissued versions moved by a median 4 µg/m³ (29 of 259 changed health level).
+
+The 50-forecast and 4-week limits were set before the results. Pooling both lead days, and the
+matched comparison, were added after seeing how small the groups were; read them as exploratory.
+Per-lead results are in the table with `lead_day` 1 and 2.
 
 ## 6. Tests
 

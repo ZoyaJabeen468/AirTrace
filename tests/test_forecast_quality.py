@@ -328,6 +328,22 @@ def test_pooled_lead_rows_add_up():
     assert s.loc[0, "forecasts"] == s.loc[1, "forecasts"] + s.loc[2, "forecasts"]
 
 
+def test_matched_comparison_removes_a_hard_city_effect():
+    """Gaps only in a hard city: the raw averages differ 5-fold, like with like not at all."""
+    rows = []
+    for i, d in enumerate(pd.date_range("2026-01-01", periods=80)):
+        for city, miss in (("EASY", 5.0), ("HARD", 50.0)):
+            own = city == "EASY" or i % 2 == 0
+            truth = "own truth on issue day" if own else "no qualifying truth on issue day"
+            rows.append({"forecast_set": "backtest", "model": "combined", "city_code": city,
+                         "issue_date": d, "week": d - d.day_of_week * DAY, "lead_day": 1,
+                         "predicted_pm25": 100 - miss, "observed_pm25": 100.0,
+                         "persistence_pm25": 90.0, "issue_day_truth": truth})  # fmt: skip
+    m = q.matched_comparison(pd.DataFrame(rows))
+    assert m["forecasts"] == 40 and m["ratio"] == 1.0
+    assert q.matched_comparison(pd.DataFrame(rows), exclude=("HARD",)) == {"forecasts": 0}
+
+
 # ---------------------------------------------------------------- nothing changes
 
 
@@ -491,7 +507,7 @@ def test_experts_page_live_keeps_versions_apart_and_says_not_recorded(quality_fi
     at = render_page(quality_file, fset="live")
     df = at.dataframe[-1].value
     assert set(df["view_label"]) == {"First issued", "Latest issued"}
-    assert "Not recorded (made before 21 Dec 2026)" in set(df["group_label"])
+    assert "Not recorded (older forecast)" in set(df["group_label"])
     assert not df["group_label"].str.contains("stale|Withheld", case=False).any()
     assert any("not recorded', not 'stale'" in c.value for c in at.caption)
 

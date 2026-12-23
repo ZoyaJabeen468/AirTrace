@@ -1402,6 +1402,11 @@ single forecast.
 * *Selection effect*: a forecast can be scored only when its target day has truth, so the worst
   stale periods (no truth for weeks) are missing from the stale group.
 
+* *Confounding and leave-one-out*: the raw result said "65 % worse". Dropping one city (Sukkur)
+  cut that to 12 %, because its gaps fall in winter smog, when every forecast is harder.
+  Comparing like with like (same city, month, lead day) gave 24 %. Always ask whether one group
+  carries the result before believing an average.
+
 ### Interview questions
 
 1. **How do you test whether stale inputs hurt a forecast without leakage?** Classify each

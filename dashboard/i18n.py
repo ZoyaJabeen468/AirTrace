@@ -149,8 +149,8 @@ STR: dict[str, tuple[str, str]] = {
     "fq_in_stale": ("Stale (sensor data 2+ days old)", "پرانا (سینسر ڈیٹا 2 یا زیادہ دن پرانا)"),
     "fq_in_unavailable": ("Unavailable", "دستیاب نہیں"),
     "fq_in_not_recorded": (
-        "Not recorded (made before 21 Dec 2026)",
-        "ریکارڈ نہیں (21 دسمبر 2026 سے پہلے)",
+        "Not recorded (older forecast)",
+        "ریکارڈ نہیں (پرانی پیش گوئی)",
     ),
     "fq_ds_complete": ("Shown: complete", "دکھائی گئی: مکمل"),
     "fq_ds_partial": ("Shown with a warning: partial", "انتباہ کے ساتھ: جزوی"),
@@ -203,16 +203,20 @@ STR: dict[str, tuple[str, str]] = {
     "fq_backtest_note": (
         "Past-year test: the input state of each day is reconstructed from today's rebuilt "
         "data (late sensor data, calibration changes and revised weather mean it is not an "
-        "exact record of what was known at the time).",
+        "exact record of what was known at the time). 'Partial' here means the newest sensor day "
+        "was 1 day old. The groups also differ in cities and seasons (Sukkur's winter smog "
+        "weighs heavily), so not all of the difference comes from the age of the data.",
         "پچھلے سال کی جانچ: ہر دن کے ان پٹ کی حالت آج کے دوبارہ بنے ڈیٹا سے اخذ کی گئی ہے "
         "(دیر سے آنے والا سینسر ڈیٹا، کیلیبریشن کی تبدیلیاں اور درست کیا گیا موسمی ڈیٹا اسے اُس "
-        "وقت کا بالکل درست ریکارڈ نہیں رہنے دیتے)۔",
+        "وقت کا بالکل درست ریکارڈ نہیں رہنے دیتے)۔ یہاں 'جزوی' کا مطلب ہے کہ سینسر ڈیٹا 1 دن پرانا "
+        "تھا۔ گروپوں کے شہر اور موسم بھی مختلف ہیں (سکھر کی سردیوں کی اسموگ کا اثر زیادہ ہے)، "
+        "اس لیے سارا فرق ڈیٹا کی عمر کی وجہ سے نہیں۔",
     ),
     "fq_live_note": (
         "Real forecasts: the input state recorded when each forecast was made. Forecasts made "
-        "before 21 Dec 2026 did not record it: they are 'not recorded', not 'stale'. The first "
+        "before recording began (22 Dec 2026) have none: they are 'not recorded', not 'stale'. The first "
         "and the latest issued version of each forecast are scored separately.",
-        "اصل پیش گوئیاں: ہر پیش گوئی بناتے وقت ریکارڈ کی گئی ان پٹ کی حالت۔ 21 دسمبر 2026 سے "
+        "اصل پیش گوئیاں: ہر پیش گوئی بناتے وقت ریکارڈ کی گئی ان پٹ کی حالت۔ 22 دسمبر 2026 سے "
         "پہلے کی پیش گوئیوں نے یہ ریکارڈ نہیں کی: وہ 'ریکارڈ نہیں' ہیں، 'پرانی' نہیں۔ ہر پیش گوئی "
         "کا پہلا اور آخری جاری شدہ ورژن الگ الگ جانچا گیا ہے۔",
     ),

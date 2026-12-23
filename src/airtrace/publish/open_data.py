@@ -285,7 +285,7 @@ EXTRA_DOCS = {
     "forecast_quality": "Forecast accuracy by input-data quality (P0.3 step 3; evaluation "
     "only, no forecast is changed). One row per `forecast_set` (backtest = walk-forward test, "
     "its input state RECONSTRUCTED from today's rebuilt data; live = issued forecasts, input "
-    "state as RECORDED, or `not_recorded` before 21 Dec 2026), `period` (all; prospective = "
+    "state as RECORDED, or `not_recorded` for older versions), `period` (all; prospective = "
     "live forecasts issued from 21 Dec 2026), `view` (backtest: only; live: first = first "
     "version issued, latest = last version issued before the target day ended), `grouping` "
     "and `group` (input_status, display_state = the website's rule, issue_day_truth, "
