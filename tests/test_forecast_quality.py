@@ -344,6 +344,58 @@ def test_matched_comparison_removes_a_hard_city_effect():
     assert q.matched_comparison(pd.DataFrame(rows), exclude=("HARD",)) == {"forecasts": 0}
 
 
+# ---------------------------------------------------------------- city by city (step 4)
+
+
+def city_scored(misses, days=120, start="2026-01-05"):
+    """Scored rows per city: (our miss, persistence miss), alternating above and below."""
+    rows = []
+    for city, (ours, pers) in misses.items():
+        for i, d in enumerate(pd.date_range(start, periods=days)):
+            sign = 1 if i % 2 else -1
+            for lead in (1, 2):
+                rows.append({"forecast_set": "backtest", "view": "only", "model": "combined",
+                             "city_code": city, "issue_date": d, "lead_day": lead,
+                             "week": d - d.day_of_week * DAY, "observed_pm25": 100.0,
+                             "predicted_pm25": 100 + sign * ours * (1 + (i // 7) % 3),
+                             "persistence_pm25": 100 + sign * pers * (1 + (i // 7) % 2),
+                             "cams_pm25": np.nan,
+                             "issue_day_truth": "own truth on issue day"})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def test_a_weak_city_is_not_hidden_by_strong_ones():
+    c = q.city_skill(city_scored({"GOOD": (2.0, 20.0), "WEAK": (20.0, 5.0), "EVEN": (7.5, 10.0)}))
+    one = c[c["lead_day"] == 1].set_index("city_code")["evidence"]
+    assert one["GOOD"] == "better_than_persistence"
+    assert one["WEAK"] == "worse_than_persistence"
+    assert one["EVEN"] == "no_clear_difference"
+
+
+def test_city_skill_never_pools_lead_days_and_counts_months():
+    c = q.city_skill(city_scored({"A": (2.0, 20.0)}, days=60))
+    assert sorted(c["lead_day"]) == [1, 2] and c["forecasts"].eq(60).all()
+    assert c["months"].eq(3).all()  # 5 Jan to 5 Mar
+    assert not c.duplicated(["forecast_set", "view", "city_code", "model", "lead_day"]).any()
+
+
+def test_city_with_too_few_forecasts_or_weeks_gets_no_range():
+    few = q.city_skill(city_scored({"A": (2.0, 20.0)}, days=49))
+    assert few["evidence"].eq("insufficient").all() and few["skill_range_low"].isna().all()
+    enough = q.city_skill(city_scored({"A": (2.0, 20.0)}, days=50))
+    assert enough["evidence"].eq("better_than_persistence").all()
+    pd.testing.assert_frame_equal(enough, q.city_skill(city_scored({"A": (2.0, 20.0)}, days=50)))
+
+
+def test_city_skill_counts_missing_truth_and_drops_rows_without_persistence():
+    d = city_scored({"A": (2.0, 20.0)}, days=60)
+    d.loc[d["issue_date"] < "2026-01-08", "issue_day_truth"] = "no qualifying truth on issue day"
+    d.loc[d["issue_date"] == "2026-02-01", "persistence_pm25"] = np.nan
+    c = q.city_skill(d)
+    assert c["without_own_truth"].eq(3).all() and c["forecasts"].eq(59).all()
+    assert q.city_skill(pd.DataFrame()).empty
+
+
 # ---------------------------------------------------------------- nothing changes
 
 
@@ -391,9 +443,8 @@ def lake(tmp_path, monkeypatch):
         folder.mkdir(parents=True)
         old = pd.DataFrame([issued_row(issue=d, at=d + 1.2 * DAY)])  # issued before P0.3
         old.to_parquet(folder / "forecasts__old.parquet", index=False)
-    monkeypatch.setattr(
-        open_data, "TABLES", {"forecast_quality": open_data.TABLES["forecast_quality"]}
-    )
+    keep = ("forecast_quality", "forecast_city_skill")
+    monkeypatch.setattr(open_data, "TABLES", {k: open_data.TABLES[k] for k in keep})
     return tmp_path
 
 
@@ -414,6 +465,9 @@ def test_open_data_publishes_the_quality_table_and_leaves_forecasts_alone(lake):
     assert not t["group"].isin(["stale", "unavailable"]).any()
     assert "cams" in set(t["model"])
     assert (lake / "open/forecast_quality.csv").exists()
+    c = pd.read_parquet(lake / "open/forecast_city_skill.parquet")
+    assert set(c["city_code"]) == {"LHE"} and set(c["view"]) == {"first", "latest"}
+    assert c["evidence"].eq("insufficient").all()  # 30 forecasts
 
 
 def test_open_data_skips_the_quality_table_before_any_forecast(lake):
@@ -423,7 +477,7 @@ def test_open_data_skips_the_quality_table_before_any_forecast(lake):
 
     shutil.rmtree(lake / "forecast")
     meta = open_data.export(lake, lake / "open")
-    assert "forecast_quality" not in meta["tables"]
+    assert not {"forecast_quality", "forecast_city_skill"} & set(meta["tables"])
 
 
 # the experts' page, rendered with Streamlit's AppTest
@@ -442,9 +496,14 @@ def page_script(dash, data, lang):
 
     tables = {
         "forecast_quality": pd.read_parquet(data),
+        "forecast_city_skill": pd.read_parquet(data.replace("_quality", "_city_skill")),
         "cities": pd.DataFrame(
-            {"city_code": ["LHE"], "city_name": ["Lahore"], "city_name_ur": ["لاہور"]}
-        ),  # fmt: skip
+            {
+                "city_code": ["LHE", "KHI", "GWD"],
+                "city_name": ["Lahore", "Karachi", "Gwadar"],
+                "city_name_ur": ["لاہور", "کراچی", "گوادر"],
+            }
+        ),
         "forecast_scorecard": pd.DataFrame(
             {
                 "forecast_set": ["backtest", "live"],
@@ -473,6 +532,9 @@ def quality_file(tmp_path):
                           "truth_hours": None, "weather": None, "cams": None})  # fmt: skip
     path = tmp_path / "forecast_quality.parquet"
     summary.to_parquet(path, index=False)
+    city = q.city_skill(city_scored({"LHE": (20.0, 5.0), "KHI": (2.0, 20.0)}))
+    live = city.assign(forecast_set="live", view="latest", evidence="insufficient")
+    pd.concat([city, live]).to_parquet(tmp_path / "forecast_city_skill.parquet", index=False)
     return str(path)
 
 
@@ -492,8 +554,8 @@ def render_page(data, lang="en", fset=None):
 
 def test_experts_page_shows_groups_sizes_and_evidence(quality_file):
     at = render_page(quality_file)
-    assert at.subheader[-1].value == "Accuracy by input data quality"
-    df = at.dataframe[-1].value
+    assert at.subheader[-2].value == "Accuracy by input data quality"
+    df = at.dataframe[-2].value
     assert df["group_label"].iloc[0] == "All forecasts"
     labels = list(df["group_label"])
     assert "Shown: complete" in labels and "Withheld: sensor data more than 2 days old" in labels
@@ -505,7 +567,7 @@ def test_experts_page_shows_groups_sizes_and_evidence(quality_file):
 
 def test_experts_page_live_keeps_versions_apart_and_says_not_recorded(quality_file):
     at = render_page(quality_file, fset="live")
-    df = at.dataframe[-1].value
+    df = at.dataframe[-2].value
     assert set(df["view_label"]) == {"First issued", "Latest issued"}
     assert "Not recorded (older forecast)" in set(df["group_label"])
     assert not df["group_label"].str.contains("stale|Withheld", case=False).any()
@@ -514,5 +576,29 @@ def test_experts_page_live_keeps_versions_apart_and_says_not_recorded(quality_fi
 
 def test_experts_page_in_urdu(quality_file):
     at = render_page(quality_file, lang="ur")
-    assert at.subheader[-1].value == "ان پٹ ڈیٹا کے معیار کے لحاظ سے درستگی"
-    assert "تمام پیش گوئیاں" in set(at.dataframe[-1].value["group_label"])
+    assert at.subheader[-2].value == "ان پٹ ڈیٹا کے معیار کے لحاظ سے درستگی"
+    assert "تمام پیش گوئیاں" in set(at.dataframe[-2].value["group_label"])
+
+
+def test_experts_page_lists_weak_cities_first_and_names_unscored_ones(quality_file):
+    at = render_page(quality_file)
+    assert at.subheader[-1].value == "City by city: is the forecast worth using?"
+    df = at.dataframe[-1].value
+    assert list(df["name"]) == ["Lahore", "Karachi"]
+    assert list(df["evidence_label"]) == ["Worse than persistence", "Better than persistence"]
+    assert any("Better than persistence in **1 of 2** cities" in m.value for m in at.markdown)
+    assert any("Not scored here" in c.value and "Gwadar" in c.value for c in at.caption)
+    assert any("sensors have since stopped" in c.value for c in at.caption)
+
+
+def test_experts_page_live_city_results_are_not_presented_as_findings(quality_file):
+    at = render_page(quality_file, fset="live")
+    assert at.dataframe[-1].value["evidence_label"].eq("Too few forecasts to judge").all()
+    assert any("too few to judge any city" in w.value for w in at.warning)
+    assert not any("Better than persistence in" in m.value for m in at.markdown)
+
+
+def test_experts_page_city_section_in_urdu(quality_file):
+    at = render_page(quality_file, lang="ur")
+    assert at.subheader[-1].value == "شہر بہ شہر: کیا پیش گوئی فائدہ مند ہے؟"
+    assert any("گوادر" in c.value for c in at.caption)

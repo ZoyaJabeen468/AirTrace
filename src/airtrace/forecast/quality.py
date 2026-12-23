@@ -307,6 +307,64 @@ def metrics(pred, obs, pers, weeks) -> dict:
     }
 
 
+def model_rows(g: pd.DataFrame, model: str) -> tuple[pd.DataFrame, pd.Series]:
+    """One model's scored rows and its values, only where persistence exists too. Raw CAMS is
+    scored on our own forecasts' rows."""
+    src = g[g["model"] == (BASE_MODEL if model == "cams" else model)]
+    pred = src["cams_pm25"] if model == "cams" else src["predicted_pm25"]
+    ok = pred.notna() & src["persistence_pm25"].notna()
+    return src[ok], pred[ok]
+
+
+def row_metrics(s: pd.DataFrame, pred: pd.Series) -> dict:
+    return metrics(
+        pred.to_numpy(float),
+        s["observed_pm25"].to_numpy(float),
+        s["persistence_pm25"].to_numpy(float),
+        s["week"].to_numpy(),
+    )
+
+
+def typed(rows: list[dict]) -> pd.DataFrame:
+    """None (no range) -> NaN, so the columns are numbers in Parquet."""
+    df = pd.DataFrame(rows)
+    num = [c for c in df.columns if c.endswith(("_low", "_high", "_pct", "mae", "rmse", "bias"))]
+    return df.astype({c: float for c in num})
+
+
+def city_skill(scored: pd.DataFrame) -> pd.DataFrame:
+    """P0.3 step 4: does each city's forecast beat persistence? One row per set, view, city,
+    model and lead day, with the same metrics, range and evidence rule as `summarise`. Lead
+    days are never pooled. `months` = calendar months (1-12) with a scored forecast: a city
+    judged on few months is judged on those months only. `without_own_truth` = forecasts made
+    without qualifying truth on their issue day (reconstructed or recorded; not-recorded ones
+    are not counted)."""
+    out = []
+    if scored.empty:
+        return pd.DataFrame()
+    keys = ["forecast_set", "view", "city_code", "lead_day"]
+    for (fset, view, city, lead), g in scored.groupby(keys):
+        for model in (*OUR_MODELS, "cams"):
+            s, pred = model_rows(g, model)
+            if s.empty:
+                continue
+            row = {
+                "forecast_set": fset,
+                "view": view,
+                "city_code": city,
+                "model": model,
+                "lead_day": int(lead),
+                "first_issue_date": s["issue_date"].min().date(),
+                "last_issue_date": s["issue_date"].max().date(),
+                "months": s["issue_date"].dt.month.nunique(),
+                "without_own_truth": int(
+                    s["issue_day_truth"].str.startswith("no qualifying truth").sum()
+                ),
+            }
+            out.append(row | row_metrics(s, pred))
+    return typed(out)
+
+
 def summarise(scored: pd.DataFrame) -> pd.DataFrame:
     """One row per set, period, view, grouping, group, model and lead day (0 = both)."""
     out = []
@@ -319,12 +377,9 @@ def summarise(scored: pd.DataFrame) -> pd.DataFrame:
                 pooled = d.assign(lead_day=0)  # lead_day 0 = days 1 and 2 together
                 for (group, lead), g in pd.concat([d, pooled]).groupby([grouping, "lead_day"]):
                     for model in (*OUR_MODELS, "cams"):
-                        src = g[g["model"] == (BASE_MODEL if model == "cams" else model)]
-                        pred = src["cams_pm25"] if model == "cams" else src["predicted_pm25"]
-                        ok = pred.notna() & src["persistence_pm25"].notna()
-                        if not ok.any():
+                        s, pred = model_rows(g, model)
+                        if s.empty:
                             continue
-                        s = src[ok]
                         row = {
                             "forecast_set": fset, "period": period, "view": view,
                             "grouping": grouping, "group": group, "model": model,
@@ -333,14 +388,8 @@ def summarise(scored: pd.DataFrame) -> pd.DataFrame:
                             "issue_dates": s["issue_date"].nunique(),
                             "cities": s["city_code"].nunique(),
                         }  # fmt: skip
-                        row |= metrics(
-                            pred[ok].to_numpy(float), s["observed_pm25"].to_numpy(float),
-                            s["persistence_pm25"].to_numpy(float), s["week"].to_numpy(),
-                        )  # fmt: skip
-                        out.append(row)
-    df = pd.DataFrame(out)
-    num = [c for c in df.columns if c.endswith(("_low", "_high", "_pct", "mae", "rmse", "bias"))]
-    return df.astype({c: float for c in num})  # None (no range) -> NaN, typed for Parquet
+                        out.append(row | row_metrics(s, pred))
+    return typed(out)
 
 
 def matched_comparison(scored: pd.DataFrame, model="combined", exclude=(), reps=BOOT_REPS) -> dict:

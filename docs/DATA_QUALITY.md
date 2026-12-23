@@ -262,6 +262,37 @@ The 50-forecast and 4-week limits were set before the results. Pooling both lead
 matched comparison, were added after seeing how small the groups were; read them as exploratory.
 Per-lead results are in the table with `lead_day` 1 and 2.
 
+### Forecast skill city by city (P0.3 step 4)
+
+An average can hide a weak city. `quality.city_skill` scores each city, model and lead day
+against persistence on the same rows, with step 3's metrics, week-block range and evidence rule
+(under 50 forecasts or 4 weeks = "insufficient"). The limits, and not pooling lead days, were
+fixed before any city's result was seen. Open table: `forecast_city_skill`; shown on the experts'
+Forecasts page, weakest city first. Evaluation only.
+
+Backtest, combined model, data of 22 Dec 2026 (skill vs persistence, 95 % range):
+
+| City | Next day | Day after | Months |
+|---|---|---|---|
+| Abbottabad | insufficient (29 forecasts) | insufficient (29) | 3 |
+| Sukkur | -1.0 % (-39 to +23): unclear | -16.8 % (-61 to +17): unclear | 6 |
+| Quetta | -0.2 % (-8 to +7): unclear | -0.2 % (-11 to +8): unclear | 12 |
+| Hyderabad | +8.2 % (-16 to +24): unclear | +9.4 % (-15 to +24): unclear | 12 |
+| Multan | +10.7 % (+7 to +15): better | +9.2 % (-0.4 to +17): unclear | 12 |
+| Bahawalpur, Faisalabad, Gujranwala, Islamabad, Karachi, Lahore, Peshawar, Rawalpindi, Sialkot | +6.9 to +13.7 %: better | +10.4 to +17.4 %: better | 12 |
+
+* Better in 10 of 14 cities for the next day and 9 of 14 for the day after; worse in none.
+  Six cities have no sensor truth and cannot be scored.
+* **Checks.** The labels are the same with 2- and 4-week blocks, and without the forecasts that
+  lacked the issue day's truth, except for the day-after forecasts of Multan (borderline) and
+  Sukkur. Leaving out one calendar month changes three: Multan and Faisalabad (day after) and
+  Rawalpindi (next day). With a range strict enough for all 26 comparisons at once, 6 of the 10
+  next-day and 7 of the 9 day-after "better" labels remain.
+* **It describes days with fresh sensor data.** Bahawalpur, Faisalabad, Gujranwala and Multan
+  score "better" on 1 to 2 forecasts made without it, and have had none since 5 Dec 2026: their
+  result does not cover their present forecasts, which the city page withholds.
+* **Live:** every city is "insufficient" (at most 11 forecasts per city and lead day).
+
 ## 6. Tests
 
 * dbt unit tests (`dbt/models/gold/_unit_tests.yml`, run on every `dbt build` on DuckDB and
@@ -281,6 +312,9 @@ Per-lead results are in the table with `lead_day` 1 and 2.
   models and baselines on the same rows, small groups "insufficient", evidence follows the
   bootstrap range, backtest and live apart, no forecast file changed, the open table, and the
   experts' page in English and Urdu.
+* P0.3 step 4, same file: a weak city is not hidden by strong ones, lead days never pooled,
+  months counted, the 50-forecast boundary, missing persistence dropped, the open table, and the
+  page (weakest first, unscored cities named, live results not presented as findings, Urdu).
 * P0-2b: dbt unit tests for `sensor_agreement` (a 50/210 pair → disagree, 10/30 → agree because
   the gap is under 30, 150/160 → agree) and `sensor_check` (corroborated, sensors_disagree,
   uncorroborated, no_sensor); `tests/test_daily_alerts.py` for the multiplier: no sensor, one

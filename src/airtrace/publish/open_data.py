@@ -101,6 +101,8 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
     ),
     # P0.3 step 3: forecast accuracy by input quality (built in Python by forecast/quality)
     "forecast_quality": (None, "", True),
+    # P0.3 step 4: does each city's forecast beat persistence? (same module)
+    "forecast_city_skill": (None, "", True),
     # the newest forecasts of every model (ours and CAMS) for the coming days
     "forecasts_latest": (
         None,
@@ -174,6 +176,12 @@ DEPRECATED = {
 
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
+    (
+        "2026-12-23",
+        "New `forecast_city_skill`: for each city, model and lead day, whether the forecast "
+        "beats persistence on the same rows, with a week-block bootstrap range and an evidence "
+        "label (backtest and live apart). Evaluation only: no forecast changed.",
+    ),
     (
         "2026-12-23",
         "New `forecast_quality`: forecast accuracy by input-data quality (fresh, partial, "
@@ -298,6 +306,13 @@ EXTRA_DOCS = {
     "bootstrap range (`skill_range_low/high`, also `bias_range_low/high`). `evidence`: "
     "insufficient (under 50 forecasts or 4 weeks: no range), better_than_persistence or "
     "worse_than_persistence (range excludes 0), no_clear_difference (range includes 0).",
+    "forecast_city_skill": "Does each city's forecast beat persistence? (P0.3 step 4; "
+    "evaluation only.) One row per `forecast_set`, `view`, `city_code`, `model` and `lead_day` "
+    "(1 or 2, never pooled), with the metrics, ranges and `evidence` rule of "
+    "`forecast_quality`. `months` = calendar months with a scored forecast (a city with few is "
+    "judged on those only); `without_own_truth` = forecasts made without qualifying sensor "
+    "truth on their issue day. Cities without sensor truth are not scored. Backtest results "
+    "rest almost entirely on days with fresh sensor data.",
     "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
     "Module 2), newest first. These runs mix live readings with simulated street sensors; "
     "`is_simulated_smog` marks the city given a simulated smog episode.",
@@ -321,12 +336,14 @@ def export(data: Path, out: Path) -> dict:
         if old.is_file():
             old.unlink()
     meta = {"refreshed_at_utc": datetime.now(UTC).isoformat(timespec="seconds"), "tables": {}}
+    evaluated = None
     with _con(data) as con:
         for name, (_, sql, csv) in TABLES.items():
             needs = {
                 "forecasts_latest": "forecast/issued",
                 "alerts_recent": "alerts",
                 "forecast_quality": "forecast",
+                "forecast_city_skill": "forecast",
             }
             if name in needs and not any((data / needs[name]).rglob("*.parquet")):
                 log.warning("No files in %s yet: skipping %s", data / needs[name], name)
@@ -334,14 +351,19 @@ def export(data: Path, out: Path) -> dict:
             extra = {}
             if name == "forecasts_latest":
                 extra["provenance"] = provenance_select(con, data)
-            if name == "forecast_quality":
+            if name in ("forecast_quality", "forecast_city_skill"):
                 from airtrace.forecast import quality
 
-                summary = quality.build(quality.read_inputs(con, data))[1]
-                if summary.empty:
+                if evaluated is None:  # both tables come from one scoring
+                    scored, summary = quality.build(quality.read_inputs(con, data))
+                    evaluated = {
+                        "forecast_quality": summary,
+                        "forecast_city_skill": quality.city_skill(scored),
+                    }
+                if evaluated[name].empty:
                     log.warning("No scored forecasts yet: skipping %s", name)
                     continue
-                rel = con.from_df(summary)
+                rel = con.from_df(evaluated[name])
             else:
                 rel = con.sql(sql.format(data=data.as_posix(), **extra))
             rel.write_parquet(str(out / f"{name}.parquet"), compression="zstd")

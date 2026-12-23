@@ -200,6 +200,46 @@ STR: dict[str, tuple[str, str]] = {
         "خراب)۔ 95% حد پورے ہفتے دوبارہ چن کر نکالی گئی؛ اگر اس میں 0 شامل ہو تو فرق واضح نہیں۔ "
         "50 سے کم پیش گوئیوں یا 4 سے کم ہفتوں والے گروپ کی حد نہیں دی جاتی۔ دونوں دن ساتھ گنے گئے۔",
     ),
+    # P0.3 step 4: is each city's forecast better than persistence?
+    "cs_title": (
+        "City by city: is the forecast worth using?",
+        "شہر بہ شہر: کیا پیش گوئی فائدہ مند ہے؟",
+    ),
+    "cs_intro": (
+        "For each city, is our forecast closer than simply repeating the last sensor day "
+        "(persistence), on exactly the same days? Weakest cities first.",
+        "ہر شہر کے لیے: کیا ہماری پیش گوئی انہی دنوں پر آخری سینسر والا دن دہرانے سے زیادہ قریب "
+        "رہی؟ کمزور ترین شہر پہلے۔",
+    ),
+    "cs_day": ("Forecast for", "پیش گوئی کا دن"),
+    "cs_count": (
+        "Better than persistence in **{better} of {n}** cities, no clear difference in "
+        "**{unclear}**, worse in **{worse}**, too few forecasts to judge in **{few}**.",
+        "**{n}** میں سے **{better}** شہروں میں دہرانے سے بہتر، **{unclear}** میں واضح فرق نہیں، "
+        "**{worse}** میں خراب، **{few}** میں فیصلے کے لیے بہت کم پیش گوئیاں۔",
+    ),
+    "cs_months": ("Months covered", "شامل مہینے"),
+    "cs_unscored": (
+        "Not scored here (no sensor data to check a forecast against): {names}.",
+        "یہاں جانچ نہیں ہوئی (پیش گوئی پرکھنے کے لیے سینسر ڈیٹا نہیں): {names}۔",
+    ),
+    "cs_note_backtest": (
+        "'No clear difference' does not mean the forecast is wrong, only that it has not been "
+        "shown to beat persistence. Nearly all scored days had fresh sensor data, so a good "
+        "result does not cover a city whose sensors have since stopped reporting. A city with "
+        "few months covered is judged on those months only. With this many cities, a label "
+        "or so could be due to chance.",
+        "'واضح فرق نہیں' کا مطلب یہ نہیں کہ پیش گوئی غلط ہے، صرف یہ کہ اس کا دہرانے سے بہتر ہونا "
+        "ثابت نہیں ہوا۔ جانچے گئے تقریباً تمام دنوں میں سینسر ڈیٹا تازہ تھا، اس لیے اچھا نتیجہ اُس "
+        "شہر پر لاگو نہیں ہوتا جس کے سینسر اب ڈیٹا نہیں دے رہے۔ کم مہینوں والے شہر کا نتیجہ صرف "
+        "انہی مہینوں کا ہے۔ اتنے شہروں میں تقریباً ایک نتیجہ محض اتفاق ہو سکتا ہے۔",
+    ),
+    "cs_note_live": (
+        "Real forecasts are still too few to judge any city. Do not read the percentages as "
+        "results yet.",
+        "اصل پیش گوئیاں ابھی کسی بھی شہر کے فیصلے کے لیے بہت کم ہیں۔ ان فیصدوں کو ابھی نتیجہ نہ "
+        "سمجھیں۔",
+    ),
     "fq_backtest_note": (
         "Past-year test: the input state of each day is reconstructed from today's rebuilt "
         "data (late sensor data, calibration changes and revised weather mean it is not an "

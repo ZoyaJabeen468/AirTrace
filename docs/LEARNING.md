@@ -1417,3 +1417,24 @@ single forecast.
 3. **Your skill is +20 % on 6 forecasts. Is the model good?** Not known: one week, no range;
    label it insufficient and wait for the prospective period to grow.
 
+## P0-3 step 4: Is the forecast useful in *my* city?
+
+**Why.** "12 % better on average" is no help to someone in Quetta if the forecast adds nothing
+there. Scoring each city alone shows where it helps and where it is not shown to.
+
+**Terms.**
+* *Heterogeneity*: one average made of different local results. Always look at the parts.
+* *No clear difference is not "bad"*: the range includes 0, so the data fits a small gain, no
+  gain or a small loss. Absence of proof is not proof of absence.
+* *Multiple comparisons*: test 26 city results at 95 % and one or so can look real by luck.
+  Repeating the check with a stricter range shows which labels survive.
+* *External validity*: Faisalabad's good score comes from days with fresh sensors. Its sensors
+  have stopped counting since, so the score does not describe today's forecast.
+
+### Interview questions
+
+1. **Your model wins on average. What next?** Break it down by city, season and input quality,
+   with ranges, and report the groups where it does not win.
+2. **Why not hide a city with an unclear result?** Users there would assume the average applies.
+3. **How do you avoid false wins over many cities?** Fix the rule first, count the comparisons,
+   and check which results survive a stricter range.

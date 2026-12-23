@@ -1,5 +1,5 @@
 """Forecasts (FE-2/FE-3): latest forecasts of every model, the accuracy scorecard and
-(P0.3 step 3) accuracy by input-data quality."""
+(P0.3 steps 3-4) accuracy by input-data quality and by city."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 from loader import has, table
 from style import MODEL_COLORS, chart_theme
-from ui import cat_name, city_names, model_name, season, t
+from ui import cat_name, city_names, model_name, season, t, ur
 
 
 def render() -> None:
@@ -138,6 +138,7 @@ def render() -> None:
             },
         )
     quality_section(fset)
+    city_section(fset, names)
 
 
 QUALITY_GROUPINGS = (
@@ -187,6 +188,13 @@ def group_label(grouping: str, value: str) -> str:
     return t(f"fq_wx_{value}")
 
 
+def skill_range(d: pd.DataFrame) -> list[str]:
+    return [
+        "–" if pd.isna(lo) else f"{lo:+.0f} to {hi:+.0f}"
+        for lo, hi in zip(d["skill_range_low"], d["skill_range_high"], strict=True)
+    ]
+
+
 def quality_rows(q: pd.DataFrame, fset: str, grouping: str, model: str) -> pd.DataFrame:
     """The table shown: all forecasts first, then each group; both lead days together."""
     d = q[(q["forecast_set"] == fset) & (q["period"] == "all") & (q["lead_day"] == 0)]
@@ -199,10 +207,7 @@ def quality_rows(q: pd.DataFrame, fset: str, grouping: str, model: str) -> pd.Da
     d = d.sort_values(["view", "order"])
     d["group_label"] = [group_label(g, v) for g, v in zip(d["grouping"], d["group"], strict=True)]
     d["view_label"] = d["view"].map(lambda v: t(f"fq_view_{v}"))
-    d["range"] = [
-        "–" if pd.isna(lo) else f"{lo:+.0f} to {hi:+.0f}"
-        for lo, hi in zip(d["skill_range_low"], d["skill_range_high"], strict=True)
-    ]
+    d["range"] = skill_range(d)
     d["evidence_label"] = d["evidence"].map(lambda e: t(f"fq_ev_{e}"))
     return d
 
@@ -248,3 +253,77 @@ def quality_section(fset: str) -> None:
     )
     st.caption(t("fq_backtest_note") if fset == "backtest" else t("fq_live_note"))
     st.caption(t("fq_caption"))
+
+
+def city_rows(c: pd.DataFrame, names: dict, fset: str, lead: int, model: str) -> pd.DataFrame:
+    """One set, lead day and model: weakest skill first, cities with too few forecasts last."""
+    d = c[(c["forecast_set"] == fset) & (c["lead_day"] == lead) & (c["model"] == model)].copy()
+    d["few"] = d["evidence"].eq("insufficient")
+    d = d.sort_values(["view", "few", "skill_vs_persistence_pct"])
+    d["name"] = d["city_code"].map(names)
+    d["view_label"] = d["view"].map(lambda v: t(f"fq_view_{v}"))
+    d["range"] = skill_range(d)
+    d["evidence_label"] = d["evidence"].map(lambda e: t(f"fq_ev_{e}"))
+    return d
+
+
+def city_section(fset: str, names: dict) -> None:
+    if not has("forecast_city_skill"):
+        return
+    c = table("forecast_city_skill")
+    st.subheader(t("cs_title"))
+    st.markdown(t("cs_intro"))
+    here = c[c["forecast_set"] == fset]
+    if here.empty:
+        st.info(t("no_scores"))
+        return
+    c1, c2 = st.columns(2)
+    lead = c1.selectbox(
+        t("cs_day"),
+        sorted(here["lead_day"].unique()),
+        format_func=lambda k: t("tomorrow" if k == 1 else "day_after"),
+        key="cs_day",
+    )
+    models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(here["model"])]
+    model = c2.selectbox(t("fq_model"), models, format_func=model_name, key="cs_model")
+    d = city_rows(c, names, fset, lead, model)
+    if fset == "backtest":
+        n = d["evidence"].value_counts()
+        st.markdown(
+            t(
+                "cs_count",
+                n=len(d),
+                better=n.get("better_than_persistence", 0),
+                unclear=n.get("no_clear_difference", 0),
+                worse=n.get("worse_than_persistence", 0),
+                few=n.get("insufficient", 0),
+            )
+        )
+    else:
+        st.warning(t("cs_note_live"))
+    cols = ["name", "evidence_label"] + (["view_label"] if fset == "live" else [])
+    cols += ["skill_vs_persistence_pct", "range", "mae", "persistence_mae"]
+    cols += ["forecasts", "weeks", "months"]
+    st.dataframe(
+        d[cols],
+        hide_index=True,
+        column_config={
+            "name": t("city"),
+            "view_label": t("fq_view"),
+            "evidence_label": st.column_config.TextColumn(t("fq_evidence"), width="medium"),
+            "skill_vs_persistence_pct": st.column_config.NumberColumn(
+                t("fq_skill"), format="%+.1f"
+            ),
+            "range": t("fq_range"),
+            "mae": st.column_config.NumberColumn("MAE", format="%.1f"),
+            "persistence_mae": st.column_config.NumberColumn(t("fq_pers_mae"), format="%.1f"),
+            "forecasts": st.column_config.NumberColumn(t("fq_forecasts")),
+            "weeks": st.column_config.NumberColumn(t("fq_weeks")),
+            "months": st.column_config.NumberColumn(t("cs_months")),
+        },
+    )
+    missing = sorted(v for k, v in names.items() if k not in set(d["city_code"]))
+    if missing:
+        st.caption(t("cs_unscored", names=("، " if ur() else ", ").join(missing)))
+    if fset == "backtest":
+        st.caption(t("cs_note_backtest"))
