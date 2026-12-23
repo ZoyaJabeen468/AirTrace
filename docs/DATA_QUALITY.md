@@ -290,7 +290,8 @@ Backtest, combined model, data of 22 Dec 2026 (skill vs persistence, 95 % range)
   next-day and 7 of the 9 day-after "better" labels remain.
 * **It describes days with fresh sensor data.** Bahawalpur, Faisalabad, Gujranwala and Multan
   score "better" on 1 to 2 forecasts made without it, and have had none since 5 Dec 2026: their
-  result does not cover their present forecasts, which the city page withholds.
+  result does not cover their present forecasts, which the city page withholds. The page shows each city's current
+  input state beside its past result and names these cities in a warning.
 * **Live:** every city is "insufficient" (at most 11 forecasts per city and lead day).
 
 ## 6. Tests

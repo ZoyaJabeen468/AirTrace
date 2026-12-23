@@ -267,6 +267,20 @@ def city_rows(c: pd.DataFrame, names: dict, fset: str, lead: int, model: str) ->
     return d
 
 
+def current_states() -> dict[str, tuple[str, str]]:
+    """City -> (state, plain words) of the forecast published now, by the same rule as the
+    public city page. A good past score says nothing about these inputs."""
+    if not has("forecasts_latest"):
+        return {}
+    out = {}
+    for r in fr.city_states(table("forecasts_latest")).to_dict("records"):
+        age = pd.to_numeric(r["truth_age_days"], errors="coerce")
+        state = r["display_state"]
+        key = f"cs_now_{state}"
+        out[r["city_code"]] = (state, t(key, age=int(age)) if state == "stale" else t(key))
+    return out
+
+
 def city_section(fset: str, names: dict) -> None:
     if not has("forecast_city_skill"):
         return
@@ -301,7 +315,14 @@ def city_section(fset: str, names: dict) -> None:
         )
     else:
         st.warning(t("cs_note_live"))
-    cols = ["name", "evidence_label"] + (["view_label"] if fset == "live" else [])
+    now = current_states()
+    d["now"] = [now.get(c, ("none", t("cs_now_none")))[1] for c in d["city_code"]]
+    comma = "، " if ur() else ", "
+    held = [n for n, c in zip(d["name"], d["city_code"], strict=True)
+            if now.get(c, ("none",))[0] in fr.WITHHELD]  # fmt: skip
+    if held:
+        st.warning(t("cs_stale_now", names=comma.join(sorted(set(held)))))
+    cols = ["name", "evidence_label", "now"] + (["view_label"] if fset == "live" else [])
     cols += ["skill_vs_persistence_pct", "range", "mae", "persistence_mae"]
     cols += ["forecasts", "weeks", "months"]
     st.dataframe(
@@ -310,7 +331,8 @@ def city_section(fset: str, names: dict) -> None:
         column_config={
             "name": t("city"),
             "view_label": t("fq_view"),
-            "evidence_label": st.column_config.TextColumn(t("fq_evidence"), width="medium"),
+            "evidence_label": st.column_config.TextColumn(t("cs_past"), width="medium"),
+            "now": st.column_config.TextColumn(t("cs_now"), width="medium"),
             "skill_vs_persistence_pct": st.column_config.NumberColumn(
                 t("fq_skill"), format="%+.1f"
             ),
@@ -324,6 +346,6 @@ def city_section(fset: str, names: dict) -> None:
     )
     missing = sorted(v for k, v in names.items() if k not in set(d["city_code"]))
     if missing:
-        st.caption(t("cs_unscored", names=("، " if ur() else ", ").join(missing)))
+        st.caption(t("cs_unscored", names=comma.join(missing)))
     if fset == "backtest":
         st.caption(t("cs_note_backtest"))

@@ -218,6 +218,26 @@ STR: dict[str, tuple[str, str]] = {
         "**{n}** میں سے **{better}** شہروں میں دہرانے سے بہتر، **{unclear}** میں واضح فرق نہیں، "
         "**{worse}** میں خراب، **{few}** میں فیصلے کے لیے بہت کم پیش گوئیاں۔",
     ),
+    # the current forecast's inputs, kept apart from the past result
+    "cs_past": ("Past result", "ماضی کا نتیجہ"),
+    "cs_now": ("Forecast now", "موجودہ پیش گوئی"),
+    "cs_now_complete": ("Made from complete data", "مکمل ڈیٹا سے بنی"),
+    "cs_now_partial": ("⚠️ Made before a full day's data", "⚠️ پورے دن کے ڈیٹا سے پہلے بنی"),
+    "cs_now_dated": ("⚠️ Sensor data 2 days old", "⚠️ سینسر ڈیٹا 2 دن پرانا"),
+    "cs_now_stale": (
+        "⛔ Withheld: sensor data {age} days old",
+        "⛔ روکی گئی: سینسر ڈیٹا {age} دن پرانا",
+    ),
+    "cs_now_unavailable": ("⛔ Withheld: input data unavailable", "⛔ روکی گئی: ڈیٹا دستیاب نہیں"),
+    "cs_now_not_recorded": ("Data freshness not recorded", "ڈیٹا کی تازگی ریکارڈ نہیں"),
+    "cs_now_unknown": ("Data freshness unknown", "ڈیٹا کی تازگی نامعلوم"),
+    "cs_now_none": ("No forecast of ours now", "ابھی ہماری کوئی پیش گوئی نہیں"),
+    "cs_stale_now": (
+        "**The past result does not apply to the current forecast in: {names}.** Their sensor "
+        "data is missing or too old now, so the public pages withhold our forecast there.",
+        "**ماضی کا نتیجہ ان شہروں کی موجودہ پیش گوئی پر لاگو نہیں ہوتا: {names}۔** ان کا سینسر "
+        "ڈیٹا ابھی موجود نہیں یا بہت پرانا ہے، اس لیے عام صفحات پر ہماری پیش گوئی روک دی گئی ہے۔",
+    ),
     "cs_months": ("Months covered", "شامل مہینے"),
     "cs_unscored": (
         "Not scored here (no sensor data to check a forecast against): {names}.",

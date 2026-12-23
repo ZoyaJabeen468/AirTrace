@@ -497,6 +497,7 @@ def page_script(dash, data, lang):
     tables = {
         "forecast_quality": pd.read_parquet(data),
         "forecast_city_skill": pd.read_parquet(data.replace("_quality", "_city_skill")),
+        "forecasts_latest": pd.read_parquet(data.replace("forecast_quality", "forecasts_latest")),
         "cities": pd.DataFrame(
             {
                 "city_code": ["LHE", "KHI", "GWD"],
@@ -533,6 +534,8 @@ def quality_file(tmp_path):
     path = tmp_path / "forecast_quality.parquet"
     summary.to_parquet(path, index=False)
     city = q.city_skill(city_scored({"LHE": (20.0, 5.0), "KHI": (2.0, 20.0)}))
+    now = pd.DataFrame([issued_row(model="combined", city="KHI", **recorded("stale", 17))])
+    now.to_parquet(tmp_path / "forecasts_latest.parquet", index=False)  # Lahore: none now
     live = city.assign(forecast_set="live", view="latest", evidence="insufficient")
     pd.concat([city, live]).to_parquet(tmp_path / "forecast_city_skill.parquet", index=False)
     return str(path)
@@ -602,3 +605,28 @@ def test_experts_page_city_section_in_urdu(quality_file):
     at = render_page(quality_file, lang="ur")
     assert at.subheader[-1].value == "شہر بہ شہر: کیا پیش گوئی فائدہ مند ہے؟"
     assert any("گوادر" in c.value for c in at.caption)
+
+
+@pytest.mark.parametrize("fset", [None, "live"])
+def test_a_good_past_result_is_not_shown_as_a_reliable_current_forecast(quality_file, fset):
+    at = render_page(quality_file, fset=fset)
+    df = at.dataframe[-1].value.set_index("name")
+    assert df.loc["Karachi", "now"] == "⛔ Withheld: sensor data 17 days old"
+    assert df.loc["Lahore", "now"] == "No forecast of ours now"
+    note = [w.value for w in at.warning if "does not apply to the current forecast" in w.value]
+    assert len(note) == 1 and "Karachi" in note[0] and "Lahore" not in note[0]
+
+
+def test_current_state_uses_the_public_page_rule():
+    """Every state the public rule can give has words here, in both languages."""
+    sys.path.insert(0, str(DASH))
+    import forecast_rules as fr
+    from i18n import STR
+
+    cases = [("complete", 0), ("partial", 1), ("stale", 2), ("stale", 3), ("unavailable", None),
+             (None, None), ("odd", 0)]  # fmt: skip
+    for status, age in cases:
+        en, urdu = STR[f"cs_now_{fr.display_state('combined', status, age)}"]
+        assert en and urdu
+    for state in fr.WITHHELD:
+        assert "Withheld" in STR[f"cs_now_{state}"][0]
