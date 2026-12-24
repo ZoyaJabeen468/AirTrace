@@ -34,6 +34,7 @@ from ui import (
     city_names,
     compass,
     day_label,
+    day_word,
     fresh_label,
     is_phone,
     latest_day,
@@ -45,6 +46,7 @@ from ui import (
     source_label,
     t,
     ur,
+    weekday_label,
 )
 
 from views import notify
@@ -81,6 +83,28 @@ def forecast_note(info) -> tuple[str, str] | None:
         age=ltr(f"{int(age)}") if given(age) else "–",
     )
     return ("warning" if fr.public_label(state) in ("warned", "withheld") else "caption"), text
+
+
+def made_line(r) -> str:
+    """P0.3 step 6: when one of our forecasts was made and up to which day it had sensor
+    data. Only what was recorded: "" for older forecasts, and never for CAMS, whose issue
+    time we do not record."""
+    if r.model == "cams":
+        return ""
+    parts = []
+    issued, truth = getattr(r, "issued_at_utc", None), getattr(r, "truth_latest_date", None)
+    if issued is not None and pd.notna(issued):
+        parts.append(t("fc_made", when=pkt(issued)))
+    if truth is not None and pd.notna(truth):
+        parts.append(t("fc_data_to", day=day_label(pd.Timestamp(truth))))
+    line = " · ".join(parts)
+    return line[:1].upper() + line[1:]
+
+
+def card_day(day, today) -> str:
+    """The heading of a forecast card: "Tomorrow", and under it "Fri 25 Dec 2026"."""
+    word, date = day_word(day, today), weekday_label(pd.Timestamp(day))
+    return f"{html.escape(word)}<span class='aq-date'>{date}</span>" if word else date
 
 
 def past_lines(value: float, past: dict) -> list[str]:
@@ -148,7 +172,7 @@ def forecast_section(
         st.info(t("no_forecast"))
         return
     withheld = info is not None and not fr.public(info["display_state"])
-    note = None
+    note, today = None, notify.today_pkt()
     days = list(rows.groupby("target_date"))
     # side by side on wide screens, under each other on phones
     cols = [st.container() for _ in days] if is_phone() else st.columns(max(len(days), 2))
@@ -180,9 +204,11 @@ def forecast_section(
         ours = (g["model"] == "combined").any()
         look = "aq-card aq-fc" if ours else "aq-card aq-fc aq-fc-cams"
         tag = forecast_tag() if ours else prov_badge("estimated")
+        made = next((m for r in g.itertuples() if (m := made_line(r))), "")
+        made = f"<div class='aq-fc-made'>{html.escape(made)}</div>" if made else ""
         col.markdown(
-            f"<div class='{look}'><div class='aq-fc-head'><h3>{day_label(pd.Timestamp(day))}"
-            f"</h3>{tag}</div>{lines}</div>",
+            f"<div class='{look}'><div class='aq-fc-head'><h3>{card_day(day, today)}"
+            f"</h3>{tag}</div>{made}{lines}</div>",
             unsafe_allow_html=True,
         )
     said = forecast_note(info)
@@ -192,6 +218,8 @@ def forecast_section(
             st.warning(text, icon="⚠️")
         else:
             st.caption(text)
+    if info is not None and info["display_state"] in ("dated", "stale"):
+        st.caption(t("fc_qualifying"))
     ours = [r for r in rows.itertuples() if r.model == "combined"]
     if any(has_past(r, past) and fr.past_range(r.predicted_pm25, past[r.lead_day]) for r in ours):
         st.caption(t("fc_range_note"))

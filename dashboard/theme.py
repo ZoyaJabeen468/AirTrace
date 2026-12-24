@@ -262,6 +262,8 @@ h1, h2, h3, h4 {color: var(--ink); letter-spacing: -.005em;}
 .aq-fc {border-color: #9ccfc8; border-top: 3px solid var(--teal); height: 100%;}
 .aq-fc .aq-fc-head {display: flex; justify-content: space-between; align-items: center;
   gap: .5rem; flex-wrap: wrap;}
+.aq-fc h3 .aq-date {display: block; font-size: .8125rem; font-weight: 400; color: var(--ink-2);}
+.aq-fc .aq-fc-made {font-size: .8125rem; line-height: 1.5; color: var(--ink-2); margin-top: .35rem;}
 .aq-fc .aq-fc-main {font-size: .875rem; color: var(--ink-2); margin: .5rem 0 .25rem;}
 .aq-fc .aq-fc-main > b {display: block; font-size: 2.1rem; line-height: 1.2; color: var(--ink);
   font-weight: 600; font-variant-numeric: tabular-nums;}

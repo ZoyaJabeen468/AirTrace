@@ -13,15 +13,20 @@ from style import INK, INK_2, MODEL_COLORS, PERSISTENCE
 from ui import (
     cat_name,
     city_names,
+    day_label,
+    day_word,
     is_phone,
     ltr,
     model_name,
+    pkt,
     remember,
     season,
     sticky_choice,
     t,
     ur,
 )
+
+from views.notify import today_pkt
 
 
 def render() -> None:
@@ -47,11 +52,21 @@ def render() -> None:
         states["fc_public"] = states["public"].map(lambda s: t(f"fc_pub_{s}"))
         age = pd.to_numeric(states["truth_age_days"], errors="coerce")
         states["fc_truth_age"] = age.map(lambda v: "–" if pd.isna(v) else f"{v:.0f}")
-        new = ["fc_input", "fc_truth_age", "fc_public"]
+        # P0.3 step 6: when it was made and from data up to which day, as recorded
+        states["fc_made"] = states["issued_at_utc"].map(lambda v: "–" if pd.isna(v) else pkt(v))
+        states["fc_data_to"] = states["truth_latest_date"].map(
+            lambda v: "–" if pd.isna(v) else day_label(pd.Timestamp(v))
+        )
+        new = ["fc_made", "fc_data_to", "fc_input", "fc_truth_age", "fc_public"]
         wide = wide.merge(states[["name", *new]], on="name", how="left")
         wide[new] = wide[new].fillna("–")  # cities with only the computer estimate
+        today = today_pkt()
+        wide.insert(1, "when", wide["target_date"].map(lambda d: day_word(d, today) or "–"))
         cfg = {
             "name": t("city"),
+            "when": t("fc_when"),
+            "fc_made": t("fc_made_col"),
+            "fc_data_to": t("fc_data_to_col"),
             "target_date": st.column_config.DateColumn(t("for_day")),
         }
         for m in ("combined", "lightgbm", "lstm", "cams"):

@@ -8,7 +8,7 @@ import html
 import pandas as pd
 import provenance as pv
 import streamlit as st
-from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR
+from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR, WEEKDAYS_EN, WEEKDAYS_UR
 from style import ADVICE, CATEGORIES, MODEL_NAMES, level
 from theme import CSS, CSS_UR
 
@@ -108,6 +108,20 @@ def month_label(ts: pd.Timestamp) -> str:
 
 def day_label(ts: pd.Timestamp) -> str:
     return f"{ts.day} {MONTHS_UR[ts.month - 1]} {ts.year}" if ur() else ts.strftime("%d %b %Y")
+
+
+def weekday_label(ts: pd.Timestamp) -> str:
+    """The date with its weekday, e.g. 'Fri 25 Dec 2026'."""
+    return f"{(WEEKDAYS_UR if ur() else WEEKDAYS_EN)[ts.weekday()]} {day_label(ts)}"
+
+
+def day_word(day, today) -> str:
+    """'Today', 'Tomorrow'... for a date, seen from the reader's `today` in Pakistan; "" for
+    any other day. Never from a forecast's lead day: "1 day ahead" of data for the 23rd is
+    the 24th, which is today for someone reading on the 24th."""
+    ahead = (pd.Timestamp(day).normalize() - pd.Timestamp(today).normalize()).days
+    keys = {-1: "day_yesterday", 0: "day_today", 1: "day_tomorrow", 2: "day_after_tomorrow"}
+    return t(keys[ahead]) if ahead in keys else ""
 
 
 def city_names(cities: pd.DataFrame) -> dict[str, str]:

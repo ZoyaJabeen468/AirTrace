@@ -838,6 +838,14 @@ For right-to-left scripts, flip the layout direction and isolate numbers, dates 
 **Responsive design in one line:** one page, different layout rules per screen width. Design for the
 narrowest screen first, because in Pakistan most people will open the link on a phone.
 
+### Forecast labels: say which day, when made, from what (24 Dec 2026)
+
+A forecast needs four facts next to it: that it is a prediction, the day it is for, when it was made,
+and how recent its data was. One trap: our "lead day 1" is counted from the last complete day of
+data, so a forecast made on the 24th from data of the 23rd has lead day 1 for **today**, not
+tomorrow. The word on the card therefore comes from the reader's date in Pakistan.
+Where the issue time was never recorded, the card leaves it out instead of guessing.
+
 ### Version 4: a design system (24 Dec 2026)
 
 The site worked, but it looked like a default Streamlit app: emojis as icons, colours chosen page by

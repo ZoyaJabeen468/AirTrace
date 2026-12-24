@@ -151,6 +151,20 @@ STR: dict[str, tuple[str, str]] = {
         "{n} tables, updated together with this website.",
         "{n} جدول، جو اس ویب سائٹ کے ساتھ تازہ ہوتے ہیں۔",
     ),
+    # P0.3 step 6: which day a forecast is for, when it was made and from which data
+    "day_yesterday": ("Yesterday", "گزشتہ کل"),
+    "day_today": ("Today", "آج"),
+    "day_tomorrow": ("Tomorrow", "کل"),
+    "day_after_tomorrow": ("Day after tomorrow", "پرسوں"),
+    "fc_made": ("Made {when} (Pakistan time)", "بنی: {when} (پاکستانی وقت)"),
+    "fc_data_to": ("qualifying sensor data up to {day}", "قابلِ اعتماد سینسر ڈیٹا {day} تک"),
+    "fc_qualifying": (
+        "Qualifying sensor data = at least 18 hours of a day measured by an official monitor or at least 3 sensors. Newer readings from fewer sensors are shown above, but our forecast does not use them.",
+        "قابلِ اعتماد سینسر ڈیٹا = دن کے کم از کم 18 گھنٹے کسی سرکاری مانیٹر یا کم از کم 3 سینسروں نے ناپے ہوں۔ اس سے کم سینسروں کی تازہ ریڈنگز اوپر دکھائی جاتی ہیں، مگر ہماری پیش گوئی انہیں استعمال نہیں کرتی۔",
+    ),
+    "fc_when": ("Day", "دن"),
+    "fc_made_col": ("Made (Pakistan time)", "کب بنی (پاکستانی وقت)"),
+    "fc_data_to_col": ("Qualifying sensor data up to", "قابلِ اعتماد سینسر ڈیٹا کب تک"),
     "tag_forecast": ("Prediction, not a measurement", "پیش گوئی، پیمائش نہیں"),
     "open_city_of": ("Open the page for {city}", "{city} کا صفحہ کھولیں"),
     "page_overview": ("Today", "آج"),
@@ -836,6 +850,8 @@ STR: dict[str, tuple[str, str]] = {
     ),
 }
 
+WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+WEEKDAYS_UR = ["پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ", "اتوار"]
 MONTHS_UR = [
     "جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون",
     "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر",
