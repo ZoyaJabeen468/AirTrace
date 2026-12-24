@@ -43,12 +43,6 @@ def section(title: str, sub: str | None = None) -> None:
         write(f"<p class='aq-sub'>{rich(sub)}</p>")
 
 
-def expert_header(title: str, intro: str | None = None) -> None:
-    """Page header for the experts' pages, with the way back to the everyday ones."""
-    page_header(title, intro)
-    write(f"<div class='aq-note'>{rich(t('expert_note'))}</div>")
-
-
 def html_table(head: list[str], rows: list[list[str]], cls: str = "") -> str:
     """A small table of ready HTML cells (for long or sortable data use st.dataframe)."""
     top = "".join(f"<th>{html.escape(h)}</th>" for h in head)
@@ -179,7 +173,7 @@ def city_row(key: str, code: str, name: str, block: str) -> None:
 
 
 __all__ = [
-    "badge", "chart", "city_row", "expert_header", "facts", "forecast_tag", "html_table",
+    "badge", "chart", "city_row", "facts", "forecast_tag", "html_table",
     "legend", "ltr", "meter", "page_header",
     "period_picker", "prov_badge", "range_bar", "rich", "scale", "section", "stats",
     "time_axis", "write",

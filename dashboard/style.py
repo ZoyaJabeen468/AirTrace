@@ -108,9 +108,6 @@ ADVICE = {
     ),
 }
 
-# Model colours: apart from each other for colour-blind readers too (all pairs, OKLab >= 10).
-MODEL_COLORS = {"combined": "#0b7f77", "lightgbm": "#2b5fc0", "lstm": "#c9742a", "cams": "#8593a6"}
-PERSISTENCE = "#c3ccd6"  # the simple guess every model is compared with
 MODEL_NAMES = {
     "combined": ("Our forecast (average of A and B)", "ہماری پیش گوئی (الف اور ب کی اوسط)"),
     "lightgbm": ("Our forecast A (LightGBM)", "ہماری پیش گوئی الف (LightGBM)"),

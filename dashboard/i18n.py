@@ -192,18 +192,9 @@ STR: dict[str, tuple[str, str]] = {
         "Daily average PM2.5 in µg/m³. All numbers here are predictions, not measurements.",
         "یومیہ اوسط PM2.5، µg/m³ میں۔ یہاں تمام اعداد پیش گوئیاں ہیں، پیمائش نہیں۔",
     ),
-    "sc_miss": ("Our average miss, {day}", "ہماری اوسط غلطی، {day}"),
-    "sc_note": (
-        "Simple guess: {p} · {n} forecasts checked",
-        "سادہ اندازہ: {p} · {n} پیش گوئیاں جانچی گئیں",
-    ),
     "sc_live_note": (
         "Real forecasts began in December 2026 and cover only a short time, so these averages can still change a lot.",
         "اصل پیش گوئیاں دسمبر 2026 میں شروع ہوئیں اور ابھی تھوڑے عرصے کی ہیں، اس لیے یہ اوسط ابھی کافی بدل سکتی ہیں۔",
-    ),
-    "cs_axis": (
-        "Skill vs persistence, % (right of 0 = our forecast was closer)",
-        "دہرانے سے بہتری، % (0 کے دائیں = ہماری پیش گوئی زیادہ قریب)",
     ),
     "rel_intro": (
         "How much of each city's data is really measured, how dependable each kind of source is, and how far off the computer estimate is.",
@@ -778,9 +769,6 @@ STR: dict[str, tuple[str, str]] = {
         "Not enough results yet to check these forecasts.",
         "ان پیش گوئیوں کو جانچنے کے لیے ابھی کافی نتائج نہیں۔",
     ),
-    "mae_axis": ("Average miss (lower is better)", "اوسط غلطی (کم بہتر ہے)"),
-    "tomorrow": ("Tomorrow", "کل"),
-    "day_after": ("Day after", "پرسوں"),
     "skill_caption": (
         "The % shows how much smaller each forecast's average miss was than simply guessing 'tomorrow will be like today'.",
         "فیصد بتاتا ہے کہ ہر پیش گوئی کی اوسط غلطی سادہ اندازے 'کل آج جیسا ہوگا' سے کتنی کم رہی۔",
@@ -858,6 +846,219 @@ STR: dict[str, tuple[str, str]] = {
         "'کل آج جیسا ہوگا'، سے کیا گیا ہے۔",
     ),
     "section_all": ("For everyone", "سب کے لیے"),
+    # the experts' pages in the dark design
+    "ex_day1": (
+        "Next day",
+        "اگلا دن",
+    ),
+    "ex_day2": (
+        "Day after",
+        "اس کے بعد کا دن",
+    ),
+    "ex_strip_backtest": (
+        "{n} past-year test forecasts, {c} cities. PM2.5 in µg/m³. A lower miss is better.",
+        "پچھلے سال کی {n} آزمائشی پیش گوئیاں، {c} شہر۔ PM2.5، µg/m³ میں۔ غلطی جتنی کم، اتنا بہتر۔",
+    ),
+    "ex_strip_live": (
+        "{n} real forecasts checked, {c} cities. PM2.5 in µg/m³. A lower miss is better.",
+        "{n} اصل پیش گوئیاں جانچی گئیں، {c} شہر۔ PM2.5، µg/m³ میں۔ غلطی جتنی کم، اتنا بہتر۔",
+    ),
+    "ex_miss": (
+        "Average miss, our forecast",
+        "اوسط غلطی، ہماری پیش گوئی",
+    ),
+    "ex_miss_note": (
+        "Repeating the last sensor day, on the same days: {p}",
+        "انہی دنوں پر آخری سینسر والا دن دہرانے سے: {p}",
+    ),
+    "ex_smaller": (
+        "Smaller miss than repeating",
+        "دہرانے سے کتنی کم غلطی",
+    ),
+    "ex_smaller_note": (
+        "Our forecast, all cities together",
+        "ہماری پیش گوئی، تمام شہر ملا کر",
+    ),
+    "ex_smaller_few": (
+        "Too few forecasts to judge yet",
+        "فیصلے کے لیے پیش گوئیاں ابھی بہت کم",
+    ),
+    "ex_better": (
+        "Cities clearly better",
+        "واضح طور پر بہتر شہر",
+    ),
+    "ex_better_note": (
+        "{unclear} no clear difference, {worse} clearly worse, {few} too little data",
+        "{unclear} میں واضح فرق نہیں، {worse} واضح طور پر خراب، {few} میں ڈیٹا بہت کم",
+    ),
+    "ex_real": (
+        "Real forecasts checked",
+        "جانچی گئی اصل پیش گوئیاں",
+    ),
+    "ex_real_few": (
+        "Too few to judge yet, from {c} cities",
+        "فیصلے کے لیے ابھی بہت کم، {c} شہروں سے",
+    ),
+    "ex_real_from": (
+        "From {c} cities",
+        "{c} شہروں سے",
+    ),
+    "ex_city_title": (
+        "Better or worse than repeating, by city",
+        "دہرانے سے بہتر یا خراب، شہر کے لحاظ سے",
+    ),
+    "ex_city_sub": (
+        "Difference is how much smaller the forecast's miss is than simply repeating the last sensor day. The dot marks it and the line is its 95% range. If the line crosses zero, the difference is not clear.",
+        "فرق بتاتا ہے کہ پیش گوئی کی غلطی آخری سینسر والا دن دہرانے سے کتنی کم ہے۔ نقطہ یہی فرق ہے اور لکیر اس کی 95% حد۔ لکیر صفر کو پار کرے تو فرق واضح نہیں۔",
+    ),
+    "ex_g_better": (
+        "Clearly better",
+        "واضح طور پر بہتر",
+    ),
+    "ex_g_unclear": (
+        "No clear difference",
+        "واضح فرق نہیں",
+    ),
+    "ex_g_worse": (
+        "Clearly worse",
+        "واضح طور پر خراب",
+    ),
+    "ex_g_few": (
+        "Too little data",
+        "ڈیٹا بہت کم",
+    ),
+    "ex_cities": (
+        "{n} cities",
+        "{n} شہر",
+    ),
+    "ex_city1": (
+        "1 city",
+        "1 شہر",
+    ),
+    "ex_diff": (
+        "Difference",
+        "فرق",
+    ),
+    "ex_col_miss": (
+        "Average miss",
+        "اوسط غلطی",
+    ),
+    "ex_col_rep": (
+        "Repeating",
+        "دہرانا",
+    ),
+    "ex_no_range": (
+        "Not worked out",
+        "نہیں نکالی گئی",
+    ),
+    "ex_latest_only": (
+        "The latest issued version of each forecast. The full table below also has the first one.",
+        "ہر پیش گوئی کا آخری جاری شدہ ورژن۔ نیچے مکمل جدول میں پہلا ورژن بھی ہے۔",
+    ),
+    "ex_model_title": (
+        "Average miss by model",
+        "ہر ماڈل کی اوسط غلطی",
+    ),
+    "ex_model_sub": (
+        "Our forecast is the average of models A and B. Difference compares each model with repeating on the same days. RMSE counts big misses more heavily.",
+        "ہماری پیش گوئی ماڈل الف اور ب کی اوسط ہے۔ فرق ہر ماڈل کا انہی دنوں پر دہرانے سے موازنہ ہے۔ RMSE میں بڑی غلطیاں زیادہ گنی جاتی ہیں۔",
+    ),
+    "ex_real_title": (
+        "Real forecasts so far",
+        "اب تک کی اصل پیش گوئیاں",
+    ),
+    "ex_real_n": (
+        "Checked against sensors",
+        "سینسروں سے جانچی گئیں",
+    ),
+    "ex_real_text": (
+        "That is too few to say whether the forecast is better in real use.",
+        "یہ اتنی کم ہیں کہ ابھی نہیں کہا جا سکتا کہ اصل استعمال میں پیش گوئی بہتر ہے یا نہیں۔",
+    ),
+    "ex_q_title": (
+        "How much the input data matters",
+        "ان پٹ ڈیٹا سے کتنا فرق پڑتا ہے",
+    ),
+    "ex_now_title": (
+        "Our forecasts for {day}",
+        "ہماری پیش گوئیاں: {day}",
+    ),
+    "ex_now_sub": (
+        "Predictions, not measurements. Made {when} (Pakistan time).",
+        "یہ پیش گوئیاں ہیں، پیمائش نہیں۔ بنی: {when} (پاکستانی وقت)۔",
+    ),
+    "ex_now_sub_only": (
+        "Predictions, not measurements.",
+        "یہ پیش گوئیاں ہیں، پیمائش نہیں۔",
+    ),
+    "ex_now_rest": (
+        "The other {n} cities have no forecast of our own.",
+        "باقی {n} شہروں کے لیے ہماری اپنی پیش گوئی نہیں۔",
+    ),
+    "ex_pub_shown": (
+        "Shown on the public pages",
+        "عام صفحات پر دکھائی جاتی ہیں",
+    ),
+    "ex_pub_withheld": (
+        "Withheld from the public pages",
+        "عام صفحات پر روکی گئیں",
+    ),
+    "ex_pub_shown_sub": (
+        "Made from a complete day of data.",
+        "پورے دن کے ڈیٹا سے بنی۔",
+    ),
+    "ex_pub_withheld_sub": (
+        "Their sensor data is more than two days old, or missing.",
+        "ان کا سینسر ڈیٹا دو دن سے زیادہ پرانا ہے یا موجود نہیں۔",
+    ),
+    "ex_range": (
+        "Range from past tests",
+        "ماضی کی جانچ سے حد",
+    ),
+    "ex_rng": (
+        "{lo} to {hi}",
+        "{lo} سے {hi}",
+    ),
+    "ex_rng_failed": (
+        "None: failed its check",
+        "نہیں: جانچ پر پوری نہیں اتری",
+    ),
+    "ex_rng_few": (
+        "None: too few tests",
+        "نہیں: جانچیں بہت کم",
+    ),
+    "ex_rng_off": (
+        "Not shown",
+        "نہیں دکھائی گئی",
+    ),
+    "ex_upto": (
+        "Sensor data up to",
+        "سینسر ڈیٹا کب تک",
+    ),
+    "ex_upto_age": (
+        "{day}, {n} days before",
+        "{day}، {n} دن پہلے",
+    ),
+    "ex_full": (
+        "Full tables",
+        "مکمل جدول",
+    ),
+    "ex_full_sub": (
+        "Every number behind this page. In a table, press a column name to sort; the buttons above it search and download.",
+        "اس صفحے کے پیچھے ہر عدد۔ جدول میں ترتیب کے لیے کالم کا نام دبائیں؛ اوپر کے بٹن تلاش اور ڈاؤن لوڈ کے لیے ہیں۔",
+    ),
+    "ex_open": (
+        "Open the full table",
+        "مکمل جدول کھولیں",
+    ),
+    "ex_files": (
+        "Download",
+        "ڈاؤن لوڈ",
+    ),
+    "ex_bias_col": (
+        "Difference, µg/m³",
+        "فرق، µg/m³",
+    ),
     "section_expert": ("For experts", "ماہرین کے لیے"),
     "page_notify": ("Get alerts", "الرٹ حاصل کریں"),
     "notify_title": ("Get smog alerts on your phone", "اسموگ کے الرٹ اپنے فون پر حاصل کریں"),

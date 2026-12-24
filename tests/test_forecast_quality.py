@@ -637,10 +637,13 @@ def test_menus_follow_a_language_switch_and_keep_the_choice(quality_file):
     """Switching to Urdu on an open page: a menu kept under one key showed its old English
     text in the browser, so each language needs its own widget, with the choice carried over."""
     at = render_page(quality_file)
-    at.selectbox[2].set_value(2).run()  # city section: the day after
-    before = [s.key for s in at.selectbox]
+    menus = lambda: [*at.radio, *at.selectbox]  # noqa: E731
+    day = lambda: next(m for m in menus() if m.key.startswith("cs_day"))  # noqa: E731
+    day().set_value(2).run()  # the day after (buttons at the top of the page since UI-4)
+    before = [s.key for s in menus()]
     at.session_state["lang"] = "ur"
     at.run()
     assert not at.exception, at.exception
-    assert len(at.selectbox) == 4 and not set(before) & {s.key for s in at.selectbox}
-    assert at.selectbox[2].value == 2
+    assert len(at.selectbox) == 3 and len(before) == len(menus()) >= 5
+    assert not set(before) & {s.key for s in menus()}
+    assert day().value == 2

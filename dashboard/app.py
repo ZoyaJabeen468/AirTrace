@@ -162,9 +162,18 @@ for name, fn, icon, default, group in specs:
     )
     sections[everyone if group == "all" else experts].append(nav.PAGES[name])
 page = st.navigation(sections, position="top")
-# the dark design is on Today and My city, until the other pages follow: menu on the left
+# the dark design is on Today, My city and the experts' pages, until the others follow: menu on
+# the left
 on_today = page is nav.PAGES["overview"]
-dark = {nav.PAGES["overview"]: overview.page_top, nav.PAGES["city"]: city.page_top}
+tops = {
+    "overview": overview.page_top,
+    "city": city.page_top,
+    "forecasts": forecasts.page_top,
+    "reliability": reliability.page_top,
+    "alerts": alerts.page_top,
+    "open": open_data.page_top,
+}
+dark = {nav.PAGES[name]: top for name, top in tops.items()}
 if page in dark:
     page = st.navigation(sections, position="sidebar")
     apply_dark_theme()
