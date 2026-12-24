@@ -13,7 +13,7 @@ import altair as alt
 import nav
 import streamlit as st
 from i18n import MONTHS_UR
-from style import CATEGORIES, chart_theme, level
+from style import CATEGORIES, DARK_COLORS, chart_theme, level
 from ui import badge, cat_names, ltr, prov_badge, remember, sticky_choice, t, ur
 
 # around every chart; per side, because Streamlit cannot read a single number here
@@ -78,8 +78,8 @@ def facts(rows: list[tuple[str, str]]) -> str:
 
 
 def scale(pm: float | None) -> str:
-    """The six air levels as one bar with a mark at this value (levels are drawn equally
-    wide, so the numbers under the bar say where each one starts)."""
+    """The six air levels as one bar with a mark at this value (levels are drawn equally wide, so
+    the numbers under the bar say where each one starts). For the city page: dark colours."""
     lv = level(pm)
     mark = ""
     if lv is not None:
@@ -87,7 +87,7 @@ def scale(pm: float | None) -> str:
         hi = CATEGORIES[lv + 1][2] if lv + 1 < len(CATEGORIES) else 400.0
         part = min(max((pm - lo) / (hi - lo), 0.03), 0.97)
         mark = f"<span class='mark' style='left:{(lv + part) / len(CATEGORIES) * 100:.1f}%'></span>"
-    bars = "".join(f"<i style='background:{c[4]}'></i>" for c in CATEGORIES)
+    bars = "".join(f"<i style='background:{c}'></i>" for c in DARK_COLORS)
     ends = "".join(f"<span>{c[2]:.0f}</span>" for c in CATEGORIES)
     return (
         f"<div class='aq-scale' aria-hidden='true'><div class='bar'>{bars}{mark}</div>"

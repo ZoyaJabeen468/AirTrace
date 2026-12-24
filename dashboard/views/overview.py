@@ -6,7 +6,6 @@ file only arranges them. The dark look is in theme_today.py, the map itself in t
 
 from __future__ import annotations
 
-import html
 from datetime import timedelta
 
 import altair as alt
@@ -16,6 +15,7 @@ import pandas as pd
 import provenance as pv
 import streamlit as st
 from components import chart, city_row, rich, time_axis, write
+from dark import SHAPE, colour, esc, level_key, level_range, swatch, title
 from loader import alerts, city_status, has, table
 from style import CATEGORIES, DARK, DARK_COLORS, level
 from ui import (
@@ -41,16 +41,11 @@ from ui import (
 
 from views import notify
 from views.city import has_past
-from views.today_map import colour, deck
+from views.today_map import deck
 
 UNHEALTHY = CATEGORIES[3][2]
-SHAPE = {"measured": "s", "calibrated": "s", "mixed": "m", "estimated": "e", "unavailable": "n"}
 FIRST_ROWS = 7  # cities in the monitor on a phone before "show all"
 BAR_TOP = 350  # µg/m³ of a full-height 30-day bar
-
-
-def esc(text) -> str:
-    return html.escape(str(text))
 
 
 def todays_cities(cities: pd.DataFrame, daily: pd.DataFrame, latest) -> pd.DataFrame:
@@ -87,22 +82,7 @@ def page_top(updated: str) -> None:
     )
 
 
-def title(text: str, sub: str | None = None, anchor: str = "") -> None:
-    said = f"<p>{rich(sub)}</p>" if sub else ""
-    write(f"<div class='td-title' id='{anchor}'><h2>{esc(text)}</h2>{said}</div>")
-
-
 # ---------------------------------------------------------------- the map
-
-
-def outlook_reason(row) -> tuple[str, bool]:
-    """What stands behind an alert-outlook value, and whether to say it as a warning."""
-    if row.source == "corrected_cams":
-        return t("td_corrected"), False
-    state = getattr(row, "input_state", None)
-    if state in notify.WARN_STATES:
-        return f"{t('al_our')} · {t('fc_state_' + state)}", True
-    return t("al_our"), False
 
 
 def points(today: pd.DataFrame, outlook: pd.DataFrame, day) -> pd.DataFrame:
@@ -121,7 +101,7 @@ def points(today: pd.DataFrame, outlook: pd.DataFrame, day) -> pd.DataFrame:
         out.loc[two, "warn"] = True
     else:
         rows = {r.city_code: r for r in outlook[outlook["day"] == day].itertuples()}
-        said = [outlook_reason(rows[c]) if c in rows else (t("no_data"), False)
+        said = [notify.basis_words(rows[c]) if c in rows else (t("no_data"), False)
                 for c in today["city_code"]]  # fmt: skip
         pm = [float(rows[c].pm25) if c in rows else None for c in today["city_code"]]
         out = today[keep].assign(
@@ -133,10 +113,6 @@ def points(today: pd.DataFrame, outlook: pd.DataFrame, day) -> pd.DataFrame:
         out["pm_txt"] = out["pm"].map(pm_fmt)
     out["level"] = out["pm"].map(cat_name)
     return out
-
-
-def swatch(pm, cls: str = "td-sq") -> str:
-    return f"<i class='{cls}' style='--c:{colour(pm)}' aria-hidden='true'></i>"
 
 
 def summary(p: pd.DataFrame, mode: str, day) -> None:
@@ -233,21 +209,6 @@ def city_panel(p: pd.DataFrame, code: str, mode: str, day, status) -> None:
     onward = ":material/arrow_back:" if ur() else ":material/arrow_forward:"
     if st.button(t("td_open"), key="td_open", icon=onward):
         nav.go("city", city=code)
-
-
-def level_range(i: int) -> str:
-    c = CATEGORIES[i]
-    return f"{c[2]:.0f}+" if i == len(CATEGORIES) - 1 else f"{c[2]:.0f}–{c[3]:.0f}"
-
-
-def level_key(ranges: bool = True) -> str:
-    """The six air levels with their colours, for the map and the 30-day chart."""
-    return "".join(
-        f"<span><i class='td-bar' style='--c:{DARK_COLORS[i]}'></i>{esc(name)}"
-        + (f"<bdi dir='ltr'>{level_range(i)}</bdi>" if ranges else "")
-        + "</span>"
-        for i, name in enumerate(cat_names())
-    )
 
 
 def key_strip() -> None:
@@ -517,7 +478,7 @@ def alert_monitor(outlook: pd.DataFrame, names: dict, phone: bool) -> None:
         count = esc(t("td_n_cities", n="\0", m=len(d))).replace("\0", n)
         rows = []
         for r in d.head(5 if phone else 6).itertuples():
-            why, warn = outlook_reason(r)
+            why, warn = notify.basis_words(r)
             rows.append(
                 f"<div class='td-al'>{swatch(r.pm25)}<span>{esc(names.get(r.city_code))}</span>"
                 f"<b>{pm_fmt(r.pm25)}</b><span class='by{' td-warn' if warn else ''}'>"

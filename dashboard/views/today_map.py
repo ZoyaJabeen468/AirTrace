@@ -11,9 +11,10 @@ import base64
 
 import pandas as pd
 import pydeck as pdk
-from style import DARK, DARK_COLORS, level
+from dark import NONE as NONE
+from dark import colour
+from style import DARK
 
-NONE = "#9db0c2"  # a city without a value
 BOX = 128  # drawing size of a mark; shown much smaller, so it stays sharp when zoomed
 # names that would run into a neighbour: (side, shift right, shift down) in pixels
 SIDE = {
@@ -33,11 +34,6 @@ def _svg(body: str, w: int, h: int) -> str:
         f"viewBox='0 0 {w} {h}'>{body}</svg>"
     )
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
-
-
-def colour(pm: float | None) -> str:
-    lv = level(pm)
-    return NONE if lv is None else DARK_COLORS[lv]
 
 
 def mark(shape: str, pm: float | None, chosen: bool = False) -> dict:

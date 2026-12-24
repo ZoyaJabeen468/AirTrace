@@ -21,7 +21,7 @@ TOKENS = {
     "emerald": "#2fb5a2",
 }
 
-# The dark look (Today page only for now). Same names as TOKENS, so the shared classes in theme.py
+# The dark look (Today and My city for now). Same names as TOKENS, so the shared classes in theme.py
 # simply change colour, plus a few that only the dark page needs.
 DARK = {
     "navy": "#091624",  # menu
@@ -124,8 +124,9 @@ INK = TOKENS["ink"]
 INK_2 = TOKENS["ink-2"]
 GRID = "#e4e9ee"
 FIRE = "#d9622b"  # satellite fires and smoke risk
-# one hue, light to dark (hour-of-day chart)
-HEAT = ["#eaf1f4", "#8fb3c4", "#35617f", "#0e2238"]
+# hour-of-day chart on the dark city page: one hue, the brighter the dirtier
+HEAT = ["#13293d", "#1f4258", "#2f5f74", "#4a8090", "#74a3ad", "#a8c6cb", "#e3eef0"]
+CAMS_LINE = "#7f95a8"  # the computer estimate on its own, beside our number, on dark
 FONT = "IBM Plex Sans, Segoe UI, sans-serif"
 
 
@@ -142,32 +143,6 @@ def color_rgb(pm: float | None) -> list[int]:
     lv = level(pm)
     h = ("#9e9e9e" if lv is None else CATEGORIES[lv][4]).lstrip("#")
     return [int(h[i : i + 2], 16) for i in (0, 2, 4)]
-
-
-def category_bands(y_max: float, names: list[str], title: str) -> alt.Chart:
-    """Faint background bands for the EPA categories behind a PM2.5 chart (their names and
-    limits are in components.legend, shown under the chart)."""
-    bands = pd.DataFrame(
-        [
-            {"name": names[i], "lo": c[2], "hi": min(c[3], y_max)}
-            for i, c in enumerate(CATEGORIES)
-            if c[2] < y_max
-        ]
-    )
-    return (
-        alt.Chart(bands)
-        .mark_rect(opacity=0.13)
-        .encode(
-            y=alt.Y("lo:Q"),
-            y2="hi:Q",
-            color=alt.Color(
-                "name:N",
-                scale=alt.Scale(domain=names, range=CAT_COLORS),
-                legend=None,
-            ),
-            tooltip=[alt.Tooltip("name:N", title=title)],
-        )
-    )
 
 
 def chart_theme(chart: alt.Chart, dark: bool = False) -> alt.Chart:

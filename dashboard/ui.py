@@ -11,6 +11,7 @@ import streamlit as st
 from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR, WEEKDAYS_EN, WEEKDAYS_UR
 from style import ADVICE, CATEGORIES, MODEL_NAMES, level
 from theme import CSS, CSS_UR
+from theme_city import CSS_CITY, CSS_CITY_UR
 from theme_today import CSS_TODAY, CSS_TODAY_UR
 
 
@@ -146,8 +147,9 @@ def apply_theme() -> None:
 
 
 def apply_dark_theme() -> None:
-    """The dark look, on top of the normal one (Today page only)."""
-    st.markdown(CSS_TODAY + (CSS_TODAY_UR if ur() else ""), unsafe_allow_html=True)
+    """The dark look, on top of the normal one (Today and My city)."""
+    urdu = CSS_TODAY_UR + CSS_CITY_UR if ur() else ""
+    st.markdown(CSS_TODAY + CSS_CITY + urdu, unsafe_allow_html=True)
 
 
 def message_block(text: str) -> str:

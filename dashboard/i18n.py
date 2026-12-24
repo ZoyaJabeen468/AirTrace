@@ -134,10 +134,6 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "ov_cities_axis": ("Number of cities", "شہروں کی تعداد"),
     # city page
-    "ct_intro": (
-        "Air quality, forecast and advice for one city.",
-        "ایک شہر کی ہوا، پیش گوئی اور مشورے۔",
-    ),
     "ct_average": ("Average PM2.5 on {day}", "{day} کی اوسط PM2.5"),
     "ct_about": ("About this number", "اس عدد کے بارے میں"),
     "ct_newest": ("Newest sensor reading", "تازہ ترین سینسر ریڈنگ"),
@@ -145,8 +141,8 @@ STR: dict[str, tuple[str, str]] = {
     "ct_cams": ("Computer estimate on its own (CAMS)", "صرف کمپیوٹر اندازہ (CAMS)"),
     "ct_cams_note": ("A model, not a measurement", "ایک ماڈل، پیمائش نہیں"),
     "ct_smoke_sub": (
-        "Smoke that could arrive on the wind, not smoke measured in the air.",
-        "وہ دھواں جو ہوا کے ساتھ آ سکتا ہے، ہوا میں ناپا گیا دھواں نہیں۔",
+        "Last 2 days. Smoke that could arrive on the wind, not smoke measured in the air.",
+        "پچھلے 2 دن۔ وہ دھواں جو ہوا کے ساتھ آ سکتا ہے، ہوا میں ناپا گیا دھواں نہیں۔",
     ),
     "ct_alerts": ("Smog alerts for this city", "اس شہر کے اسموگ الرٹ"),
     "ct_alerts_sub": (
@@ -662,10 +658,6 @@ STR: dict[str, tuple[str, str]] = {
     "ground_sensors": ("Air sensors in the city", "شہر میں لگے سینسر"),
     "most_polluted": ("Worst air", "سب سے خراب ہوا"),
     "n_of_m": ("{n} of {m}", "{m} میں سے {n}"),
-    "who_help": (
-        "The World Health Organization says a day's average should stay under 15.",
-        "عالمی ادارۂ صحت کے مطابق دن کی اوسط 15 سے کم رہنی چاہیے۔",
-    ),
     "map_title": ("Air quality map", "ہوا کے معیار کا نقشہ"),
     "map_caption": (
         "Colour = air level, bigger circle = more pollution. Filled = measured by sensors, faded = partly estimated, empty ring = computer estimate (no sensor). Point at a city for details.",
@@ -681,26 +673,57 @@ STR: dict[str, tuple[str, str]] = {
     ),
     "choose_city": ("City", "شہر منتخب کریں"),
     "advice": ("What to do", "کیا کریں"),
-    "x_who": ("Times the safe limit", "محفوظ حد سے کتنا گنا"),
     "sensors_reporting": ("Sensors reporting (24 h)", "کام کرنے والے سینسر (24 گھنٹے)"),
-    "trend": ("Pollution over time", "وقت کے ساتھ آلودگی"),
-    "trend_caption": (
-        "Dark line: our number, one dot per day (● sensors, ◐ partly estimated, ○ computer estimate); a gap means no data that day, nothing is filled in. Grey line: the computer estimate on its own, shown to compare; it often reads far too low in smog. Coloured bands are the air levels.",
-        "گہری لکیر: ہمارا عدد، ہر دن ایک نقطہ (● سینسر، ◐ جزوی اندازہ، ○ کمپیوٹر اندازہ)؛ خالی جگہ کا مطلب اس دن ڈیٹا نہیں، کچھ بھرا نہیں گیا۔ سرمئی لکیر: اکیلا کمپیوٹر اندازہ، موازنے کے لیے؛ یہ اسموگ میں اکثر بہت کم بتاتا ہے۔ رنگین پٹیاں ہوا کے درجے ہیں۔",
+    "cy_trend": ("Past days, then the forecast", "پچھلے دن، پھر پیش گوئی"),
+    "cy_trend_sub": (
+        "One dot per day, coloured by air level. A gap means no data that day; nothing is filled in. The dashed line is the computer estimate on its own; it often reads far too low in smog.",
+        "ہر دن ایک نقطہ، رنگ ہوا کے درجے کا۔ خالی جگہ یعنی اس دن ڈیٹا نہیں؛ کچھ بھرا نہیں گیا۔ نقطوں والی لکیر اکیلا کمپیوٹر اندازہ ہے؛ یہ اسموگ میں اکثر بہت کم بتاتا ہے۔",
+    ),
+    "ch_past": ("Past days", "پچھلے دن"),
+    "ch_ahead": ("Predicted", "پیش گوئی"),
+    "cy_key_raw": (
+        "In the days ahead: computer estimate only, uncorrected",
+        "آنے والے دنوں میں: صرف کمپیوٹر اندازہ، بغیر درستی",
+    ),
+    "cy_hours": ("Hour by hour", "گھنٹہ بہ گھنٹہ"),
+    "cy_hours_sub": (
+        "The last {n} hours (Pakistan time). A filled bar was measured by sensors. An outlined bar is a computer estimate: no sensor has reported for that hour.",
+        "پچھلے {n} گھنٹے (پاکستانی وقت)۔ بھرا ہوا ستون سینسروں نے ناپا۔ خالی ستون کمپیوٹر اندازہ ہے: اس گھنٹے کی کوئی سینسر ریڈنگ نہیں۔",
+    ),
+    "cy_who": (
+        "**{x} times** the World Health Organization's daily guideline of 15.",
+        "عالمی ادارۂ صحت کی روزانہ کی حد 15 کا **{x} گنا**۔",
+    ),
+    "cy_who_over": (
+        "**Above** the World Health Organization's daily guideline of 15.",
+        "عالمی ادارۂ صحت کی روزانہ کی حد 15 سے **زیادہ**۔",
+    ),
+    "cy_who_under": (
+        "**Within** the World Health Organization's daily guideline of 15.",
+        "عالمی ادارۂ صحت کی روزانہ کی حد 15 کے **اندر**۔",
+    ),
+    "cy_health": ("More health advice", "صحت کے مزید مشورے"),
+    "cy_fc_sub": (
+        "Average PM2.5 expected for the whole day, in µg/m³.",
+        "پورے دن کی متوقع اوسط PM2.5، µg/m³ میں۔",
+    ),
+    "cy_no_own": (
+        "We make no forecast of our own for this day.",
+        "اس دن کے لیے ہماری اپنی کوئی پیش گوئی نہیں۔",
     ),
     "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
     "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
     "smoke_today": (
-        "Smoke from fires blowing this way (last 2 days)",
-        "اس طرف آنے والا آگ کا دھواں (پچھلے 2 دن)",
+        "Smoke from fires blowing this way",
+        "اس طرف آنے والا آگ کا دھواں",
     ),
     "attr_score": ("Smoke risk (0 to 100)", "دھوئیں کا خطرہ (0 سے 100)"),
     "upwind_fires": ("Fires in the wind's path", "ہوا کے راستے میں آگ"),
     "wind_from": ("Wind coming from", "ہوا کس طرف سے"),
     "heatmap_title": ("When is the air worst?", "ہوا کب سب سے خراب ہوتی ہے؟"),
     "heatmap_caption": (
-        "Average pollution for each month and hour of the day, last 12 months (Pakistan time). Darker = dirtier air.",
-        "پچھلے 12 مہینوں میں ہر مہینے اور دن کے ہر گھنٹے کی اوسط آلودگی (پاکستانی وقت)۔ گہرا رنگ = زیادہ آلودہ ہوا۔",
+        "Average pollution for each month and hour of the day, last 12 months (Pakistan time). Brighter = dirtier air.",
+        "پچھلے 12 مہینوں میں ہر مہینے اور دن کے ہر گھنٹے کی اوسط آلودگی (پاکستانی وقت)۔ جتنا روشن رنگ، اتنی آلودہ ہوا۔",
     ),
     "hour": ("Hour of the day", "دن کا گھنٹہ"),
     "month": ("Month", "مہینہ"),
@@ -927,6 +950,10 @@ STR: dict[str, tuple[str, str]] = {
 
 WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKDAYS_UR = ["پیر", "منگل", "بدھ", "جمعرات", "جمعہ", "ہفتہ", "اتوار"]
+PROVINCES_UR = {
+    "Punjab": "پنجاب", "Sindh": "سندھ", "KP": "خیبر پختونخوا", "Balochistan": "بلوچستان",
+    "ICT": "وفاقی دارالحکومت",
+}  # fmt: skip
 MONTHS_UR = [
     "جنوری", "فروری", "مارچ", "اپریل", "مئی", "جون",
     "جولائی", "اگست", "ستمبر", "اکتوبر", "نومبر", "دسمبر",

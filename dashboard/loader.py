@@ -93,25 +93,51 @@ def download_link(name: str) -> str | None:
     return f"{url}/{name}" if url else None
 
 
+RECENT_HOURS = 40
+
+
 def hour_by_month(days: int = 365) -> pd.DataFrame:
     return _hour_by_month(days, version())
 
 
-@st.cache_data(ttl=6 * 3600, max_entries=2, show_spinner="Loading hourly data…")
 def _hour_by_month(days: int, data_version: str) -> pd.DataFrame:
-    """Average best-estimate PM2.5 per city, month and local hour over the last `days` days."""
+    return _hourly(days, data_version)[0]
+
+
+def recent_hours() -> pd.DataFrame:
+    """The newest hours of every city: city_code, local_date, local_hour, pm25 (empty where there
+    is no value) and pm25_provenance. Nothing is filled in."""
+    return _hourly(365, version())[1]
+
+
+@st.cache_data(ttl=6 * 3600, max_entries=2, show_spinner="Loading hourly data…")
+def _hourly(days: int, data_version: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """From the big hourly file, read once: (average PM2.5 per city, month and local hour over the
+    last `days` days, the newest RECENT_HOURS hours of every city as they are)."""
     import pyarrow.parquet as pq
 
     buf = io.BytesIO(_fetch("city_hourly.parquet"))
     names = pq.read_schema(buf).names
     value = "pm25_best" if "pm25_best" in names else "pm25"  # before Fix 1: CAMS
     buf.seek(0)
-    h = pd.read_parquet(buf, columns=["city_code", "local_date", "local_hour", value])
-    h = h.rename(columns={value: "pm25"})
+    kind = ["pm25_provenance"] if "pm25_provenance" in names else []
+    keep = ["city_code", "local_date", "local_hour", value]
+    h = pd.read_parquet(buf, columns=keep + kind).rename(columns={value: "pm25"})
     h["local_date"] = pd.to_datetime(h["local_date"])
+    recent = newest_hours(h, RECENT_HOURS)
     h = h[h["local_date"] > h["local_date"].max() - pd.Timedelta(days=days)]
     h["month"] = h["local_date"].dt.to_period("M").dt.to_timestamp()
-    return h.groupby(["city_code", "month", "local_hour"], as_index=False)["pm25"].mean()
+    h = h.groupby(["city_code", "month", "local_hour"], as_index=False)["pm25"].mean()
+    return h, recent
+
+
+def newest_hours(h: pd.DataFrame, hours: int) -> pd.DataFrame:
+    """The rows of the last `hours` hours up to the newest hour in the file."""
+    at = h["local_date"] + pd.to_timedelta(h["local_hour"], unit="h")
+    out = h[at > at.max() - pd.Timedelta(hours=hours)].copy()
+    if "pm25_provenance" not in out.columns:  # data from before P0-2: not known, so not claimed
+        out["pm25_provenance"] = "unavailable"
+    return out.reset_index(drop=True)
 
 
 def has(name: str) -> bool:

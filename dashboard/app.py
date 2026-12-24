@@ -162,17 +162,18 @@ for name, fn, icon, default, group in specs:
     )
     sections[everyone if group == "all" else experts].append(nav.PAGES[name])
 page = st.navigation(sections, position="top")
-# the dark design is on the Today page only, until the other pages follow: menu on the left
+# the dark design is on Today and My city, until the other pages follow: menu on the left
 on_today = page is nav.PAGES["overview"]
-if on_today:
+dark = {nav.PAGES["overview"]: overview.page_top, nav.PAGES["city"]: city.page_top}
+if page in dark:
     page = st.navigation(sections, position="sidebar")
     apply_dark_theme()
 # on phones Streamlit folds the top menu away, so show the everyday pages as a swipeable row
 with st.container(horizontal=True, key="mobile_nav"):
-    for p in [*sections[everyone], *(sections[experts] if on_today else [])]:
+    for p in [*sections[everyone], *(sections[experts] if page in dark else [])]:
         st.page_link(p, label=p.title)
-if on_today:
-    overview.page_top(updated())
+if page in dark:
+    dark[page](updated())
 else:
     status_line()
 smog_banner(on_today)

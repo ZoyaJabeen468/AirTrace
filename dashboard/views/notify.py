@@ -142,13 +142,14 @@ def value_cell(row) -> str:
     return f"<span class='num'>{ltr(f'{row.pm25:.0f}')}</span> {badge(row.pm25)}"
 
 
-def city_outlook(mine: pd.DataFrame) -> str:
-    """One city's alert outlook as a small table (city page)."""
-    rows = [
-        [html.escape(when(r.day)), value_cell(r), basis(r)]
-        for r in mine.sort_values("day").itertuples()
-    ]
-    return html_table([t("day"), "PM2.5", t("al_basis")], rows)
+def basis_words(row) -> tuple[str, bool]:
+    """The same as basis() in plain words, for the dark pages; True = say it as a warning."""
+    if row.source == "corrected_cams":
+        return t("td_corrected"), False
+    state = getattr(row, "input_state", None)
+    if state in WARN_STATES:
+        return f"{t('al_our')} · {t('fc_state_' + state)}", True
+    return t("al_our"), False
 
 
 def outlook_table(o: pd.DataFrame, names: dict) -> str:
