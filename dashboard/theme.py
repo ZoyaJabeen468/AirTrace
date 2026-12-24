@@ -43,6 +43,12 @@ h1, h2, h3, h4 {color: var(--ink); letter-spacing: -.005em;}
 [data-testid="stHeader"] button, [data-testid="stHeader"] button svg,
 [data-testid="stHeader"] button p {color: #dbe5ee; fill: currentColor;}
 [data-testid="stExpandSidebarButton"] span {color: #fff !important;}
+/* the menu panel on phones: same navy top as the header, with a visible close button */
+[data-testid="stSidebarHeader"] {background: var(--navy); margin: 0 -20px 16px; padding: 0 20px;}
+[data-testid="stSidebarCollapseButton"] {
+  display: inline-flex !important; visibility: visible !important;
+}
+[data-testid="stSidebarCollapseButton"] span {color: #fff !important;}
 [data-testid="stHeaderLogo"], [data-testid="stLogo"] {height: 1.9rem;}
 [data-testid="stTopNavLink"] {color: #dbe5ee; border-radius: 4px; background: transparent;}
 [data-testid="stTopNavLink"] p, [data-testid="stTopNavLink"] span {color: #dbe5ee;}
@@ -59,7 +65,8 @@ h1, h2, h3, h4 {color: var(--ink); letter-spacing: -.005em;}
 
 /* language switch: sits in the header, right */
 .st-key-lang_switch {
-  position: fixed; top: .85rem; inset-inline-end: auto; right: 4rem; left: auto; z-index: 999995;
+  position: fixed; top: .85rem; inset-inline-end: auto; right: 4rem; left: auto;
+  z-index: 999990; /* same layer as the header, under the phone menu panel */
   width: auto !important; direction: ltr;
 }
 .st-key-lang_switch [role="radiogroup"] {
