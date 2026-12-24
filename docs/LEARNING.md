@@ -1438,3 +1438,26 @@ there. Scoring each city alone shows where it helps and where it is not shown to
 2. **Why not hide a city with an unclear result?** Users there would assume the average applies.
 3. **How do you avoid false wins over many cities?** Fix the rule first, count the comparisons,
    and check which results survive a stricter range.
+
+## P0-3 step 5: How wrong might this forecast be?
+
+**Why.** "185" looks exact. "Range from past tests: 128 to 232" shows how far off such forecasts
+have been, using history instead of an invented confidence figure.
+
+**Terms.**
+* *Prediction interval*: a range meant to hold a stated share of real values (here 8 in 10).
+* *Coverage*: the share it really held. Always measure it on data the range did not learn from.
+* *Walk-forward check*: judge each month using earlier months only, as in real use.
+* *Conditional coverage*: coverage inside a group, such as smog season. A range can hold 82 % on
+  average yet only 63 % in smog season, by being too wide in summer and too narrow in autumn.
+* *Heteroscedasticity*: errors grow with the level. Being 20 off matters little at 200 and a lot
+  at 30, so a range that scales with the forecast fits better than a fixed plus or minus.
+
+### Interview questions
+
+1. **How did you validate the intervals?** Learned on earlier months, tested on later ones, with
+   the pass limits written down first, overall and for smog season alone.
+2. **What if a city fails?** The page says no range is shown and why. A wrong range is worse than
+   none.
+3. **Why not say "80 % confident"?** The figure describes past forecasts as a group. It is not the
+   chance that this one is right.

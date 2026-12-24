@@ -103,6 +103,8 @@ TABLES: dict[str, tuple[str | None, str, bool]] = {
     "forecast_quality": (None, "", True),
     # P0.3 step 4: does each city's forecast beat persistence? (same module)
     "forecast_city_skill": (None, "", True),
+    # P0.3 step 5: a range from past errors, shown only where it passed its check
+    "forecast_ranges": (None, "", True),
     # the newest forecasts of every model (ours and CAMS) for the coming days
     "forecasts_latest": (
         None,
@@ -176,6 +178,12 @@ DEPRECATED = {
 
 # What changed for users, newest first (shown in the dataset card).
 CHANGELOG = [
+    (
+        "2026-12-24",
+        "New `forecast_ranges`: for each city and lead day, the range that held about 8 in 10 "
+        "past forecasts, given only where it passed a check on months it had not seen, with "
+        "the check's results and the live results so far. No forecast changed.",
+    ),
     (
         "2026-12-23",
         "New `forecast_city_skill`: for each city, model and lead day, whether the forecast "
@@ -313,6 +321,15 @@ EXTRA_DOCS = {
     "judged on those only); `without_own_truth` = forecasts made without qualifying sensor "
     "truth on their issue day. Cities without sensor truth are not scored. Backtest results "
     "rest almost entirely on days with fresh sensor data.",
+    "forecast_ranges": "A range from past errors for our published forecast (P0.3 step 5). "
+    "Range = `predicted_pm25` x `low_ratio` to x `high_ratio` (10th and 90th percentile of "
+    "observed / forecast in the backtest up to `learned_until`); for forecasts with "
+    "`input_day_status` = complete only. A description of past errors, not a probability. "
+    "`status`: shown; failed_check (fewer than 75 % or more than 90 % of held-out values "
+    "inside, or fewer than 70 % in October to December); too_few (under 50 forecasts or 4 "
+    "weeks); failed_live (under 70 % of at least 50 live forecasts). Ratios are empty unless "
+    "shown. `tested_*` = months from July 2026, each judged by earlier data only; `oct_dec_*` "
+    "= its October to December part; `live_*` = real forecasts from 21 Dec 2026.",
     "alerts_recent": "Alerts from the streaming pipeline's test runs (Kafka + Spark, "
     "Module 2), newest first. These runs mix live readings with simulated street sensors; "
     "`is_simulated_smog` marks the city given a simulated smog episode.",
@@ -344,6 +361,7 @@ def export(data: Path, out: Path) -> dict:
                 "alerts_recent": "alerts",
                 "forecast_quality": "forecast",
                 "forecast_city_skill": "forecast",
+                "forecast_ranges": "forecast",
             }
             if name in needs and not any((data / needs[name]).rglob("*.parquet")):
                 log.warning("No files in %s yet: skipping %s", data / needs[name], name)
@@ -351,14 +369,15 @@ def export(data: Path, out: Path) -> dict:
             extra = {}
             if name == "forecasts_latest":
                 extra["provenance"] = provenance_select(con, data)
-            if name in ("forecast_quality", "forecast_city_skill"):
-                from airtrace.forecast import quality
+            if name in ("forecast_quality", "forecast_city_skill", "forecast_ranges"):
+                from airtrace.forecast import quality, ranges
 
-                if evaluated is None:  # both tables come from one scoring
+                if evaluated is None:  # these tables come from one scoring
                     scored, summary = quality.build(quality.read_inputs(con, data))
                     evaluated = {
                         "forecast_quality": summary,
                         "forecast_city_skill": quality.city_skill(scored),
+                        "forecast_ranges": ranges.forecast_ranges(scored),
                     }
                 if evaluated[name].empty:
                     log.warning("No scored forecasts yet: skipping %s", name)

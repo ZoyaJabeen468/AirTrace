@@ -97,6 +97,38 @@ STR: dict[str, tuple[str, str]] = {
         "The freshness of this forecast's input data could not be read.",
         "اس پیش گوئی کے ڈیٹا کی تازگی معلوم نہیں ہو سکی۔",
     ),
+    # P0.3 step 5: what past tests say about a forecast made from complete data
+    "fc_range": ("Range from past tests: {lo} to {hi}", "ماضی کی جانچ سے حد: {lo} سے {hi} تک"),
+    "fc_range_failed": (
+        "No range shown: it did not pass our check here",
+        "حد نہیں دکھائی گئی: یہ یہاں ہماری جانچ پر پوری نہیں اتری",
+    ),
+    "fc_range_few": (
+        "No range shown: too few past forecasts here",
+        "حد نہیں دکھائی گئی: یہاں ماضی کی پیش گوئیاں بہت کم ہیں",
+    ),
+    "fc_record": (
+        "Average miss in past tests: {a} (simply repeating the last sensor day: {b})",
+        "ماضی کی جانچ میں اوسط غلطی: {a} (صرف آخری سینسر والا دن دہرانے پر: {b})",
+    ),
+    "fc_record_better_than_persistence": (
+        "our forecast was closer",
+        "ہماری پیش گوئی زیادہ قریب رہی",
+    ),
+    "fc_record_no_clear_difference": ("no clear difference", "کوئی واضح فرق نہیں"),
+    "fc_record_worse_than_persistence": ("our forecast was worse", "ہماری پیش گوئی کم درست رہی"),
+    "fc_record_insufficient": (
+        "Too few past forecasts here to say how close this one may be",
+        "یہاں ماضی کی پیش گوئیاں اتنی کم ہیں کہ اس کی درستی کا اندازہ نہیں دیا جا سکتا",
+    ),
+    "fc_range_note": (
+        "Range: in about 8 of 10 past-year tests here, the measured air fell inside a range made this way, often fewer in smog season. The rest fell outside, so it is not a guarantee, and real forecasts may miss more often than tests.",
+        "حد: پچھلے سال کی تقریباً 10 میں سے 8 جانچوں میں ناپی گئی ہوا اس طرح بنی حد کے اندر رہی، اسموگ کے موسم میں اکثر اس سے کم۔ باقی اس سے باہر رہیں، اس لیے یہ ضمانت نہیں، اور اصل پیش گوئیاں جانچ سے زیادہ غلط ہو سکتی ہیں۔",
+    ),
+    "fc_record_not_here": (
+        "Past test results are for forecasts made from a complete day of data, so they are not shown for this one.",
+        "ماضی کی جانچ کے نتائج پورے دن کے ڈیٹا سے بنی پیش گوئیوں کے ہیں، اس لیے اس کے ساتھ نہیں دکھائے گئے۔",
+    ),
     "fc_note_cams": (
         "The computer estimate (CAMS) comes from a global atmospheric model: it is not a sensor measurement and not our forecast.",
         "کمپیوٹر اندازہ (CAMS) ایک عالمی ماحولیاتی ماڈل سے آتا ہے: یہ سینسر کی پیمائش نہیں اور ہماری پیش گوئی بھی نہیں۔",

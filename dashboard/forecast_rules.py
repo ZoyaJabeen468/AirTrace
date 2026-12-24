@@ -140,6 +140,32 @@ def city_forecast(fc: pd.DataFrame, code: str, since) -> tuple[pd.DataFrame, pd.
     return f, info
 
 
+def past_results(skill: pd.DataFrame | None, ranges: pd.DataFrame | None, code: str) -> dict:
+    """P0.3 step 5: what past tests say about our published forecast for one city:
+    {lead_day: {evidence, mae, persistence_mae, status, low_ratio, high_ratio}}. Keys are
+    missing where a table is not published yet. Backtest only: live results are too few."""
+    out: dict[int, dict] = {}
+    if skill is not None:
+        s = skill[skill["forecast_set"].eq("backtest") & skill["model"].eq("combined")]
+        for r in s[s["city_code"].eq(code)].to_dict("records"):
+            keep = ("evidence", "mae", "persistence_mae")
+            out.setdefault(int(r["lead_day"]), {}).update({k: r[k] for k in keep})
+    if ranges is not None:
+        g = ranges[ranges["city_code"].eq(code) & ranges["model"].eq("combined")]
+        for r in g.to_dict("records"):
+            keep = ("status", "low_ratio", "high_ratio")
+            out.setdefault(int(r["lead_day"]), {}).update({k: r[k] for k in keep})
+    return out
+
+
+def past_range(value, past: dict) -> tuple[float, float] | None:
+    """The range around one forecast, or None where it may not be shown."""
+    lo, hi = past.get("low_ratio"), past.get("high_ratio")
+    if past.get("status") != "shown" or _missing(lo) or _missing(hi) or _missing(value):
+        return None
+    return float(value) * lo, float(value) * hi
+
+
 def city_states(fc: pd.DataFrame) -> pd.DataFrame:
     """Per city, the input state of our newest forecast (for the experts' table):
     city_code, display_state, public, truth_age_days, truth_latest_date, issued_at_utc."""

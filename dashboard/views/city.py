@@ -67,8 +67,33 @@ def forecast_note(info) -> tuple[str, str] | None:
     return ("warning" if fr.public_label(state) in ("warned", "withheld") else "caption"), text
 
 
-def forecast_lines(g: pd.DataFrame) -> str:
+def past_lines(value: float, past: dict) -> list[str]:
+    """P0.3 step 5: under one of our forecasts, the range from past tests (or why there is
+    none) and how far off past forecasts were, next to simply repeating the last day."""
+    lines = []
+    if "status" in past:
+        rng = fr.past_range(value, past)
+        if rng:
+            lines.append(t("fc_range", lo=ltr(pm_fmt(rng[0])), hi=ltr(pm_fmt(rng[1]))))
+        elif past.get("evidence") != "insufficient":  # said once, by the line below
+            few = past["status"] == "too_few"
+            lines.append(t("fc_range_few" if few else "fc_range_failed"))
+    if past.get("evidence") == "insufficient":
+        lines.append(t("fc_record_insufficient"))
+    elif "evidence" in past:
+        miss = t("fc_record", a=ltr(pm_fmt(past["mae"])), b=ltr(pm_fmt(past["persistence_mae"])))
+        lines.append(f"{miss}: {t('fc_record_' + past['evidence'])}")
+    return lines
+
+
+def has_past(r, past: dict) -> bool:
+    """Past tests only speak for our published forecast made from a complete day of data."""
+    return r.model == "combined" and r.display_state == "complete" and r.lead_day in past
+
+
+def forecast_lines(g: pd.DataFrame, past: dict | None = None) -> str:
     """One card's lines: our forecast first (or why it is withheld), then raw CAMS."""
+    past = past or {}
     out = []
     for r in g.sort_values("model", key=lambda m: m != "cams", ascending=False).itertuples():
         name = t("fc_cams_raw") if r.model == "cams" else model_name(r.model)
@@ -78,16 +103,25 @@ def forecast_lines(g: pd.DataFrame) -> str:
             key = "fc_line_unavailable" if r.display_state == "unavailable" else "fc_line_withheld"
             value = f"<i>{html.escape(t(key))}</i>"
         out.append(f"<div style='margin:.25rem 0'>{html.escape(name)}: {value}</div>")
+        if has_past(r, past):
+            for line in past_lines(r.predicted_pm25, past[r.lead_day]):
+                out.append(f"<div class='aq-muted'>{html.escape(line)}</div>")
     return "".join(out)
 
 
 def forecast_section(
-    fc: pd.DataFrame, code: str, latest, alert_est: dict, alert_fc: dict | None = None
+    fc: pd.DataFrame,
+    code: str,
+    latest,
+    alert_est: dict,
+    alert_fc: dict | None = None,
+    past: dict | None = None,
 ) -> None:
     """Our forecast (the one everyone sees, by the P0.3 display rules) next to the raw
     computer estimate, plus the smog-alert estimate where the alerts use corrected CAMS,
-    and (P0.3) the alert's value where it uses a forecast this page withholds."""
-    alert_fc = alert_fc or {}
+    and (P0.3) the alert's value where it uses a forecast this page withholds. `past`: what
+    past tests say about this city's forecasts, by lead day (forecast_rules.past_results)."""
+    alert_fc, past = alert_fc or {}, past or {}
     rows, info = fr.city_forecast(fc, code, latest)
     if rows.empty:
         st.info(t("no_forecast"))
@@ -95,7 +129,7 @@ def forecast_section(
     withheld = info is not None and not fr.public(info["display_state"])
     note = None
     for day, g in rows.groupby("target_date"):
-        lines = forecast_lines(g)
+        lines = forecast_lines(g, past)
         af = alert_fc.get(pd.Timestamp(day).date())
         if withheld and af is not None:  # the alert still uses it: show what, and label it
             lines += (
@@ -122,6 +156,11 @@ def forecast_section(
             st.warning(text, icon="⚠️")
         else:
             st.caption(text)
+    ours = [r for r in rows.itertuples() if r.model == "combined"]
+    if any(has_past(r, past) and fr.past_range(r.predicted_pm25, past[r.lead_day]) for r in ours):
+        st.caption(t("fc_range_note"))
+    elif past and ours and not withheld and info["display_state"] != "complete":
+        st.caption(t("fc_record_not_here"))
     if withheld and (rows["model"] == "cams").any():
         st.caption(t("fc_note_cams"))
     if alert_fc:  # P0.3: the alerts use our forecast here
@@ -254,13 +293,17 @@ def render() -> None:
     st.altair_chart(pm_trend(d, start, latest), use_container_width=True)
     st.caption(t("trend_caption"))
 
-    fc_col, smoke_col = st.columns(2)
+    fc_col, smoke_col = (st.container(), st.container()) if is_phone() else st.columns(2)
     with fc_col:
         st.subheader(t("next_days"))
         fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
         # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
         # value too, named for what it is, so the page and the alert never disagree silently
-        forecast_section(fc, code, latest, *alert_rows(notify.outlook(alerts()), code))
+        skill, ranges = (
+            table(n) if has(n) else None for n in ("forecast_city_skill", "forecast_ranges")
+        )
+        past = fr.past_results(skill, ranges, code)
+        forecast_section(fc, code, latest, *alert_rows(notify.outlook(alerts()), code), past)
     with smoke_col:
         st.subheader(t("smoke_today"))
         attr = smoke_daily()

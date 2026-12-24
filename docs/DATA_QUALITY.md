@@ -294,6 +294,36 @@ Backtest, combined model, data of 22 Dec 2026 (skill vs persistence, 95 % range)
   input state beside its past result and names these cities in a warning.
 * **Live:** every city is "insufficient" (at most 11 forecasts per city and lead day).
 
+### A range from past errors on the city page (P0.3 step 5)
+
+One number looks more certain than it is. Under our forecast, the city page now gives a range
+from past tests and the average past miss next to that of repeating the last sensor day.
+`forecast/ranges.py` builds the open table `forecast_ranges`. No forecast value is changed.
+
+* **Range:** the forecast x the 10th and 90th percentile of observed / forecast, per city and
+  lead day, from backtest forecasts made on a complete day of data. It describes past errors; it
+  is not a probability, and the page gives no confidence figure.
+* **Shown only where it passed a check, fixed before any result was seen:** July to 20 Dec 2026,
+  each month judged by a range learned from earlier target days only; 75-90 % of values inside,
+  and at least 70 % in October to December; at least 50 forecasts in 4 weeks for both.
+* **Why a ratio.** Three methods were compared on those months. A fixed +/- range held 82 % on
+  average but only 63 % in October to December, when it matters most. The ratio held 81 % and
+  76 %, with the best interval score. (Nearest 100 similar forecasts: 78 % and 71 %.)
+
+| Result (data of 22 Dec 2026) | Next day | Day after |
+|---|---|---|
+| Shown | Bahawalpur, Faisalabad, Islamabad, Karachi, Lahore, Multan, Rawalpindi, Sialkot, Quetta | Faisalabad, Gujranwala, Islamabad, Lahore, Peshawar, Rawalpindi, Sialkot |
+| Failed the check | Gujranwala (74.8 %), Peshawar (74.7 %; Oct-Dec 69.2 %) | Bahawalpur, Karachi, Quetta (Oct-Dec 67.2, 59.5, 69.6 %), Multan (91.7 %, too wide) |
+| Too few forecasts | Abbottabad, Hyderabad, Sukkur | Abbottabad, Hyderabad, Sukkur |
+
+* Range and track record appear only under a forecast made from a complete day of data. Withheld
+  forecasts and those shown with a warning get neither: the tests do not describe them.
+* **Limits.** The method was chosen on the same months as the check, so real coverage may be a
+  little lower. Backtest weather is the ERA5 record while live forecasts use forecast weather; an
+  earlier count of live forecasts held only 68.5 %. The page says real forecasts may miss more often.
+* **Live test.** Learning stops before 21 Dec 2026, so real forecasts from then on are untouched
+  (`live_*`). After 50 of them in 4 weeks, a range that held under 70 % is no longer shown.
+
 ## 6. Tests
 
 * dbt unit tests (`dbt/models/gold/_unit_tests.yml`, run on every `dbt build` on DuckDB and
@@ -316,6 +346,9 @@ Backtest, combined model, data of 22 Dec 2026 (skill vs persistence, 95 % range)
 * P0.3 step 4, same file: a weak city is not hidden by strong ones, lead days never pooled,
   months counted, the 50-forecast boundary, missing persistence dropped, the open table, and the
   page (weakest first, unscored cities named, live results not presented as findings, Urdu).
+* P0.3 step 5: `tests/test_forecast_ranges.py`: later data never reaches an earlier check, a bad
+  autumn is not hidden by a good summer, the limits, the untouched period never moves a range, a
+  range failing on real forecasts is dropped, and the city page (every input state, Urdu).
 * P0-2b: dbt unit tests for `sensor_agreement` (a 50/210 pair → disagree, 10/30 → agree because
   the gap is under 30, 150/160 → agree) and `sensor_check` (corroborated, sensors_disagree,
   uncorroborated, no_sensor); `tests/test_daily_alerts.py` for the multiplier: no sensor, one

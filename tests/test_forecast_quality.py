@@ -443,7 +443,7 @@ def lake(tmp_path, monkeypatch):
         folder.mkdir(parents=True)
         old = pd.DataFrame([issued_row(issue=d, at=d + 1.2 * DAY)])  # issued before P0.3
         old.to_parquet(folder / "forecasts__old.parquet", index=False)
-    keep = ("forecast_quality", "forecast_city_skill")
+    keep = ("forecast_quality", "forecast_city_skill", "forecast_ranges")
     monkeypatch.setattr(open_data, "TABLES", {k: open_data.TABLES[k] for k in keep})
     return tmp_path
 
@@ -465,6 +465,7 @@ def test_open_data_publishes_the_quality_table_and_leaves_forecasts_alone(lake):
     assert not t["group"].isin(["stale", "unavailable"]).any()
     assert "cams" in set(t["model"])
     assert (lake / "open/forecast_quality.csv").exists()
+    assert "forecast_ranges" not in meta["tables"]  # no backtest here to learn from
     c = pd.read_parquet(lake / "open/forecast_city_skill.parquet")
     assert set(c["city_code"]) == {"LHE"} and set(c["view"]) == {"first", "latest"}
     assert c["evidence"].eq("insufficient").all()  # 30 forecasts
