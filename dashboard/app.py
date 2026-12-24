@@ -55,7 +55,7 @@ import nav  # noqa: E402
 from components import rich, write  # noqa: E402
 from loader import STALE_AFTER_HOURS, data_age_hours, metadata, table  # noqa: E402
 from loader import alerts as alert_feed  # noqa: E402
-from ui import apply_theme, city_names, day_label, ltr, t  # noqa: E402
+from ui import apply_dark_theme, apply_theme, city_names, day_label, ltr, t  # noqa: E402
 from views import (  # noqa: E402
     alerts,
     city,
@@ -91,27 +91,36 @@ except Exception:  # the open dataset isn't reachable (not published yet, or a h
     st.stop()
 
 
-def smog_banner() -> None:
-    """Fix 6: one line on every page when unhealthy air is expected today (else tomorrow)."""
+def smog_banner(on_today: bool) -> None:
+    """Fix 6: one line on every page when unhealthy air is expected today (else tomorrow). The
+    Today page has the alert monitor itself (with the way to the phone alerts), so there the
+    line leads to it."""
     o = notify.outlook(alert_feed())
     if o.empty:
         return
     text = notify.banner_text(o, city_names(table("cities")))
     if text:
         with st.container(key="smog_strip", horizontal=True, vertical_alignment="center"):
-            st.markdown(f":material/warning: {text}", width="stretch")
-            st.page_link(
-                nav.PAGES["notify"], label=t("banner_link"), icon=":material/notifications:"
-            )
+            more = f" [{t('td_see_monitor')}](#alert-monitor)" if on_today else ""
+            st.markdown(f":material/warning: {text}{more}", width="stretch")
+            if not on_today:
+                st.page_link(
+                    nav.PAGES["notify"], label=t("banner_link"), icon=":material/notifications:"
+                )
 
 
-def status_line() -> None:
+def updated() -> str:
     """When the data was last updated, in Pakistan time (UTC+5, no daylight saving) like every
-    day and hour on the site, and what this site is not."""
+    day and hour on the site."""
     utc = pd.Timestamp(metadata()["refreshed_at_utc"])
     pkt = (utc if utc.tzinfo else utc.tz_localize("UTC")).tz_convert("Asia/Karachi")
     when = f"{day_label(pkt)}, {ltr(f'{pkt:%H:%M}')}"
-    parts = (t("updated", when=when), t("disclaimer"))
+    return t("updated", when=when)
+
+
+def status_line() -> None:
+    """When the data was last updated, and what this site is not."""
+    parts = (updated(), t("disclaimer"))
     write("<div class='aq-status'>" + "".join(f"<span>{rich(p)}</span>" for p in parts) + "</div>")
 
 
@@ -153,12 +162,20 @@ for name, fn, icon, default, group in specs:
     )
     sections[everyone if group == "all" else experts].append(nav.PAGES[name])
 page = st.navigation(sections, position="top")
+# the dark design is on the Today page only, until the other pages follow: menu on the left
+on_today = page is nav.PAGES["overview"]
+if on_today:
+    page = st.navigation(sections, position="sidebar")
+    apply_dark_theme()
 # on phones Streamlit folds the top menu away, so show the everyday pages as a swipeable row
 with st.container(horizontal=True, key="mobile_nav"):
-    for p in sections[everyone]:
+    for p in [*sections[everyone], *(sections[experts] if on_today else [])]:
         st.page_link(p, label=p.title)
-status_line()
-smog_banner()
+if on_today:
+    overview.page_top(updated())
+else:
+    status_line()
+smog_banner(on_today)
 if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
     with st.container(key="stale_strip"):
         st.markdown(f":material/schedule: {t('stale', hours=f'{age_h:.0f}')}")

@@ -14,7 +14,7 @@ import nav
 import streamlit as st
 from i18n import MONTHS_UR
 from style import CATEGORIES, chart_theme, level
-from ui import badge, cat_names, ltr, pm_fmt, prov_badge, remember, sticky_choice, t, ur
+from ui import badge, cat_names, ltr, prov_badge, remember, sticky_choice, t, ur
 
 # around every chart; per side, because Streamlit cannot read a single number here
 PADDING = {"left": 14, "top": 14, "right": 14, "bottom": 10}
@@ -125,9 +125,9 @@ def time_axis(days: int, **kw) -> alt.Axis:
     return alt.Axis(labelExpr=expr, labelAngle=0, labelOverlap=True, labelSeparation=12, **kw)
 
 
-def chart(c: alt.Chart) -> None:
+def chart(c: alt.Chart, dark: bool = False) -> None:
     """Every chart the same way: our own axes, fonts and legends, full width."""
-    c = chart_theme(c).properties(padding=PADDING)
+    c = chart_theme(c, dark).properties(padding=PADDING)
     st.altair_chart(c, width="stretch", theme=None)
 
 
@@ -170,14 +170,10 @@ def range_bar(value: float, lo: float, hi: float, top: float) -> str:
     return f"<div class='aq-range' aria-hidden='true'>{inner}</div>"
 
 
-def city_row(key: str, code: str, no: int, name: str, sub: str, pm: float) -> None:
-    """One city as a row. The whole row opens the city's page."""
+def city_row(key: str, code: str, name: str, block: str) -> None:
+    """One city as a row (`block`: its ready HTML). The whole row opens the city's page."""
     with st.container(key=f"row_{key}_{code}"):
-        write(
-            f"<div class='aq-row'><span class='no'>{no}</span>"
-            f"<span class='who'><b>{html.escape(name)}</b><div>{html.escape(sub)}</div></span>"
-            f"<span class='lvl'>{badge(pm)}</span><span class='pm'>{pm_fmt(pm)}</span></div>"
-        )
+        write(block)
         if st.button(t("open_city_of", city=name), key=f"go_{key}_{code}", type="tertiary"):
             nav.go("city", city=code)
 

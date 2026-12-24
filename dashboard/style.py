@@ -21,6 +21,28 @@ TOKENS = {
     "emerald": "#2fb5a2",
 }
 
+# The dark look (Today page only for now). Same names as TOKENS, so the shared classes in theme.py
+# simply change colour, plus a few that only the dark page needs.
+DARK = {
+    "navy": "#091624",  # menu
+    "navy-2": "#13293d",
+    "ink": "#eef4f9",
+    "ink-2": "#bccbd9",
+    "line": "#1f374d",
+    "surface": "#0d1d2c",  # map and bands
+    "ground": "#07111c",  # page
+    "sunk": "#13293d",  # hover, chosen, inputs
+    "teal": "#35d0c8",  # interaction, and the range around our forecasts
+    "teal-tint": "#0e2f38",
+    "emerald": "#35d0c8",
+    "ink-3": "#9db0c2",  # axes, credits
+    "edge": "#4a6b88",  # borders of controls (3 : 1 on the page)
+    # warnings ("old input data", the smog strip): a pale sand, always with a sign or a word. A
+    # stronger yellow would look like the air level "Moderate"
+    "caution": "#eddcb4",
+    "caution-ground": "#182029",
+}
+
 # US EPA PM2.5 categories (Feb 2024 breakpoints). The colours keep the official AQI order and
 # hues (green, yellow, orange, red, purple, maroon) in shades that stay readable on white.
 # Colour is never alone: every place it appears also shows the category name.
@@ -41,6 +63,19 @@ CATEGORIES = [
     ("Hazardous", "خطرناک", 225.5, 1000.0, "#5c0d26", "#ffffff"),
 ]
 CAT_COLORS = [c[4] for c in CATEGORIES]
+# The same six levels, in the same order and hues, for dark backgrounds. The official maroon
+# almost disappears there (1.3 : 1), so every level is a lighter step of its own hue: each one is
+# at least 3 : 1 against every dark surface and stays apart from the others for colour-blind readers
+# (tests/test_today_page.py). (colour, text colour on that colour)
+DARK_LEVELS = [
+    ("#40c48e", "#07111c"),
+    ("#f6db62", "#07111c"),
+    ("#f39237", "#07111c"),
+    ("#ee3f33", "#07111c"),
+    ("#bb87f5", "#07111c"),
+    ("#cc3f83", "#ffffff"),
+]
+DARK_COLORS = [c for c, _ in DARK_LEVELS]
 
 # Advice per category. Levels 3-5 must match the alert bot (airtrace.streaming.alerts);
 # a test checks that. The dashboard can't import the airtrace package when deployed.
@@ -135,18 +170,20 @@ def category_bands(y_max: float, names: list[str], title: str) -> alt.Chart:
     )
 
 
-def chart_theme(chart: alt.Chart) -> alt.Chart:
+def chart_theme(chart: alt.Chart, dark: bool = False) -> alt.Chart:
     """Recessive axes and grid, text in the text inks."""
+    grid, ink, ink_2 = (DARK["line"], DARK["ink"], DARK["ink-2"]) if dark else (GRID, INK, INK_2)
+    size = 14 if dark else 12
     return (
         chart.configure(font=FONT, background="transparent")
         .configure_axis(
-            gridColor=GRID,
-            domainColor=GRID,
-            tickColor=GRID,
-            labelColor=INK_2,
-            titleColor=INK_2,
-            labelFontSize=12,
-            titleFontSize=12,
+            gridColor=grid,
+            domainColor=grid,
+            tickColor=grid,
+            labelColor=ink_2,
+            titleColor=ink_2,
+            labelFontSize=size,
+            titleFontSize=size,
             titleFontWeight="normal",
             labelPadding=6,
         )
@@ -154,13 +191,13 @@ def chart_theme(chart: alt.Chart) -> alt.Chart:
         .configure_legend(
             columnPadding=18,
             rowPadding=4,
-            labelColor=INK,
-            titleColor=INK_2,
-            labelFontSize=12,
-            titleFontSize=12,
+            labelColor=ink,
+            titleColor=ink_2,
+            labelFontSize=size,
+            titleFontSize=size,
             titleFontWeight="normal",
             labelLimit=260,
         )
-        .configure_header(labelColor=INK, labelFontSize=13, labelFontWeight="bold")
+        .configure_header(labelColor=ink, labelFontSize=13, labelFontWeight="bold")
         .configure_view(strokeWidth=0)
     )

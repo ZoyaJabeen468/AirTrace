@@ -16,6 +16,81 @@ STR: dict[str, tuple[str, str]] = {
         "A student project, not an official warning service",
         "طالب علم کا منصوبہ، سرکاری انتباہی سروس نہیں",
     ),
+    # today, the dark page (map, city monitor, alert monitor, forecasts)
+    "td_mode_label": ("Which day the map shows", "نقشہ کس دن کا ہے"),
+    "td_mode_d": ("Latest full day", "تازہ ترین مکمل دن"),
+    "td_mode_t0": ("Outlook today", "آج کا اندازہ"),
+    "td_mode_t1": ("Outlook tomorrow", "آنے والے کل کا اندازہ"),
+    "td_mode_d_short": ("Latest day", "مکمل دن"),
+    "td_bad_d": (
+        "cities had unhealthy air or worse on {day}",
+        "شہروں میں {day} کو ہوا غیر صحت بخش یا اس سے بھی خراب تھی",
+    ),
+    "td_bad_next": (
+        "cities are expected to have unhealthy air or worse {when}, {day}",
+        "شہروں میں {when}، {day} کو ہوا غیر صحت بخش یا اس سے بھی خراب رہنے کا امکان ہے",
+    ),
+    "td_avg_of": ("Average of {day}", "{day} کی اوسط"),
+    "td_for": ("Expected average for {when}, {day}", "{when}، {day} کی متوقع اوسط"),
+    "td_newest": (
+        "Newest sensor reading: {when} · {fresh}",
+        "تازہ ترین سینسر ریڈنگ: {when} · {fresh}",
+    ),
+    "td_nosensor": (
+        "No sensor reading in the last 7 days",
+        "پچھلے 7 دنوں میں کوئی سینسر ریڈنگ نہیں",
+    ),
+    "td_open": ("Open the city page", "شہر کا صفحہ کھولیں"),
+    "td_kind_s": ("Measured by sensors", "سینسروں سے ناپا گیا"),
+    "td_kind_p": ("Prediction", "پیش گوئی"),
+    "td_from": ("Where the numbers come from", "اعداد کہاں سے آتے ہیں"),
+    "td_monitor": ("City monitor", "شہروں کی نگرانی"),
+    "td_monitor_sub": (
+        "Dirtiest first, grouped by air level. Select a city to open its page.",
+        "سب سے آلودہ شہر پہلے، ہوا کے درجے کے مطابق۔ شہر کا صفحہ کھولنے کے لیے اسے منتخب کریں۔",
+    ),
+    "td_bars_note": (
+        "Bars: one for each of the last 30 days. Taller means more pollution and the colour is the air level. A filled bar was measured, a half-filled one is partly estimated, an empty one is a computer estimate, and a gap is a day without data.",
+        "ستون: پچھلے 30 دنوں میں سے ہر دن کا ایک۔ اونچا ستون زیادہ آلودگی اور رنگ ہوا کا درجہ ہے۔ بھرا ہوا ستون ناپا گیا، آدھا بھرا جزوی اندازہ، خالی ستون کمپیوٹر اندازہ، اور خالی جگہ وہ دن جس کا ڈیٹا نہیں۔",
+    ),
+    "td_group_n": ("{n} cities", "{n} شہر"),
+    "td_group_1": ("1 city", "1 شہر"),
+    "td_col_7": ("7-day average", "7 دن کی اوسط"),
+    "td_col_30": ("Last 30 days", "پچھلے 30 دن"),
+    "td_bars": (
+        "{city}, last 30 days: lowest {lo}, highest {hi} µg/m³",
+        "{city}، پچھلے 30 دن: کم سے کم {lo}، زیادہ سے زیادہ {hi} µg/m³",
+    ),
+    "td_show_all": ("Show all {n} cities", "تمام {n} شہر دکھائیں"),
+    "td_show_less": ("Show fewer cities", "کم شہر دکھائیں"),
+    "td_alerts": ("Alert monitor", "الرٹ کی نگرانی"),
+    "td_n_cities": ("{n} of {m} cities", "{m} میں سے {n} شہر"),
+    "td_see_monitor": ("See the alert monitor", "الرٹ کی نگرانی دیکھیں"),
+    "td_corrected": ("Computer estimate, corrected", "کمپیوٹر اندازہ، درست کیا گیا"),
+    "td_fc": ("Forecast overview", "پیش گوئی کا جائزہ"),
+    "td_fc_sub": (
+        "From the latest full day to {when}, {day}, in the cities that have a forecast of our own.",
+        "تازہ ترین مکمل دن سے {when}، {day} تک، ان شہروں میں جن کی ہماری اپنی پیش گوئی ہے۔",
+    ),
+    "td_fc_pred": ("Our prediction for {day}", "{day} کے لیے ہماری پیش گوئی"),
+    "td_fc_range": ("Range from past tests", "پچھلی جانچوں سے بنی حد"),
+    "td_fc_norange": (
+        "No range is drawn where past tests did not support one. Real forecasts may miss more often than tests.",
+        "جہاں پچھلی جانچوں نے حد کی تائید نہیں کی وہاں حد نہیں دکھائی گئی۔ اصل پیش گوئیاں جانچ سے زیادہ غلط ہو سکتی ہیں۔",
+    ),
+    "td_fc_held": (
+        "**Withheld:** {cities}. The latest day with enough sensor data for a forecast is missing or more than two days back, so their numbers are not shown here.",
+        "**روکی گئی پیش گوئیاں:** {cities}۔ پیش گوئی کے لیے کافی سینسر ڈیٹا والا آخری دن موجود نہیں یا دو دن سے زیادہ پہلے کا ہے، اس لیے ان کے اعداد یہاں نہیں دکھائے گئے۔",
+    ),
+    "td_fc_warned": (
+        "⚠ Made from incomplete, 2-day-old or unrecorded input data.",
+        "⚠ نامکمل، 2 دن پرانے یا ریکارڈ نہ کیے گئے ڈیٹا سے بنی۔",
+    ),
+    "td_fc_other": (
+        "The other {n} cities have no forecast of our own. Their alerts use a corrected computer estimate.",
+        "باقی {n} شہروں کی ہماری اپنی پیش گوئی نہیں۔ ان کے الرٹ درست کیے گئے کمپیوٹر اندازے پر چلتے ہیں۔",
+    ),
+    "td_fc_none": ("No forecast for this day yet.", "اس دن کی ابھی کوئی پیش گوئی نہیں۔"),
     # overview
     "ov_intro": (
         "**PM2.5** is tiny smoke and dust that gets deep into the lungs. Under 9 is good; over 55 is unhealthy for everyone.",
