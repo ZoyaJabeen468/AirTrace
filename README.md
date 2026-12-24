@@ -43,7 +43,7 @@ bilingual dashboard.
 src/airtrace/      ingestion, Spark jobs, warehouse loaders, forecasting, streaming, calibration, publishing
 dbt/               staging -> intermediate -> gold models, tests, seeds (sensor calibration)
 airflow/dags/      the batch pipeline DAG
-dashboard/         Streamlit app (8 pages, English / Urdu, phone-friendly)
+dashboard/         Streamlit app (11 pages, English / Urdu, phone-friendly)
 tests/             pytest suite (run in CI with the Airflow DAG checks)
 docs/              PLAN (roadmap + fixes), SETUP, CALIBRATION (generated report), LEARNING (notes)
 ```

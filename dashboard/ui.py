@@ -1,4 +1,5 @@
-"""Language, theme and small helpers used by every page."""
+"""Language and small helpers used by every page (look: theme.py, building blocks:
+components.py)."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ import provenance as pv
 import streamlit as st
 from i18n import BANDS_UR, MONTHS_UR, SEASONS_UR, SOURCES, STR
 from style import ADVICE, CATEGORIES, MODEL_NAMES, level
+from theme import CSS, CSS_UR
 
 
 def lang() -> str:
@@ -48,7 +50,7 @@ def badge(pm: float | None, big: bool = False) -> str:
     lv = level(pm)
     if lv is None:
         return (
-            f"<span class='aq-badge' style='background:#e6e8eb;color:#191919'>{t('no_data')}</span>"
+            f"<span class='aq-badge' style='background:#e4e9ee;color:#14263b'>{t('no_data')}</span>"
         )
     c = CATEGORIES[lv]
     cls = "aq-badge aq-badge-big" if big else "aq-badge"
@@ -94,7 +96,9 @@ def pkt(ts) -> str:
     v = v.tz_localize("UTC") if v.tzinfo is None else v
     v = v.tz_convert("Asia/Karachi")
     if ur():
-        return f"{v.day} {MONTHS_UR[v.month - 1]} {v:%H:%M}"
+        # right-to-left as a whole, the clock time left-to-right inside it; otherwise the month
+        # jumps behind the time
+        return f"\u2067{v.day} {MONTHS_UR[v.month - 1]} \u2066{v:%H:%M}\u2069\u2069"
     return v.strftime("%d %b %H:%M")
 
 
@@ -120,106 +124,6 @@ def latest_day(daily: pd.DataFrame) -> pd.Timestamp:
 
 def note(text_md: str) -> None:
     st.markdown(f"<div class='aq-note'>\n\n{text_md}\n\n</div>", unsafe_allow_html=True)
-
-
-CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap');
-.block-container {padding-top: 2.2rem; max-width: 1280px;}
-.aq-hero {padding: 0 0 .4rem 0;}
-.aq-hero h1 {font-size: 1.9rem; font-weight: 700; color: #191919; margin: 0; padding: 0;}
-.aq-hero p {color: #666666; font-size: .9rem; margin: .25rem 0 0 0;}
-div[data-testid="stMetric"] {
-  background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; padding: 14px 16px;
-}
-div[data-testid="stMetricLabel"] p {color: #666666;}
-.aq-badge {
-  display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 600;
-  font-size: .85rem; line-height: 1.6; white-space: nowrap;
-}
-.aq-badge-big {font-size: 1.05rem; padding: 4px 14px;}
-/* P0-2 provenance chips: solid = sensors, dashed outline = computer estimate */
-.aq-prov {
-  display: inline-block; padding: 1px 10px; border-radius: 6px; font-size: .85rem;
-  font-weight: 600; line-height: 1.6; white-space: nowrap; border: 1.5px solid #191919;
-}
-.aq-prov-sensor {background: #191919; color: #ffffff;}
-.aq-prov-mixed {background: #f0f0f0; color: #191919;}
-.aq-prov-estimated {background: #ffffff; color: #191919; border-style: dashed;}
-.aq-prov-unavailable {background: #ffffff; color: #666666; border-color: #9e9e9e;}
-.aq-card {
-  background: #ffffff; border: 1px solid #e6e8eb; border-radius: 12px; padding: 16px 18px;
-  margin-bottom: 12px;
-}
-.aq-card h3 {margin: 0 0 .3rem 0; font-size: 1.15rem;}
-.aq-big {font-size: 2.6rem; font-weight: 700; color: #191919; line-height: 1.1;}
-.aq-unit {font-size: .95rem; color: #666666; font-weight: 400;}
-.aq-muted {color: #666666; font-size: .9rem;}
-.aq-msg {white-space: pre-wrap; font-size: .95rem; color: #191919; margin-top: .5rem;}
-.aq-note {
-  background: #f6f7f9; border-left: 4px solid #257de0; border-radius: 8px;
-  padding: 4px 14px; color: #333333; margin: .3rem 0 1rem 0;
-}
-h2, h3 {color: #191919;}
-.aq-list {margin: .2rem 0 .4rem 0; padding-inline-start: 1.2rem;}
-.aq-list li {margin: .15rem 0;}
-/* phone menu: hidden on wide screens, a swipeable row of pills on phones */
-.st-key-mobile_nav {display: none;}
-@media (max-width: 1000px) {
-  /* number cards two per row on phones, tablets and narrow windows */
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) {
-    flex-direction: row !important; flex-wrap: wrap !important; gap: .5rem !important;
-  }
-  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"])
-    > [data-testid="stColumn"] {
-    flex: 1 1 calc(50% - .5rem) !important; min-width: calc(50% - .5rem) !important;
-    width: calc(50% - .5rem) !important;
-  }
-}
-@media (max-width: 640px) {
-  .block-container {padding: 1rem .8rem 2rem .8rem;}
-  .aq-hero h1 {font-size: 1.35rem;}
-  .aq-hero p {font-size: .8rem;}
-  .aq-big {font-size: 2rem;}
-  .st-key-mobile_nav {
-    display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
-    padding-bottom: 6px; -webkit-overflow-scrolling: touch;
-  }
-  .st-key-mobile_nav > div {flex: 0 0 auto; width: auto !important;}
-  .st-key-mobile_nav a {
-    background: #f6f7f9; border: 1px solid #e6e8eb; border-radius: 999px;
-    padding: 2px 10px; white-space: nowrap;
-  }
-  div[data-testid="stMetric"] {padding: 10px 12px;}
-  [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
-    white-space: normal !important; overflow: visible !important;
-  }
-  [data-testid="stMetricValue"] {font-size: 1.3rem;}
-}
-</style>
-"""
-
-CSS_UR = """
-<style>
-.stApp :is(h1, h2, h3, p, li, label, .aq-badge, .aq-msg, .aq-muted,
-  [data-testid="stMetricLabel"], [data-testid="stCaptionContainer"]) {
-  font-family: 'Noto Nastaliq Urdu', 'Source Sans Pro', sans-serif;
-}
-.aq-hero, .aq-card, .aq-note, [data-testid="stMarkdownContainer"],
-[data-testid="stCaptionContainer"], [data-testid="stHeading"], [data-testid="stMetric"],
-[data-testid="stWidgetLabel"] {direction: rtl; text-align: right;}
-[data-testid="stMarkdownContainer"] p, .aq-msg, .aq-hero p, .aq-card div, .aq-list li {
-  line-height: 2.3;
-}
-.aq-card, .aq-card div, .aq-list li {
-  font-family: 'Noto Nastaliq Urdu', 'Source Sans Pro', sans-serif;
-}
-.aq-hero h1 {line-height: 2;}
-.aq-badge {line-height: 2.3; padding: 0 12px 2px 12px;}
-.aq-badge-big {line-height: 2.4;}
-.aq-note {border-left: none; border-right: 4px solid #257de0;}
-</style>
-"""
 
 
 def apply_theme() -> None:

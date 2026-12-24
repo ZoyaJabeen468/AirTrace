@@ -1,6 +1,28 @@
+# AirTrace look: the same values as dashboard/style.py (TOKENS). A test keeps them in step.
 [theme]
 base = "light"
-primaryColor = "#257de0"
+primaryColor = "#0b7f77"
+backgroundColor = "#ffffff"  # cards, tables and inputs; the page around them is "ground"
+secondaryBackgroundColor = "#eef2f5"
+textColor = "#14263b"
+linkColor = "#0b6f68"
+borderColor = "#d9e0e7"
+showWidgetBorder = true
+baseRadius = "6px"
+buttonRadius = "6px"
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap, sans-serif"
+headingFontSizes = ["1.75rem", "1.25rem", "1.125rem", "1rem", "0.9375rem", "0.875rem"]
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+dataframeBorderColor = "#d9e0e7"
+dataframeHeaderBackgroundColor = "#eef2f5"
+yellowBackgroundColor = "#fff6e3"
+yellowTextColor = "#6b4700"
+blueBackgroundColor = "#e9f0f7"
+blueTextColor = "#1f3f63"
+redBackgroundColor = "#fdecea"
+redTextColor = "#8c2016"
+greenBackgroundColor = "#e6f4ee"
+greenTextColor = "#175c3a"
 
 [server]
 headless = true

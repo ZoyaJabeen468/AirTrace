@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
+from components import expert_header, section
 from loader import download_link, metadata, readme
 from ui import t
 
 
 def render() -> None:
-    st.info(t("expert_note"), icon="ℹ️")
     meta = metadata()
-    st.subheader(t("download"))
-    st.caption(t("open_caption"))
+    expert_header(t("page_open"), t("open_caption"))
+    section(t("open_tables"), t("open_tables_sub", n=len(meta["tables"])))
     rows = [
         {
             "table": name,
@@ -27,6 +27,7 @@ def render() -> None:
     st.dataframe(
         pd.DataFrame(rows),
         hide_index=True,
+        height="content",
         column_config={
             "table": t("table"),
             "rows": st.column_config.NumberColumn(t("rows"), format="%d"),

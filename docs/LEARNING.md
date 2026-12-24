@@ -817,7 +817,7 @@ You asked for a new look, Urdu/English and more pages. What changed:
 | **City detail** | Today's value with its category badge and advice, 7-day average, × WHO limit, the trend, the next days' forecasts, today's smoke attribution, and a **heatmap** of month × hour of day |
 | **Compare cities** | Up to 4 cities: daily lines (labelled at their ends), days spent in each EPA category, summary table. Each city keeps its colour when you add or remove another |
 | **Live alerts** | The alerts the streaming runs sent, in the reader's language, with delivery time. Clearly marked as **test runs** with a simulated smog city. The streaming workflow now saves its alerts in the lake (`alerts/`), and the open dataset includes `alerts_recent` |
-| **Clean light look** | White cards, one blue accent, the official EPA colours only for air quality, and the category name always written next to the colour |
+| **Clean light look** | White cards, one accent colour, the official air-quality colour order used only for air quality, and the category name always written next to the colour |
 
 **Found while checking it by eye:** in Urdu, mixed text like "PM2.5 226 · 12 Dec 18:42" came out in scrambled order.
 The fix was the Unicode bidirectional algorithm's isolates (`<bdi>` in HTML, U+2066/U+2069 in plain text). This is a real
@@ -838,12 +838,36 @@ For right-to-left scripts, flip the layout direction and isolate numbers, dates 
 **Responsive design in one line:** one page, different layout rules per screen width. Design for the
 narrowest screen first, because in Pakistan most people will open the link on a phone.
 
+### Version 4: a design system (24 Dec 2026)
+
+The site worked, but it looked like a default Streamlit app: emojis as icons, colours chosen page by
+page, plain tables, and charts with different styles. Nothing about the data changed in this
+version, only how it is shown.
+
+| Term | Meaning, and where it lives |
+|---|---|
+| **Design tokens** | Named values (`navy`, `ink`, `teal`, `line`…) used everywhere instead of colour codes typed into each page. One change updates the whole site. `TOKENS` in `dashboard/style.py` |
+| **Shared components** | One function per repeated piece: tile row, city row, legend, range bar, table. Pages call them, so a tile looks the same on every page. `dashboard/components.py` |
+| **Colour with one job** | Navy = structure. Teal = things you can click, and our predictions. Green to maroon = air quality only. If teal also meant "good air", readers would misread it |
+| **Contrast ratio** | How far text stands out from its background. The accessibility rule (WCAG AA) asks for at least 4.5 : 1. A test calculates it for our text colours and air-level labels |
+| **Showing uncertainty in the design** | Solid = measured, striped or hollow = not fully measured, dashed border = computer estimate, teal tag = prediction. The reader sees the difference before reading a word |
+| **Right-to-left layout** | In Urdu the whole page mirrors, but charts, maps and number tables stay left-to-right, because time still runs left to right on their axes |
+
+**Mistake worth remembering:** a chart setting (`padding`) given as one number passed every Python test
+but broke all charts in the browser. Automated page tests check the data sent to the browser, not what
+the browser draws, so a design change also needs someone to look at it. A test now guards that setting.
+
+**Interview question:** *How do you redesign a live product without breaking it?*
+Keep the data and decision code untouched, move styling into shared tokens and components, change
+one page at a time, compare the values shown before and after, then check each page at phone, tablet
+and desktop width in both languages.
+
 ### Decisions you can defend
 
 - **The dashboard reads the open files, not the warehouse.** One source of truth for the site and the download; the app needs no credentials; it works even when BigQuery is off.
 - **Hugging Face for the open data.** Free, versioned, built for datasets, readable by pandas/DuckDB straight from a URL. The private lake and the public dataset are separate repos, so working files never leak.
 - **Publishing is opt-in.** The export runs on every pipeline run; publishing waits for one variable (`HF_OPEN_REPO`). Making data public is a human decision.
-- **Colour is never alone.** Every EPA colour on the map also appears as a category name (tooltip, table), so colour-blind users lose nothing.
+- **Colour is never alone.** Every air-level colour on the map also appears as a category name (tooltip, table), so colour-blind users lose nothing.
 - **Honest labels.** The site says "not an official advisory", gives units and time zone, and the scorecard compares every model against the simplest baseline.
 
 ### Interview questions

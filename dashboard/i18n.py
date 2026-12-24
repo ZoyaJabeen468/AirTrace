@@ -8,10 +8,151 @@ from __future__ import annotations
 
 STR: dict[str, tuple[str, str]] = {
     "title": ("AirTrace · Pakistan air quality", "ایئر ٹریس · پاکستان کی فضائی کیفیت"),
-    "subtitle": (
-        "Updated {when} (Pakistan time) · Numbers show PM2.5, the tiny smoke and dust in the air: higher is worse · A student project, not an official warning",
-        "آخری بار تازہ: {when} (پاکستانی وقت) · اعداد PM2.5 بتاتے ہیں، یعنی ہوا میں دھوئیں اور گرد کے باریک ذرات: جتنا زیادہ، اتنا برا · طالب علم کا منصوبہ، سرکاری انتباہ نہیں",
+    "updated": (
+        "Data updated **{when}** (Pakistan time)",
+        "ڈیٹا آخری بار تازہ ہوا: **{when}** (پاکستانی وقت)",
     ),
+    "disclaimer": (
+        "A student project, not an official warning service",
+        "طالب علم کا منصوبہ، سرکاری انتباہی سروس نہیں",
+    ),
+    # overview
+    "ov_intro": (
+        "**PM2.5** is tiny smoke and dust that gets deep into the lungs. Under 9 is good; over 55 is unhealthy for everyone.",
+        "**PM2.5** دھوئیں اور گرد کے وہ باریک ذرات ہیں جو پھیپھڑوں میں گہرائی تک جاتے ہیں۔ 9 سے کم اچھا ہے؛ 55 سے زیادہ سب کے لیے نقصان دہ ہے۔",
+    ),
+    "ov_title": ("Air quality across Pakistan", "پاکستان بھر میں ہوا کا معیار"),
+    "ov_when": ("Latest full day: {day}", "تازہ ترین مکمل دن: {day}"),
+    "ov_unhealthy": (
+        "Unhealthy air in {n} of {m} cities",
+        "{m} میں سے {n} شہروں میں غیر صحت بخش ہوا",
+    ),
+    "ov_none": ("No city had unhealthy air", "کسی شہر میں ہوا غیر صحت بخش نہیں تھی"),
+    "ov_cover": (
+        "How sure is this? **{s}** cities were measured by sensors, **{x}** partly, and **{e}** have only a computer estimate. Cities not fully measured are striped.",
+        "یہ کتنا یقینی ہے؟ **{s}** شہر سینسروں سے ناپے گئے، **{x}** جزوی طور پر، اور **{e}** کا صرف کمپیوٹر اندازہ ہے۔ جو شہر پوری طرح ناپے نہیں گئے وہ دھاری دار ہیں۔",
+    ),
+    "ov_middle": ("Middle city of all {m}", "تمام {m} شہروں کا درمیانی شہر"),
+    "ov_middle_note": (
+        "{x} times the WHO daily guideline of 15",
+        "عالمی ادارۂ صحت کی یومیہ حد (15) کا {x} گنا",
+    ),
+    "ov_best": ("Cleanest air (sensor-measured)", "سب سے صاف ہوا (سینسر سے)"),
+    "ov_next": ("Unhealthy air expected {when}", "{when} غیر صحت بخش ہوا متوقع"),
+    "ov_map_sub": (
+        "Average PM2.5 on {day}, in µg/m³. Bigger circle = more pollution. Select a city to open its page.",
+        "{day} کی اوسط PM2.5، µg/m³ میں۔ بڑا دائرہ = زیادہ آلودگی۔ شہر کا صفحہ کھولنے کے لیے اسے منتخب کریں۔",
+    ),
+    "ov_rank_sub": (
+        "PM2.5 in µg/m³. Select a city to open its page.",
+        "PM2.5، µg/m³ میں۔ شہر کا صفحہ کھولنے کے لیے اسے منتخب کریں۔",
+    ),
+    "ov_week": ("7-day avg {v}", "7 دن کی اوسط {v}"),
+    "ov_table": ("See all cities as a table", "تمام شہر جدول میں دیکھیں"),
+    "ov_month": (
+        "Cities at each air level, last 30 days",
+        "ہوا کے ہر درجے پر کتنے شہر، پچھلے 30 دن",
+    ),
+    "ov_month_sub": (
+        "Each bar is one day. A shorter bar means some cities had no data that day; nothing is filled in. Measured and estimated cities are counted together.",
+        "ہر ستون ایک دن ہے۔ چھوٹا ستون یعنی اس دن کچھ شہروں کا ڈیٹا نہیں تھا؛ کچھ بھرا نہیں گیا۔ ناپے گئے اور اندازے والے شہر ساتھ گنے گئے ہیں۔",
+    ),
+    "ov_cities_axis": ("Number of cities", "شہروں کی تعداد"),
+    # city page
+    "ct_intro": (
+        "Air quality, forecast and advice for one city.",
+        "ایک شہر کی ہوا، پیش گوئی اور مشورے۔",
+    ),
+    "ct_average": ("Average PM2.5 on {day}", "{day} کی اوسط PM2.5"),
+    "ct_about": ("About this number", "اس عدد کے بارے میں"),
+    "ct_newest": ("Newest sensor reading", "تازہ ترین سینسر ریڈنگ"),
+    "ct_none_week": ("None in the last 7 days", "پچھلے 7 دنوں میں کوئی نہیں"),
+    "ct_cams": ("Computer estimate on its own (CAMS)", "صرف کمپیوٹر اندازہ (CAMS)"),
+    "ct_cams_note": ("A model, not a measurement", "ایک ماڈل، پیمائش نہیں"),
+    "ct_smoke_sub": (
+        "Smoke that could arrive on the wind, not smoke measured in the air.",
+        "وہ دھواں جو ہوا کے ساتھ آ سکتا ہے، ہوا میں ناپا گیا دھواں نہیں۔",
+    ),
+    "ct_alerts": ("Smog alerts for this city", "اس شہر کے اسموگ الرٹ"),
+    "ct_alerts_sub": (
+        "What the alerts use for today and tomorrow. An alert is sent when the level is Unhealthy or worse.",
+        "الرٹ آج اور کل کے لیے کیا استعمال کرتے ہیں۔ درجہ غیر صحت بخش یا اس سے خراب ہو تو الرٹ بھیجا جاتا ہے۔",
+    ),
+    "ct_alerts_none": (
+        "No alert outlook for this city right now.",
+        "اس وقت اس شہر کے لیے الرٹ کا کوئی اندازہ نہیں۔",
+    ),
+    # get alerts
+    "al_our": ("Our forecast", "ہماری پیش گوئی"),
+    "al_basis": ("Based on", "بنیاد"),
+    "al_about": ("About the forecasts marked ⚠", "⚠ والی پیش گوئیوں کے بارے میں"),
+    "al_outlook_sub": (
+        "Expected average PM2.5 for the whole day, in µg/m³. These are predictions and estimates, not measurements.",
+        "پورے دن کی متوقع اوسط PM2.5، µg/m³ میں۔ یہ پیش گوئیاں اور اندازے ہیں، پیمائش نہیں۔",
+    ),
+    "al_step_city": ("Your city", "آپ کا شہر"),
+    # compare
+    "cmp_intro": (
+        "Put up to four cities next to each other: daily pollution, days at each air level and a short summary.",
+        "چار تک شہر ساتھ ساتھ دیکھیں: روزانہ آلودگی، ہوا کے ہر درجے کے دن اور مختصر خلاصہ۔",
+    ),
+    "cmp_units": (
+        "Average and worst day in µg/m³ of PM2.5. Unhealthy days: 55.5 or more.",
+        "اوسط اور بدترین دن PM2.5 کے µg/m³ میں۔ غیر صحت بخش دن: 55.5 یا زیادہ۔",
+    ),
+    # fires
+    "fr_intro": (
+        "Where satellites see fires, and which cities the wind could carry their smoke to.",
+        "سیٹلائٹ کہاں آگ دیکھتے ہیں، اور ہوا ان کا دھواں کن شہروں تک لا سکتی ہے۔",
+    ),
+    "fr_period": ("last 14 days", "پچھلے 14 دن"),
+    "fr_high_note": ("high-confidence detections", "زیادہ یقین والی نشاندہی"),
+    "fr_fire": ("Fire seen by satellite", "سیٹلائٹ سے نظر آنے والی آگ"),
+    "fr_conf_low": ("less certain", "کم یقینی"),
+    "fr_conf_nominal": ("likely", "غالباً"),
+    "fr_conf_high": ("almost certain", "تقریباً یقینی"),
+    "fr_history": ("Smoke risk over time", "وقت کے ساتھ دھوئیں کا خطرہ"),
+    "fr_history_sub": (
+        "One bar per day, last 120 days. No bar = no risk score that day or a score of 0.",
+        "ہر دن ایک ستون، پچھلے 120 دن۔ ستون نہیں = اس دن خطرے کا عدد نہیں یا 0۔",
+    ),
+    # experts' pages
+    "fc_units": (
+        "Daily average PM2.5 in µg/m³. All numbers here are predictions, not measurements.",
+        "یومیہ اوسط PM2.5، µg/m³ میں۔ یہاں تمام اعداد پیش گوئیاں ہیں، پیمائش نہیں۔",
+    ),
+    "sc_miss": ("Our average miss, {day}", "ہماری اوسط غلطی، {day}"),
+    "sc_note": (
+        "Simple guess: {p} · {n} forecasts checked",
+        "سادہ اندازہ: {p} · {n} پیش گوئیاں جانچی گئیں",
+    ),
+    "sc_live_note": (
+        "Real forecasts began in December 2026 and cover only a short time, so these averages can still change a lot.",
+        "اصل پیش گوئیاں دسمبر 2026 میں شروع ہوئیں اور ابھی تھوڑے عرصے کی ہیں، اس لیے یہ اوسط ابھی کافی بدل سکتی ہیں۔",
+    ),
+    "cs_axis": (
+        "Skill vs persistence, % (right of 0 = our forecast was closer)",
+        "دہرانے سے بہتری، % (0 کے دائیں = ہماری پیش گوئی زیادہ قریب)",
+    ),
+    "rel_intro": (
+        "How much of each city's data is really measured, how dependable each kind of source is, and how far off the computer estimate is.",
+        "ہر شہر کا کتنا ڈیٹا واقعی ناپا گیا، ہر قسم کا ذریعہ کتنا قابلِ اعتماد ہے، اور کمپیوٹر اندازہ کتنا غلط ہوتا ہے۔",
+    ),
+    "bias_low": ("Reads too low", "کم بتاتا ہے"),
+    "bias_high": ("Reads too high", "زیادہ بتاتا ہے"),
+    "words_levels": ("The six air levels", "ہوا کے چھ درجے"),
+    "words_levels_sub": (
+        "PM2.5 in µg/m³, average over a day (US EPA levels).",
+        "PM2.5، µg/m³ میں، دن کی اوسط (امریکی EPA کے درجے)۔",
+    ),
+    "words_terms": ("Terms", "اصطلاحات"),
+    "open_tables": ("Tables", "جدول"),
+    "open_tables_sub": (
+        "{n} tables, updated together with this website.",
+        "{n} جدول، جو اس ویب سائٹ کے ساتھ تازہ ہوتے ہیں۔",
+    ),
+    "tag_forecast": ("Prediction, not a measurement", "پیش گوئی، پیمائش نہیں"),
+    "open_city_of": ("Open the page for {city}", "{city} کا صفحہ کھولیں"),
     "page_overview": ("Today", "آج"),
     "page_city": ("My city", "میرا شہر"),
     "page_health": ("Health advice", "صحت کے مشورے"),
@@ -26,7 +167,6 @@ STR: dict[str, tuple[str, str]] = {
         "ایئر ٹریس · غیر تجارتی طالب علم منصوبہ · فضائی معیار اور موسم کا ڈیٹا [Open-Meteo.com](https://open-meteo.com/) سے (CC BY 4.0) · اس میں Copernicus Atmosphere Monitoring Service اور Climate Change Service کی ترمیم شدہ معلومات 2026 شامل ہیں؛ اس کے کسی بھی استعمال کی ذمہ داری نہ یورپی کمیشن پر ہے نہ ECMWF پر · زمینی سینسر [OpenAQ](https://openaq.org) کے ذریعے (AirGradient، Hawa Nama/PAQI، Clarity، AirNow) · آگ: NASA FIRMS · مکمل حوالہ جات: اوپن ڈیٹا صفحہ · کوڈ: github.com/ZoyaJabeen468/AirTrace",
     ),
     "city": ("City", "شہر"),
-    "province": ("Province", "صوبہ"),
     "category": ("Air level", "ہوا کا درجہ"),
     "day": ("Day", "دن"),
     "period": ("Period", "مدت"),
@@ -52,12 +192,6 @@ STR: dict[str, tuple[str, str]] = {
     "fresh_stale": ("Old", "پرانا"),
     "fresh_unavailable": ("No recent reading", "کوئی حالیہ ریڈنگ نہیں"),
     "data_col": ("Data", "ڈیٹا"),
-    "coverage_line": (
-        "**{day}:** sensor data for **{s} of {m} cities**, partly estimated in {x}, computer estimate only in {e}. "
-        "● sensors · ◐ partly estimated · ○ computer estimate (no sensor).",
-        "**{day}:** **{m} میں سے {s} شہروں** کا ڈیٹا سینسروں سے، {x} میں جزوی اندازہ، {e} میں صرف کمپیوٹر اندازہ۔ "
-        "● سینسر · ◐ جزوی اندازہ · ○ کمپیوٹر اندازہ (کوئی سینسر نہیں)۔",
-    ),
     "rank_show": ("Show", "دکھائیں"),
     "cov_disagree": ("⚠ Sensors disagree", "⚠ سینسر متفق نہیں"),
     "prov_disagree_chip": ("⚠ Sensors disagree", "⚠ سینسر متفق نہیں"),
@@ -394,25 +528,9 @@ STR: dict[str, tuple[str, str]] = {
         "{city} shows a higher number ({pm}), but it is a computer estimate: no sensor there.",
         "{city} میں عدد زیادہ ({pm}) ہے، لیکن یہ کمپیوٹر اندازہ ہے: وہاں کوئی سینسر نہیں۔",
     ),
-    "city_hours": (
-        "{h} of {n} hours from sensors on this day.",
-        "اس دن {n} میں سے {h} گھنٹے سینسروں سے۔",
-    ),
     "city_limited": (
         "In {h} of those hours only 1 or 2 sensors reported. One sensor can be off, so treat the number with some care.",
         "ان میں سے {h} گھنٹوں میں صرف 1 یا 2 سینسر کام کر رہے تھے۔ ایک سینسر غلط بھی ہو سکتا ہے، اس لیے عدد کو احتیاط سے دیکھیں۔",
-    ),
-    "city_sensors_now": (
-        "Sensors reporting in the last 24 hours: **{k}** (of {a} active this week).",
-        "پچھلے 24 گھنٹوں میں کام کرنے والے سینسر: **{k}** (اس ہفتے فعال {a} میں سے)۔",
-    ),
-    "city_last_reading": (
-        "Newest sensor reading: {time} (Pakistan time) · **{fresh}**",
-        "تازہ ترین سینسر ریڈنگ: {time} (پاکستانی وقت) · **{fresh}**",
-    ),
-    "city_no_reading": (
-        "No sensor reading in this city in the last 7 days.",
-        "پچھلے 7 دنوں میں اس شہر میں کوئی سینسر ریڈنگ نہیں۔",
     ),
     "city_estimate_warn": (
         "**This is not a measurement.** No working air sensor reported here, so the number is the CAMS computer model, corrected with sensor readings from other cities. It can be far off, especially in dust or in the mountains.",
@@ -426,7 +544,6 @@ STR: dict[str, tuple[str, str]] = {
         "Calibrated = low-cost sensors corrected for their brand's known error. They are not official monitors.",
         "درست کیا گیا = سستے سینسر، جن کی کمپنی کی معلوم غلطی درست کی گئی۔ یہ سرکاری مانیٹر نہیں ہیں۔",
     ),
-    "trend_kind": ("Where the day's number came from", "دن کا عدد کہاں سے آیا"),
     "kind_sensor": ("Sensors", "سینسر"),
     "kind_mixed": ("Partly estimated", "جزوی اندازہ"),
     "kind_estimated": ("Computer estimate", "کمپیوٹر اندازہ"),
@@ -454,39 +571,33 @@ STR: dict[str, tuple[str, str]] = {
         "ہر شہر اور ہر گھنٹے کے لیے ہم **سب سے اچھا دستیاب ذریعہ** لیتے ہیں، اس ترتیب سے:\n\n1. **سرکاری مانیٹر** (ایک درست سرکاری آلہ)، اگر شہر میں ہو؛\n2. ورنہ **شہر میں لگے سینسر**، ہر کمپنی کے سینسر کو درست کر کے، کیونکہ سستے سینسر زیادہ یا کم پڑھتے ہیں۔ 3 یا زیادہ ہوں تو درمیانی قدر لیتے ہیں تاکہ ایک خراب سینسر اسے نہ بدل سکے؛ صرف 1 یا 2 ہوں تب بھی انہیں استعمال کرتے ہیں (جانچا گیا: ایک سینسر بھی اندازے سے تقریباً دو گنا قریب ہوتا ہے)، اور یہ بتاتے ہیں؛\n3. ورنہ ہوا کا **کمپیوٹر اندازہ** (CAMS ماڈل)، حالیہ سینسر ریڈنگ سے درست کر کے، کیونکہ اکیلا یہ اندازہ اسموگ میں بہت کم بتاتا ہے۔\n\nہر شہر پر نشان ہے: ● سینسر، ◐ جزوی اندازہ، ○ کمپیوٹر اندازہ (پیمائش نہیں)۔ ہم نے ہر قدم پرانے ڈیٹا پر جانچا ہے؛ تفصیل GitHub پر ہے (docs/CALIBRATION.md)۔ کوئی لفظ سمجھ نہ آئے تو **الفاظ کی وضاحت** دیکھیں۔",
     ),
     "ground_sensors": ("Air sensors in the city", "شہر میں لگے سینسر"),
-    "day_shown": ("Date", "تاریخ"),
     "most_polluted": ("Worst air", "سب سے خراب ہوا"),
-    "unhealthy_cities": ("Cities with unhealthy air", "خراب ہوا والے شہر"),
     "n_of_m": ("{n} of {m}", "{m} میں سے {n}"),
-    "who_vs": ("A typical city vs the safe limit", "عام شہر بمقابلہ محفوظ حد"),
-    "who_times": ("{x} times", "{x} گنا"),
     "who_help": (
         "The World Health Organization says a day's average should stay under 15.",
         "عالمی ادارۂ صحت کے مطابق دن کی اوسط 15 سے کم رہنی چاہیے۔",
     ),
-    "map_title": ("Map: how dirty is the air today?", "نقشہ: آج ہوا کتنی آلودہ ہے؟"),
+    "map_title": ("Air quality map", "ہوا کے معیار کا نقشہ"),
     "map_caption": (
         "Colour = air level, bigger circle = more pollution. Filled = measured by sensors, faded = partly estimated, empty ring = computer estimate (no sensor). Point at a city for details.",
         "رنگ = ہوا کا درجہ، بڑا دائرہ = زیادہ آلودگی۔ بھرا ہوا = سینسر سے ناپا گیا، ہلکا = جزوی اندازہ، خالی دائرہ = کمپیوٹر اندازہ (کوئی سینسر نہیں)۔ تفصیل کے لیے شہر پر جائیں۔",
     ),
     "ranking": ("Cities, worst first", "شہر، سب سے خراب پہلے"),
-    "pm_day": ("Pollution today", "آج کی آلودگی"),
+    "pm_day": ("PM2.5 that day", "اس دن PM2.5"),
     "avg_7d": ("Last 7 days (average)", "پچھلے 7 دن (اوسط)"),
     "sensors_7d": ("Sensors 7-day", "سینسر 7 دن"),
     "sensors_7d_help": (
         "Average of ground sensors in the city (blank = none)",
         "شہر کے زمینی سینسروں کی اوسط (خالی = کوئی سینسر نہیں)",
     ),
-    "open_city": ("Tap a city to see its page.", "شہر کا صفحہ دیکھنے کے لیے اس پر ٹیپ کریں۔"),
     "choose_city": ("City", "شہر منتخب کریں"),
-    "today_in": ("{city} on {day}", "{city}، {day}"),
     "advice": ("What to do", "کیا کریں"),
     "x_who": ("Times the safe limit", "محفوظ حد سے کتنا گنا"),
     "sensors_reporting": ("Sensors reporting (24 h)", "کام کرنے والے سینسر (24 گھنٹے)"),
     "trend": ("Pollution over time", "وقت کے ساتھ آلودگی"),
     "trend_caption": (
-        "Black: our number, one dot per day (● sensors, ◐ partly estimated, ○ computer estimate); a gap means no data that day, nothing is filled in. Green: the computer estimate on its own, shown to compare; it often reads far too low in smog. Coloured bands are the air levels.",
-        "سیاہ: ہمارا عدد، ہر دن ایک نقطہ (● سینسر، ◐ جزوی اندازہ، ○ کمپیوٹر اندازہ)؛ خالی جگہ کا مطلب اس دن ڈیٹا نہیں، کچھ بھرا نہیں گیا۔ سبز: اکیلا کمپیوٹر اندازہ، موازنے کے لیے؛ یہ اسموگ میں اکثر بہت کم بتاتا ہے۔ رنگین پٹیاں ہوا کے درجے ہیں۔",
+        "Dark line: our number, one dot per day (● sensors, ◐ partly estimated, ○ computer estimate); a gap means no data that day, nothing is filled in. Grey line: the computer estimate on its own, shown to compare; it often reads far too low in smog. Coloured bands are the air levels.",
+        "گہری لکیر: ہمارا عدد، ہر دن ایک نقطہ (● سینسر، ◐ جزوی اندازہ، ○ کمپیوٹر اندازہ)؛ خالی جگہ کا مطلب اس دن ڈیٹا نہیں، کچھ بھرا نہیں گیا۔ سرمئی لکیر: اکیلا کمپیوٹر اندازہ، موازنے کے لیے؛ یہ اسموگ میں اکثر بہت کم بتاتا ہے۔ رنگین پٹیاں ہوا کے درجے ہیں۔",
     ),
     "next_days": ("Forecast for the next days", "اگلے دنوں کی پیش گوئی"),
     "no_forecast": ("No forecast for this city yet.", "اس شہر کی ابھی کوئی پیش گوئی نہیں۔"),
@@ -521,8 +632,8 @@ STR: dict[str, tuple[str, str]] = {
     "high_conf": ("Almost certainly fires", "تقریباً یقینی آگ"),
     "fire_power": ("Total heat of the fires", "آگ کی کل حرارت"),
     "fires_caption": (
-        "Orange dot = a fire seen by a NASA satellite; black dot = a city.",
-        "نارنجی نقطہ = NASA سیٹلائٹ سے نظر آنے والی آگ؛ سیاہ نقطہ = شہر۔",
+        "Orange dot = a fire seen by a NASA satellite; dark dot = a city. Point at a dot for details.",
+        "نارنجی نقطہ = NASA سیٹلائٹ سے نظر آنے والی آگ؛ گہرا نقطہ = شہر۔ تفصیل کے لیے نقطے پر جائیں۔",
     ),
     "attr_title": (
         "Is fire smoke blowing toward each city? (last 2 days)",
@@ -612,7 +723,6 @@ STR: dict[str, tuple[str, str]] = {
         "ہوا کے چھ درجے، اور {day} کو کون سا شہر کس درجے پر",
     ),
     "health_who": ("Who is at risk", "کس کو خطرہ ہے"),
-    "health_do": ("What to do", "کیا کریں"),
     "health_today": ("Cities at this level", "اس درجے پر شہر"),
     "health_none": ("none", "کوئی نہیں"),
     "health_tips": ("Protect yourself", "اپنی حفاظت کریں"),
@@ -652,9 +762,9 @@ STR: dict[str, tuple[str, str]] = {
         "آج اور کل کا اندازہ، سب سے خراب پہلے",
     ),
     "notify_star": (
-        "* Computer estimate: the city has few or no air sensors, so we have no forecast of "
+        "○ Computer estimate: the city has few or no air sensors, so we have no forecast of "
         "our own there.",
-        "* کمپیوٹر کا اندازہ: اس شہر میں سینسر کم یا نہیں ہیں، اس لیے وہاں ہماری اپنی پیش گوئی نہیں۔",
+        "○ کمپیوٹر اندازہ: اس شہر میں سینسر کم یا نہیں ہیں، اس لیے وہاں ہماری اپنی پیش گوئی نہیں۔",
     ),
     "notify_how": ("How to get the alerts", "الرٹ کیسے حاصل کریں"),
     "notify_steps": (
@@ -715,10 +825,6 @@ STR: dict[str, tuple[str, str]] = {
     "banner_tomorrow": ("tomorrow", "کل"),
     "banner_link": ("Get these alerts on your phone", "یہ الرٹ اپنے فون پر حاصل کریں"),
     "page_words": ("Words explained", "الفاظ کی وضاحت"),
-    "pm_intro": (
-        "**PM2.5** is tiny smoke and dust that gets deep into the lungs. The number is how much is in the air: **under 9 is good, over 55 is unhealthy for everyone.**",
-        "**PM2.5** دھوئیں اور گرد کے وہ باریک ذرات ہیں جو پھیپھڑوں میں گہرائی تک جاتے ہیں۔ عدد بتاتا ہے کہ ہوا میں یہ کتنے ہیں: **9 سے کم اچھا ہے، 55 سے زیادہ سب کے لیے نقصان دہ۔**",
-    ),
     "expert_note": (
         "This page is for people who work with data. For today's air in your city, see **Today** or **My city**.",
         "یہ صفحہ ڈیٹا پر کام کرنے والوں کے لیے ہے۔ اپنے شہر کی آج کی ہوا کے لیے **آج** یا **میرا شہر** دیکھیں۔",

@@ -1,4 +1,5 @@
-"""City detail: today, advice, trend, forecast, smoke and the hour-of-day heatmap."""
+"""City detail: the air now and how sure that is, forecast, alerts, trend, smoke and the
+hour-of-day chart. Measured, estimated and predicted numbers each have their own look."""
 
 from __future__ import annotations
 
@@ -6,11 +7,26 @@ import html
 
 import altair as alt
 import forecast_rules as fr
+import nav
 import pandas as pd
 import streamlit as st
+from components import (
+    chart,
+    facts,
+    forecast_tag,
+    legend,
+    meter,
+    page_header,
+    period_picker,
+    range_bar,
+    scale,
+    section,
+    stats,
+    write,
+)
 from i18n import MONTHS_UR
 from loader import alerts, city_status, has, hour_by_month, smoke_daily, table
-from style import chart_theme
+from style import FIRE, HEAT
 from ui import (
     advice,
     badge,
@@ -91,8 +107,9 @@ def has_past(r, past: dict) -> bool:
     return r.model == "combined" and r.display_state == "complete" and r.lead_day in past
 
 
-def forecast_lines(g: pd.DataFrame, past: dict | None = None) -> str:
-    """One card's lines: our forecast first (or why it is withheld), then raw CAMS."""
+def forecast_lines(g: pd.DataFrame, past: dict | None = None, top: float = 300.0) -> str:
+    """One card's lines: our forecast first (or why it is withheld), then raw CAMS. The
+    first line is the big one. `top`: where the range bars of all cards end."""
     past = past or {}
     out = []
     for r in g.sort_values("model", key=lambda m: m != "cams", ascending=False).itertuples():
@@ -102,8 +119,12 @@ def forecast_lines(g: pd.DataFrame, past: dict | None = None) -> str:
         else:  # withheld: the reason, never the number (it stays on the experts' page)
             key = "fc_line_unavailable" if r.display_state == "unavailable" else "fc_line_withheld"
             value = f"<i>{html.escape(t(key))}</i>"
-        out.append(f"<div style='margin:.25rem 0'>{html.escape(name)}: {value}</div>")
+        cls = "aq-fc-other" if out else "aq-fc-main"
+        out.append(f"<div class='{cls}'>{html.escape(name)}: {value}</div>")
         if has_past(r, past):
+            rng = fr.past_range(r.predicted_pm25, past[r.lead_day])
+            if rng:
+                out.append(range_bar(r.predicted_pm25, rng[0], rng[1], top))
             for line in past_lines(r.predicted_pm25, past[r.lead_day]):
                 out.append(f"<div class='aq-muted'>{html.escape(line)}</div>")
     return "".join(out)
@@ -128,25 +149,40 @@ def forecast_section(
         return
     withheld = info is not None and not fr.public(info["display_state"])
     note = None
-    for day, g in rows.groupby("target_date"):
-        lines = forecast_lines(g, past)
+    days = list(rows.groupby("target_date"))
+    # side by side on wide screens, under each other on phones
+    cols = [st.container() for _ in days] if is_phone() else st.columns(max(len(days), 2))
+    top = 1.15 * max(
+        [float(rows["predicted_pm25"].max())]
+        + [
+            (fr.past_range(r.predicted_pm25, past[r.lead_day]) or (0, 0))[1]
+            for r in rows.itertuples()
+            if has_past(r, past)
+        ]
+    )
+    for col, (day, g) in zip(cols, days, strict=False):
+        lines = forecast_lines(g, past, top)
         af = alert_fc.get(pd.Timestamp(day).date())
         if withheld and af is not None:  # the alert still uses it: show what, and label it
             lines += (
-                f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_model'))}: "
+                f"<div class='aq-fc-other'>{html.escape(t('fc_alert_model'))}: "
                 f"<b>{pm_fmt(af['pm25'])}</b> {badge(af['pm25'])}</div>"
             )
         a = alert_est.get(pd.Timestamp(day).date())
         if a is not None and pd.notna(getattr(a, "multiplier", None)):
             m = f"{a.multiplier:.2f}"
             lines += (
-                f"<div style='margin:.25rem 0'>{html.escape(t('fc_alert_est', m=m))}: "
+                f"<div class='aq-fc-other'>{html.escape(t('fc_alert_est', m=m))}: "
                 f"<b>{pm_fmt(a.pm25)}</b> {badge(a.pm25)}</div>"
             )
             days = int(getattr(a, "multiplier_sensor_days", 0) or 0)
             note = t("fc_alert_note_city", m=m, s=days) if days else t("fc_alert_note_other", m=m)
-        st.markdown(
-            f"<div class='aq-card'><h3>{day_label(pd.Timestamp(day))}</h3>{lines}</div>",
+        ours = (g["model"] == "combined").any()
+        look = "aq-card aq-fc" if ours else "aq-card aq-fc aq-fc-cams"
+        tag = forecast_tag() if ours else prov_badge("estimated")
+        col.markdown(
+            f"<div class='{look}'><div class='aq-fc-head'><h3>{day_label(pd.Timestamp(day))}"
+            f"</h3>{tag}</div>{lines}</div>",
             unsafe_allow_html=True,
         )
     said = forecast_note(info)
@@ -188,139 +224,102 @@ def pick_city(cities: pd.DataFrame) -> str:
     return code
 
 
-def provenance_details(row: pd.DataFrame, kind: str, st_row) -> None:
-    """P0-2: what kind of number the headline is, how many sensors, how fresh."""
-    lines = []
+def provenance_warnings(row: pd.DataFrame, kind: str) -> None:
+    """P0-2: said loudly when the headline is not a plain sensor measurement."""
+    if not len(row) or "hours_ground" not in row.columns:
+        return
+    r = row.iloc[0]
+    ground = int(r["hours_ground"])
+    if r.get("sensor_check") == "sensors_disagree":  # P0-2b
+        st.warning(
+            t("city_disagree_warn", h=int(r.get("hours_sensors_disagree", 0) or 0), n=ground),
+            icon=":material/warning:",
+        )
+    if kind == "estimated":
+        st.warning(t("city_estimate_warn"), icon=":material/warning:")
+    elif kind == "mixed":
+        st.warning(t("city_mixed_warn", h=ground, n=day_hours(r)), icon=":material/contrast:")
+
+
+def day_hours(r) -> int:
+    return int(round(float(r.get("completeness", 0) or 0) * 24)) or int(
+        r.get("hours_with_pm25", 0) or 0
+    )
+
+
+def about_number(row: pd.DataFrame, kind: str, src, st_row) -> str:
+    """P0-2: where the headline comes from, how many sensors stand behind it, how fresh."""
+    rows, notes = [(t("source"), source_label(src))], []
     if len(row) and "hours_ground" in row.columns:
         r = row.iloc[0]
-        hours = int(round(float(r.get("completeness", 0) or 0) * 24)) or int(
-            r.get("hours_with_pm25", 0) or 0
-        )
-        ground = int(r["hours_ground"])
-        if r.get("sensor_check") == "sensors_disagree":  # P0-2b
-            st.warning(
-                t("city_disagree_warn", h=int(r.get("hours_sensors_disagree", 0) or 0), n=ground),
-                icon="⚠️",
-            )
-        if kind == "estimated":
-            st.warning(t("city_estimate_warn"), icon="⚠️")
-        elif kind == "mixed":
-            st.warning(t("city_mixed_warn", h=ground, n=hours), icon="◐")
-        else:
-            lines.append(t("city_hours", h=ground, n=hours))
+        rows.append((t("cov_measured"), t("n_of_m", n=int(r["hours_ground"]), m=day_hours(r))))
         limited = int(r.get("hours_sensors_limited", 0) or 0)
         if limited and kind != "estimated":
-            lines.append(t("city_limited", h=limited))
+            notes.append(t("city_limited", h=limited))
     if st_row is not None:
-        lines.append(
-            t(
-                "city_sensors_now",
-                k=int(st_row["sensors_reporting_24h"]),
-                a=int(st_row["sensors_active_7d"]),
-            )
-        )
+        reporting, active = (int(st_row[c]) for c in ("sensors_reporting_24h", "sensors_active_7d"))
+        rows.append((t("sensors_reporting"), t("n_of_m", n=reporting, m=max(active, reporting))))
         last = st_row["last_sensor_reading_utc"]
-        if pd.isna(last):
-            lines.append(t("city_no_reading"))
-        else:
-            lines.append(t("city_last_reading", time=pkt(last), fresh=fresh_label(last)))
+        newest = t("ct_none_week") if pd.isna(last) else f"{ltr(pkt(last))} · {fresh_label(last)}"
+        rows.append((t("ct_newest"), newest))
+    elif len(row) and pd.notna(row["sensors_reporting"].iloc[0]):  # data from before P0-2
+        rows.append((t("sensors_reporting"), str(int(row["sensors_reporting"].iloc[0]))))
     if kind == "calibrated":
-        lines.append(t("calibrated_note"))
-    if lines:
-        st.caption("  \n".join(lines))
+        notes.append(t("calibrated_note"))
+    said = f"<p class='aq-muted'>{html.escape(' '.join(notes))}</p>" if notes else ""
+    return f"<div class='aq-card'><h3>{html.escape(t('ct_about'))}</h3>{facts(rows)}{said}</div>"
 
 
-def render() -> None:
-    cities = table("cities")
-    daily = table("city_daily")
-    names = city_names(cities)
-    c1, _ = st.columns([1, 3])
-    with c1:
-        code = pick_city(cities)
-    latest = latest_day(daily)
-    mine = daily[daily["city_code"] == code]
-    row = mine[mine["local_date"] == latest]
-    pm = float(row["pm25_best_mean"].iloc[0]) if len(row) else None
-    cams = row["pm25_mean"].iloc[0] if len(row) else None
-    src = row["pm25_best_source"].iloc[0] if len(row) else None
-    kind = row["pm25_provenance"].iloc[0] if len(row) else "unavailable"
-    check = row["sensor_check"].iloc[0] if len(row) else None
+def reading_card(pm, kind: str, check, latest) -> str:
+    """The headline: the number, its level, what kind of number it is and what to do."""
     chip = (
-        f" <span class='aq-prov aq-prov-mixed'>{html.escape(t('prov_disagree_chip'))}</span>"
+        f"<span class='aq-prov aq-prov-mixed'>{html.escape(t('prov_disagree_chip'))}</span>"
         if check == "sensors_disagree"
         else ""
     )
-    status = city_status()
-    st_row = status.loc[code] if status is not None and code in status.index else None
-    week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
-
-    # side by side on wide screens; stacked on phones, where narrow columns break the words
-    left, right = (st.container(), st.container()) if is_phone() else st.columns([3, 2])
-    with left:
-        st.markdown(
-            f"""<div class='aq-card'>
-<h3>{html.escape(t("today_in", city=names[code], day=day_label(latest)))}</h3>
-<div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³ PM2.5</span></div>
-<div style='margin:.5rem 0'>{badge(pm, big=True)} {prov_badge(kind)}{chip}</div>
-<div class='aq-muted'><b>{t("advice")}:</b> {html.escape(advice(pm))}</div>
-<div class='aq-muted' style='margin-top:.3rem'><b>{t("source")}:</b>
-{html.escape(source_label(src))}</div>
-</div>""",
-            unsafe_allow_html=True,
-        )
-    with right:
-        m1, m2 = st.columns(2)
-        m1.metric(t("avg_7d"), pm_fmt(week["pm25_best_mean"].mean()))
-        m2.metric(t("x_who"), "–" if pm is None else ltr(f"{pm / 15:.0f}×"), help=t("who_help"))
-        m3, m4 = st.columns(2)
-        m3.metric(t("cams_model"), pm_fmt(cams))
-        if st_row is not None:
-            reporting = st_row["sensors_reporting_24h"]
-        else:  # data published before P0-2
-            reporting = row["sensors_reporting"].iloc[0] if len(row) else None
-        m4.metric(t("sensors_reporting"), "–" if pd.isna(reporting) else f"{int(reporting)}")
-    provenance_details(row, kind, st_row)
-
-    st.subheader(t("trend"))
-    days = st.select_slider(
-        t("period"),
-        options=[30, 90, 180, 365, 730],
-        value=180,
-        format_func=lambda d: t("days_n", n=d),
+    return (
+        f"<div class='aq-card'><div class='aq-muted'>"
+        f"{html.escape(t('ct_average', day=day_label(latest)))}</div>"
+        f"<div class='aq-big'>{pm_fmt(pm)} <span class='aq-unit'>µg/m³</span></div>"
+        f"<div class='aq-tags'>{badge(pm, big=True)}{prov_badge(kind)}{chip}</div>{scale(pm)}"
+        f"<div class='aq-do'><b>{html.escape(t('advice'))}:</b> {html.escape(advice(pm))}</div>"
+        "</div>"
     )
-    d = mine[mine["local_date"] > latest - pd.Timedelta(days=days)]
-    start = latest - pd.Timedelta(days=days - 1)
-    st.altair_chart(pm_trend(d, start, latest), use_container_width=True)
-    st.caption(t("trend_caption"))
 
-    fc_col, smoke_col = (st.container(), st.container()) if is_phone() else st.columns(2)
-    with fc_col:
-        st.subheader(t("next_days"))
-        fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
-        # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
-        # value too, named for what it is, so the page and the alert never disagree silently
-        skill, ranges = (
-            table(n) if has(n) else None for n in ("forecast_city_skill", "forecast_ranges")
-        )
-        past = fr.past_results(skill, ranges, code)
-        forecast_section(fc, code, latest, *alert_rows(notify.outlook(alerts()), code), past)
-    with smoke_col:
-        st.subheader(t("smoke_today"))
-        attr = smoke_daily()
-        a = attr[(attr["city_code"] == code) & (attr["local_date"] == latest)]
-        if a.empty:
-            st.info(t("no_data"))
-        else:
-            r = a.iloc[0]
-            s1, s2 = st.columns(2)
-            s1.metric(t("attr_score"), ltr(f"{r['smoke_risk_score']:.0f} / 100"))
-            s2.metric(t("band"), band(str(r["smoke_risk_band"])))
-            st.metric(t("upwind_fires"), f"{int(r['upwind_fires_48h'])}")
-            wind = r["wind_from_deg_48h"]
-            # a sentence, not a metric box: direction names are too long for a small box
-            st.markdown(f"**{t('wind_from')}:** {compass(wind)}")
 
-    st.subheader(t("heatmap_title"))
+def smoke_section(code: str, latest) -> None:
+    section(t("smoke_today"), t("ct_smoke_sub"))
+    attr = smoke_daily()
+    a = attr[(attr["city_code"] == code) & (attr["local_date"] == latest)]
+    if a.empty:
+        st.info(t("no_data"))
+        return
+    r = a.iloc[0]
+    score = float(r["smoke_risk_score"])
+    rows = [
+        (t("attr_score"), ltr(f"{score:.0f} / 100")),
+        (t("upwind_fires"), f"{int(r['upwind_fires_48h'])}"),
+        (t("wind_from"), compass(r["wind_from_deg_48h"])),
+    ]
+    write(
+        f"<div class='aq-card'><h3>{html.escape(t('band'))}: "
+        f"{html.escape(band(str(r['smoke_risk_band'])))}</h3>{meter(score, FIRE)}"
+        f"{facts(rows)}</div>"
+    )
+
+
+def alerts_section(mine: pd.DataFrame) -> None:
+    """What the smog alerts use for this city, and where to get them."""
+    section(t("ct_alerts"), t("ct_alerts_sub"))
+    if mine.empty:
+        st.info(t("ct_alerts_none"))
+    else:
+        write(notify.city_outlook(mine))
+    st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon=":material/notifications:")
+
+
+def hours_chart(code: str) -> alt.Chart:
+    """Average PM2.5 by hour of the day (across) and month (down)."""
     hm = hour_by_month()
     hm = hm[hm["city_code"] == code].copy()
     months = sorted(hm["month"].unique())
@@ -330,9 +329,9 @@ def render() -> None:
     }
     hm["label"] = hm["month"].map(lambda m: label[pd.Timestamp(m)])
     order = [label[pd.Timestamp(m)] for m in months]
-    heat = (
+    return (
         alt.Chart(hm)
-        .mark_rect(stroke="#ffffff", strokeWidth=1.5, cornerRadius=2)
+        .mark_rect(stroke="#ffffff", strokeWidth=1.5)
         .encode(
             x=alt.X(
                 "local_hour:O",
@@ -347,9 +346,8 @@ def render() -> None:
             color=alt.Color(
                 "pm25:Q",
                 title=t("pm25_axis"),
-                # sequential: one hue, light to dark
-                scale=alt.Scale(range=["#fdeee6", "#f47230", "#7e0023"]),
-                legend=alt.Legend(orient="right"),
+                scale=alt.Scale(range=HEAT),  # sequential: one hue, light to dark
+                legend=alt.Legend(orient="top", gradientLength=180, gradientThickness=10),
             ),
             tooltip=[
                 alt.Tooltip("label:O", title=t("month")),
@@ -359,5 +357,66 @@ def render() -> None:
         )
         .properties(height=max(240, 26 * len(order)))
     )
-    st.altair_chart(chart_theme(heat), use_container_width=True)
-    st.caption(t("heatmap_caption"))
+
+
+def render() -> None:
+    cities = table("cities")
+    daily = table("city_daily")
+    names = city_names(cities)
+    head, pick = st.columns([3, 1], vertical_alignment="bottom")
+    with pick:
+        code = pick_city(cities)
+    with head:
+        page_header(names[code], t("ct_intro"))
+    latest = latest_day(daily)
+    mine = daily[daily["city_code"] == code]
+    row = mine[mine["local_date"] == latest]
+    pm = float(row["pm25_best_mean"].iloc[0]) if len(row) else None
+    cams = row["pm25_mean"].iloc[0] if len(row) else None
+    src = row["pm25_best_source"].iloc[0] if len(row) else None
+    kind = row["pm25_provenance"].iloc[0] if len(row) else "unavailable"
+    check = row["sensor_check"].iloc[0] if len(row) else None
+    status = city_status()
+    st_row = status.loc[code] if status is not None and code in status.index else None
+    week = mine[mine["local_date"] > latest - pd.Timedelta(days=7)]
+
+    # side by side on wide screens; stacked on phones, where narrow columns break the words
+    left, right = (st.container(), st.container()) if is_phone() else st.columns([3, 2])
+    with left:
+        write(reading_card(pm, kind, check, latest))
+    with right:
+        write(about_number(row, kind, src, st_row))
+    provenance_warnings(row, kind)
+    stats(
+        [
+            (t("avg_7d"), ltr(f"{pm_fmt(week['pm25_best_mean'].mean())} µg/m³"), None),
+            (t("x_who"), "–" if pm is None else ltr(f"{pm / 15:.0f}×"), t("who_help")),
+            (t("ct_cams"), ltr(f"{pm_fmt(cams)} µg/m³"), t("ct_cams_note")),
+        ]
+    )
+
+    section(t("next_days"))
+    fc = table("forecasts_latest") if has("forecasts_latest") else pd.DataFrame()
+    outlook = notify.outlook(alerts())
+    # P0-2b: where the smog alerts use corrected CAMS (no forecast of our own), show that
+    # value too, named for what it is, so the page and the alert never disagree silently
+    skill, ranges = (
+        table(n) if has(n) else None for n in ("forecast_city_skill", "forecast_ranges")
+    )
+    past = fr.past_results(skill, ranges, code)
+    forecast_section(fc, code, latest, *alert_rows(outlook, code), past)
+
+    alert_col, smoke_col = (st.container(), st.container()) if is_phone() else st.columns(2)
+    with alert_col:
+        alerts_section(outlook[outlook["city_code"] == code])
+    with smoke_col:
+        smoke_section(code, latest)
+
+    section(t("trend"), t("trend_caption"))
+    days = period_picker("trend_days", [30, 90, 180, 365, 730], 180)
+    d = mine[mine["local_date"] > latest - pd.Timedelta(days=days)]
+    chart(pm_trend(d, latest - pd.Timedelta(days=days - 1), latest))
+    legend(kinds=False)
+
+    section(t("heatmap_title"), t("heatmap_caption"))
+    chart(hours_chart(code))

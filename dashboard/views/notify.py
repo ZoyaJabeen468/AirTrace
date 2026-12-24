@@ -10,8 +10,9 @@ from datetime import UTC, datetime, timedelta
 import forecast_rules as fr
 import pandas as pd
 import streamlit as st
+from components import html_table, page_header, section, write
 from loader import alerts, base_url, table
-from ui import badge, city_names, day_label, ltr, t, ur
+from ui import badge, city_names, day_label, ltr, prov_badge, t, ur
 
 NTFY = "https://ntfy.sh"
 PREFIX = "airtrace-pk"  # must match airtrace.publish.daily_alerts.topic()
@@ -36,17 +37,16 @@ def find_alert(feed: dict | None, code: str) -> list[dict]:
 
 def verify(feed: dict | None) -> None:
     """Check whether a message really came from AirTrace (ntfy topics are open to anyone)."""
-    st.markdown(f"### {t('verify_title')}")
-    st.caption(t("verify_intro"))
+    section(t("verify_title"), t("verify_intro"))
     asked = st.query_params.get("verify", "")
     code = st.text_input(t("verify_input"), value=asked, max_chars=20, key="verify_code")
     if not code.strip():
         return
     found = find_alert(feed, code)
     if not found:
-        st.error(t("verify_none"), icon="⚠️")
+        st.error(t("verify_none"), icon=":material/warning:")
         return
-    st.success(t("verify_ok"), icon="✅")
+    st.success(t("verify_ok"), icon=":material/verified:")
     for a in found:
         issued = pd.Timestamp(a["issued_at_utc"]).tz_convert("Asia/Karachi")
         st.markdown(f"**{html.escape(a['title'])}** · {issued:%d %b %Y %H:%M} PKT")
@@ -126,44 +126,62 @@ def when(day) -> str:
     return day_label(pd.Timestamp(day))
 
 
-def render() -> None:
-    cities = table("cities")
-    names = city_names(cities)
-    feed = alerts()
+def basis(row) -> str:
+    """What stands behind an outlook value: our forecast (with a short warning if its input
+    data was old or incomplete) or a corrected computer estimate."""
+    if row.source == "corrected_cams":
+        return prov_badge("estimated")
+    chip = f"<span class='aq-prov aq-prov-forecast'>{html.escape(t('al_our'))}</span>"
+    state = getattr(row, "input_state", None)
+    if state in WARN_STATES:
+        chip += f"<div class='aq-muted'>⚠ {html.escape(t('fc_state_' + state))}</div>"
+    return chip
 
-    st.subheader(t("notify_title"))
-    checking = bool(st.query_params.get("verify"))
-    if checking:  # arrived from a notification's "check it" link: answer that first
-        verify(feed)
-    st.markdown(t("notify_intro"))
 
-    o = outlook(feed)
-    if len(o):
-        st.markdown(f"**{t('notify_outlook')}**")
-        rows = []
-        for code, g in o.sort_values("pm25", ascending=False).groupby("city_code", sort=False):
-            cells = " ".join(
-                f"<span style='margin-right:.8rem'>{html.escape(when(r.day))}: "
-                f"{badge(r.pm25)} {ltr(f'{r.pm25:.0f}')}"
-                + (" *" if r.source == "corrected_cams" else "")
-                + "</span>"
-                for r in g.sort_values("day").itertuples()
+def value_cell(row) -> str:
+    return f"<span class='num'>{ltr(f'{row.pm25:.0f}')}</span> {badge(row.pm25)}"
+
+
+def city_outlook(mine: pd.DataFrame) -> str:
+    """One city's alert outlook as a small table (city page)."""
+    rows = [
+        [html.escape(when(r.day)), value_cell(r), basis(r)]
+        for r in mine.sort_values("day").itertuples()
+    ]
+    return html_table([t("day"), "PM2.5", t("al_basis")], rows)
+
+
+def outlook_table(o: pd.DataFrame, names: dict) -> str:
+    """Every city, worst first: one row per city, one column per day."""
+    days = sorted(o["day"].unique())
+    rows = []
+    for code, g in o.sort_values("pm25", ascending=False).groupby("city_code", sort=False):
+        by_day = {r.day: r for r in g.itertuples()}
+        cells = [value_cell(by_day[d]) if d in by_day else "–" for d in days]
+        city = f"<b>{html.escape(names.get(code, code))}</b>"
+        rows.append([city, *cells, basis(by_day[min(by_day)])])
+    return html_table([t("city"), *map(when, days), t("al_basis")], rows, "aq-outlook")
+
+
+def outlook_notes(o: pd.DataFrame, names: dict) -> str:
+    """P0.3: the full sentence for every city whose forecast had something to say."""
+    lines = []
+    for code, g in o.sort_values("pm25", ascending=False).groupby("city_code", sort=False):
+        ours = g[g["source"] == "forecast"]
+        said = alert_note(ours.iloc[0]) if len(ours) else None
+        if said:
+            lines.append(
+                f"<li><b>{html.escape(names.get(code, code))}:</b> {html.escape(said)}</li>"
             )
-            ours = g[g["source"] == "forecast"]
-            said = alert_note(ours.iloc[0]) if len(ours) else None
-            note = f"<div class='aq-muted'>{html.escape(said)}</div>" if said else ""
-            rows.append(
-                f"<div style='margin:.35rem 0'><b>{html.escape(names.get(code, code))}</b>"
-                f"<br>{cells}{note}</div>"
-            )
-        st.markdown("".join(rows), unsafe_allow_html=True)
-        st.caption(t("notify_star"))
+    return f"<ul class='aq-list'>{''.join(lines)}</ul>" if lines else ""
 
-    st.markdown(f"### {t('notify_how')}")
+
+def how_to(cities: pd.DataFrame, names: dict) -> None:
+    section(t("notify_how"))
     codes = list(cities["city_code"])
     default = st.session_state.get("city", "LHE")
     code = st.selectbox(
-        t("choose_city"),
+        t("al_step_city"),
         codes,
         index=codes.index(default) if default in codes else 0,
         format_func=names.get,
@@ -173,11 +191,44 @@ def render() -> None:
     city_topic = f"{PREFIX}-{slug(en_name)}"
     st.markdown(t("notify_steps", topic=city_topic, all=PREFIX))
     c1, c2 = st.columns(2)
-    c1.link_button(t("notify_open_city", city=names[code]), f"{NTFY}/{city_topic}")
-    c2.link_button(t("notify_open_all"), f"{NTFY}/{PREFIX}")
+    c1.link_button(
+        t("notify_open_city", city=names[code]),
+        f"{NTFY}/{city_topic}",
+        type="primary",
+        width="stretch",
+    )
+    c2.link_button(t("notify_open_all"), f"{NTFY}/{PREFIX}", width="stretch")
     url = base_url()
     if url:
-        st.markdown(t("notify_rss", url=f"{url}/alerts.xml"))
-    if not checking:
+        st.caption(t("notify_rss", url=f"{url}/alerts.xml"))
+
+
+def render() -> None:
+    cities = table("cities")
+    names = city_names(cities)
+    feed = alerts()
+
+    page_header(t("notify_title"), t("notify_intro"))
+    checking = bool(st.query_params.get("verify"))
+    if checking:  # arrived from a notification's "check it" link: answer that first
         verify(feed)
-    st.caption(t("notify_note"))
+        how_to(cities, names)
+    else:
+        left, right = st.columns([3, 2], gap="large")
+        with left:
+            how_to(cities, names)
+        with right:
+            verify(feed)
+            st.caption(t("notify_note"))
+
+    o = outlook(feed)
+    if len(o):
+        section(t("notify_outlook"), t("al_outlook_sub"))
+        write(outlook_table(o, names))
+        st.caption(t("notify_star"))
+        notes = outlook_notes(o, names)
+        if notes:
+            with st.expander(t("al_about")):
+                write(notes)
+    if checking:
+        st.caption(t("notify_note"))

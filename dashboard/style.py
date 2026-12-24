@@ -5,23 +5,40 @@ from __future__ import annotations
 import altair as alt
 import pandas as pd
 
-# US EPA PM2.5 categories (Feb 2024 breakpoints) with the official AQI colours.
+# Design tokens: every colour of the interface comes from here (theme.py turns them into CSS
+# variables, .streamlit/config.toml repeats the ones Streamlit's own widgets need).
+TOKENS = {
+    "navy": "#0e2238",  # structure: header, national panel
+    "navy-2": "#1b3552",
+    "ink": "#14263b",  # text
+    "ink-2": "#52637a",  # secondary text
+    "line": "#d9e0e7",
+    "surface": "#ffffff",
+    "ground": "#f4f6f8",  # page background
+    "sunk": "#eef2f5",
+    "teal": "#0b7f77",  # interaction, and forecasts (predictions) only
+    "teal-tint": "#e7f3f1",
+    "emerald": "#2fb5a2",
+}
+
+# US EPA PM2.5 categories (Feb 2024 breakpoints). The colours keep the official AQI order and
+# hues (green, yellow, orange, red, purple, maroon) in shades that stay readable on white.
 # Colour is never alone: every place it appears also shows the category name.
 # (English, Urdu, lower bound, upper bound, colour, text colour on that colour)
 CATEGORIES = [
-    ("Good", "اچھی", 0.0, 9.0, "#00e400", "#191919"),
-    ("Moderate", "معتدل", 9.1, 35.4, "#ffff00", "#191919"),
+    ("Good", "اچھی", 0.0, 9.0, "#24834f", "#ffffff"),
+    ("Moderate", "معتدل", 9.1, 35.4, "#e8bd13", "#14263b"),
     (
         "Unhealthy for sensitive groups",
         "حساس افراد کے لیے غیر صحت بخش",
         35.5,
         55.4,
-        "#ff7e00",
-        "#191919",
+        "#ea7f1f",
+        "#14263b",
     ),
-    ("Unhealthy", "غیر صحت بخش", 55.5, 125.4, "#ff0000", "#ffffff"),
-    ("Very unhealthy", "انتہائی غیر صحت بخش", 125.5, 225.4, "#8f3f97", "#ffffff"),
-    ("Hazardous", "خطرناک", 225.5, 1000.0, "#7e0023", "#ffffff"),
+    ("Unhealthy", "غیر صحت بخش", 55.5, 125.4, "#cf3a2c", "#ffffff"),
+    ("Very unhealthy", "انتہائی غیر صحت بخش", 125.5, 225.4, "#83409f", "#ffffff"),
+    ("Hazardous", "خطرناک", 225.5, 1000.0, "#5c0d26", "#ffffff"),
 ]
 CAT_COLORS = [c[4] for c in CATEGORIES]
 
@@ -56,8 +73,9 @@ ADVICE = {
     ),
 }
 
-# Model colours: the reference categorical palette in fixed order (slots 1-3).
-MODEL_COLORS = {"combined": "#191919", "lightgbm": "#257de0", "lstm": "#f47230", "cams": "#00b894"}
+# Model colours: apart from each other for colour-blind readers too (all pairs, OKLab >= 10).
+MODEL_COLORS = {"combined": "#0b7f77", "lightgbm": "#2b5fc0", "lstm": "#c9742a", "cams": "#8593a6"}
+PERSISTENCE = "#c3ccd6"  # the simple guess every model is compared with
 MODEL_NAMES = {
     "combined": ("Our forecast (average of A and B)", "ہماری پیش گوئی (الف اور ب کی اوسط)"),
     "lightgbm": ("Our forecast A (LightGBM)", "ہماری پیش گوئی الف (LightGBM)"),
@@ -65,11 +83,15 @@ MODEL_NAMES = {
     "cams": ("Computer estimate (CAMS)", "کمپیوٹر اندازہ (CAMS)"),
     "persistence": ("Simple guess: same as today", "سادہ اندازہ: آج جیسا"),
 }
-# Compare page: up to 4 cities, slots 1-4 of the same palette (fixed per city, see compare)
-SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600"]
-INK = "#191919"
-INK_2 = "#666666"
-GRID = "#e6e8eb"
+# Compare page: up to 4 cities, fixed per city (see compare)
+SERIES = ["#2b5fc0", "#c9742a", "#0fa294", "#8a3f73"]
+INK = TOKENS["ink"]
+INK_2 = TOKENS["ink-2"]
+GRID = "#e4e9ee"
+FIRE = "#d9622b"  # satellite fires and smoke risk
+# one hue, light to dark (hour-of-day chart)
+HEAT = ["#eaf1f4", "#8fb3c4", "#35617f", "#0e2238"]
+FONT = "IBM Plex Sans, Segoe UI, sans-serif"
 
 
 def level(pm: float | None) -> int | None:
@@ -88,7 +110,8 @@ def color_rgb(pm: float | None) -> list[int]:
 
 
 def category_bands(y_max: float, names: list[str], title: str) -> alt.Chart:
-    """Faint background bands for the EPA categories behind a PM2.5 chart."""
+    """Faint background bands for the EPA categories behind a PM2.5 chart (their names and
+    limits are in components.legend, shown under the chart)."""
     bands = pd.DataFrame(
         [
             {"name": names[i], "lo": c[2], "hi": min(c[3], y_max)}
@@ -98,14 +121,14 @@ def category_bands(y_max: float, names: list[str], title: str) -> alt.Chart:
     )
     return (
         alt.Chart(bands)
-        .mark_rect(opacity=0.12)
+        .mark_rect(opacity=0.13)
         .encode(
             y=alt.Y("lo:Q"),
             y2="hi:Q",
             color=alt.Color(
                 "name:N",
                 scale=alt.Scale(domain=names, range=CAT_COLORS),
-                legend=alt.Legend(title=title, orient="bottom"),
+                legend=None,
             ),
             tooltip=[alt.Tooltip("name:N", title=title)],
         )
@@ -115,7 +138,8 @@ def category_bands(y_max: float, names: list[str], title: str) -> alt.Chart:
 def chart_theme(chart: alt.Chart) -> alt.Chart:
     """Recessive axes and grid, text in the text inks."""
     return (
-        chart.configure_axis(
+        chart.configure(font=FONT, background="transparent")
+        .configure_axis(
             gridColor=GRID,
             domainColor=GRID,
             tickColor=GRID,
@@ -124,7 +148,19 @@ def chart_theme(chart: alt.Chart) -> alt.Chart:
             labelFontSize=12,
             titleFontSize=12,
             titleFontWeight="normal",
+            labelPadding=6,
         )
-        .configure_legend(labelColor=INK, titleColor=INK_2, labelFontSize=12, titleFontSize=12)
+        .configure_axisTemporal(grid=False)
+        .configure_legend(
+            columnPadding=18,
+            rowPadding=4,
+            labelColor=INK,
+            titleColor=INK_2,
+            labelFontSize=12,
+            titleFontSize=12,
+            titleFontWeight="normal",
+            labelLimit=260,
+        )
+        .configure_header(labelColor=INK, labelFontSize=13, labelFontWeight="bold")
         .configure_view(strokeWidth=0)
     )

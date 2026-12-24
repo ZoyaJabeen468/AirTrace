@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 36" width="168" height="36" role="img" aria-label="AirTrace">
+  <g fill="none" stroke-linecap="round" stroke-width="3">
+    <path d="M3 11h17a5 5 0 1 0-5-5" stroke="#5fd3bc"/>
+    <path d="M3 19h26" stroke="#ffffff"/>
+    <path d="M3 27h13a4.5 4.5 0 1 1-4.500 4.500" stroke="#2fb5a2"/>
+  </g>
+  <text x="41" y="25.500" font-family="'IBM Plex Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#ffffff">AirTrace</text>
+</svg>

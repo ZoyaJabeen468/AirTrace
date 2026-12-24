@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import html
+
 import altair as alt
 import pandas as pd
 import pydeck as pdk
 import streamlit as st
+from components import chart, page_header, section, stats, time_axis, write
 from loader import has, smoke_daily, table
-from style import chart_theme
-from ui import band, city_names, compass, is_phone, latest_day, ltr, t
+from style import FIRE, INK
+from ui import band, city_names, compass, is_phone, latest_day, ltr, pkt, t
 
 
 def render() -> None:
@@ -18,24 +21,37 @@ def render() -> None:
     fires = table("fires_recent")
     attr = smoke_daily()
 
-    st.subheader(t("fires_title"))
-    f1, f2, f3 = st.columns(3)
-    f1.metric(t("detections"), f"{len(fires):,}")
-    f2.metric(t("high_conf"), f"{(fires['confidence'] == 'high').sum():,}")
-    f3.metric(t("fire_power"), ltr(f"{fires['frp_mw'].sum() / 1000:,.0f} GW"))
-    pts = cities.assign(name=cities["city_code"].map(names))
+    page_header(t("page_fires"), t("fr_intro"))
+    stats(
+        [
+            (t("detections"), f"{len(fires):,}", t("fr_period")),
+            (t("high_conf"), f"{(fires['confidence'] == 'high').sum():,}", t("fr_high_note")),
+            (t("fire_power"), ltr(f"{fires['frp_mw'].sum() / 1000:,.0f} GW"), None),
+        ]
+    )
+    section(t("fires_title"), t("fires_caption"))
+    phone = is_phone()
+    dots = fires[["lat", "lon"]].copy()
+    dots["tip"] = [
+        f"<b>{html.escape(t('fr_fire'))}</b><br/>{pkt(ts)}<br/>{mw:.0f} MW · "
+        f"{html.escape(t('fr_conf_' + c) if c in ('low', 'nominal', 'high') else str(c))}"
+        for ts, mw, c in zip(fires["acq_ts_utc"], fires["frp_mw"], fires["confidence"], strict=True)
+    ]
+    pts = cities[["lat", "lon"]].assign(
+        name=cities["city_code"].map(names), tip="<b>" + cities["city_code"].map(names) + "</b>"
+    )
     st.pydeck_chart(
         pdk.Deck(
             map_style=None,
             initial_view_state=pdk.ViewState(
-                latitude=30.5, longitude=71.0, zoom=3.9 if is_phone() else 4.6
+                latitude=29.6, longitude=70.5, zoom=3.9 if phone else 4.75
             ),
             layers=[
                 pdk.Layer(
                     "ScatterplotLayer",
-                    fires,
+                    dots,
                     get_position=["lon", "lat"],
-                    get_fill_color=[244, 114, 48, 160],
+                    get_fill_color=[*(int(FIRE[i : i + 2], 16) for i in (1, 3, 5)), 150],
                     get_radius=2500,
                     radius_min_pixels=1.5,
                     pickable=True,
@@ -44,20 +60,37 @@ def render() -> None:
                     "ScatterplotLayer",
                     pts,
                     get_position=["lon", "lat"],
-                    get_fill_color=[25, 25, 25, 230],
-                    get_radius=7000,
-                    radius_min_pixels=4,
+                    get_fill_color=[*(int(INK[i : i + 2], 16) for i in (1, 3, 5)), 255],
+                    get_line_color=[255, 255, 255],
+                    stroked=True,
+                    get_radius=5,
+                    radius_units="'pixels'",
+                    get_line_width=1.5,
+                    line_width_units="'pixels'",
                     pickable=True,
                 ),
             ],
-            tooltip={"html": "{name}{acq_ts_utc}<br/>{frp_mw} MW {confidence}"},
+            tooltip={
+                "html": "{tip}",
+                "style": {
+                    "backgroundColor": "#0e2238",
+                    "color": "#ffffff",
+                    "borderRadius": "4px",
+                    "padding": "8px 12px",
+                    "fontSize": "13px",
+                },
+            },
         ),
-        height=360 if is_phone() else 440,
+        height=380 if phone else 520,
+        alt=t("fires_title"),
     )
-    st.caption(t("fires_caption"))
+    write(
+        f"<div class='aq-legend'><span><i class='aq-dot' style='background:{FIRE}'></i>"
+        f"{html.escape(t('fr_fire'))}</span><span><i class='aq-dot' style='background:{INK}'></i>"
+        f"{html.escape(t('city'))}</span></div>"
+    )
 
-    st.subheader(t("attr_title"))
-    st.caption(t("attr_caption"))
+    section(t("attr_title"), t("attr_caption"))
     today = attr[attr["local_date"] == latest].copy()
     today["name"] = today["city_code"].map(names)
     today["smoke_risk_band"] = today["smoke_risk_band"].map(band)
@@ -75,6 +108,7 @@ def render() -> None:
             ]
         ].assign(wind_from_deg_48h=lambda x: x["wind_from_deg_48h"].map(compass)),
         hide_index=True,
+        height="content",
         column_config={
             "name": t("city"),
             "smoke_risk_score": st.column_config.ProgressColumn(
@@ -87,6 +121,7 @@ def render() -> None:
             "pm25_best_mean": st.column_config.NumberColumn(t("pm25"), format="%.0f"),
         },
     )
+    section(t("fr_history"), t("fr_history_sub"))
     codes = list(cities["city_code"])
     default = st.session_state.get("city", "LHE")
     code = st.selectbox(
@@ -99,9 +134,9 @@ def render() -> None:
     h = attr[(attr["city_code"] == code) & (attr["local_date"] > latest - pd.Timedelta(days=120))]
     bars = (
         alt.Chart(h)
-        .mark_bar(color="#f47230", cornerRadiusTopLeft=2, cornerRadiusTopRight=2)
+        .mark_bar(color=FIRE, cornerRadiusTopLeft=2, cornerRadiusTopRight=2)
         .encode(
-            x=alt.X("local_date:T", title=None),
+            x=alt.X("local_date:T", title=None, axis=time_axis(120)),
             y=alt.Y("smoke_risk_score:Q", title=t("attr_score"), scale=alt.Scale(domain=[0, 100])),
             tooltip=[
                 alt.Tooltip("local_date:T", title=t("day")),
@@ -110,9 +145,9 @@ def render() -> None:
                 alt.Tooltip("pm25_best_mean:Q", format=".0f", title=t("pm25")),
             ],
         )
-        .properties(height=220)
+        .properties(height=240)
     )
-    st.altair_chart(chart_theme(bars), use_container_width=True)
+    chart(bars)
 
     if has("smoke_vs_pm25"):
         rel = table("smoke_vs_pm25")

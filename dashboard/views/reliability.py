@@ -5,8 +5,9 @@ from __future__ import annotations
 import altair as alt
 import pandas as pd
 import streamlit as st
+from components import chart, expert_header, section, stats
 from loader import city_status, table
-from style import chart_theme
+from style import INK_2
 from ui import city_names, fresh_label, ltr, month_label, pkt, t
 
 
@@ -15,8 +16,7 @@ def coverage_table(names: dict[str, str]) -> None:
     status = city_status()
     if status is None:
         return
-    st.subheader(t("cov_title"))
-    st.caption(t("cov_caption"))
+    section(t("cov_title"), t("cov_caption"))
     now = pd.Timestamp.now(tz="UTC")
     rows = pd.DataFrame(
         {
@@ -38,6 +38,7 @@ def coverage_table(names: dict[str, str]) -> None:
     st.dataframe(
         rows,
         hide_index=True,
+        height="content",
         column_config={
             "city": t("city"),
             "kind": t("data_col"),
@@ -53,7 +54,7 @@ def coverage_table(names: dict[str, str]) -> None:
 
 
 def render() -> None:
-    st.info(t("expert_note"), icon="ℹ️")
+    expert_header(t("page_reliability"), t("rel_intro"))
     cities = table("cities")
     names = city_names(cities)
     coverage_table(names)
@@ -62,14 +63,11 @@ def render() -> None:
     last_month = scored["month"].max()
     lm = scored[scored["month"] == last_month]
 
-    st.subheader(t("rel_title", month=month_label(last_month)))
-    st.caption(t("rel_caption"))
-    cols = st.columns(3)
-    for col, (stype, key) in zip(
-        cols,
-        [("reference", "reference"), ("low_cost", "low_cost"), ("model", "cams_model")],
-        strict=True,
-    ):
+    section(t("rel_title", month=month_label(last_month)), t("rel_caption"))
+    tiles = []
+    for stype, key in (
+        ("reference", "reference"), ("low_cost", "low_cost"), ("model", "cams_model")
+    ):  # fmt: skip
         label = t(key)
         part = lm[lm["source_type"] == stype]
         if part.empty:  # e.g. the reference monitors stopped reporting: show their last month
@@ -77,11 +75,9 @@ def render() -> None:
             if not older.empty:
                 part = older[older["month"] == older["month"].max()]
                 label = t("last_data", label=label, month=month_label(part["month"].iloc[0]))
-        col.metric(
-            label,
-            "–" if part.empty else ltr(f"{part['reliability_score'].mean():.0f} / 100"),
-            help=t("n_sources", n=len(part)),
-        )
+        score = "–" if part.empty else ltr(f"{part['reliability_score'].mean():.0f} / 100")
+        tiles.append((label, score, t("n_sources", n=len(part))))
+    stats(tiles)
 
     by_city = (
         lm.groupby(["city_code", "source_type"], as_index=False)["reliability_score"]
@@ -95,6 +91,7 @@ def render() -> None:
     st.dataframe(
         by_city[show],
         hide_index=True,
+        height="content",
         column_config={
             "name": t("city"),
             "low_cost": st.column_config.ProgressColumn(t("low_cost"), **bar),
@@ -103,25 +100,32 @@ def render() -> None:
         },
     )
 
-    st.subheader(t("bias_title"))
+    section(t("bias_title"), t("bias_caption"))
     bias = (
         scored[scored["source_type"] == "model"]
         .groupby("city_code", as_index=False)["mean_bias_pm25"]
         .mean()
     )
     bias["name"] = bias["city_code"].map(names)
-    chart = (
+    low, high = t("bias_low"), t("bias_high")
+    bias["side"] = [low if v < 0 else high for v in bias["mean_bias_pm25"]]
+    bars = (
         alt.Chart(bias)
-        .mark_bar(color="#00b894", cornerRadiusEnd=4)
+        .mark_bar(cornerRadiusEnd=3, height={"band": 0.65})
         .encode(
-            y=alt.Y("name:N", sort="x", title=None),
+            y=alt.Y("name:N", sort="x", title=None, axis=alt.Axis(ticks=False)),
             x=alt.X("mean_bias_pm25:Q", title=t("bias_axis")),
+            color=alt.Color(
+                "side:N",
+                scale=alt.Scale(domain=[low, high], range=["#2b5fc0", "#c9742a"]),
+                legend=alt.Legend(title=None, orient="top"),
+            ),
             tooltip=[
                 alt.Tooltip("name:N", title=t("city")),
-                alt.Tooltip("mean_bias_pm25:Q", format=".1f", title="µg/m³"),
+                alt.Tooltip("mean_bias_pm25:Q", format="+.1f", title="µg/m³"),
             ],
         )
-        .properties(height=380)
+        .properties(height=24 * len(bias) + 10)
     )
-    st.altair_chart(chart_theme(chart), use_container_width=True)
-    st.caption(t("bias_caption"))
+    zero = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=INK_2).encode(x="x:Q")
+    chart(bars + zero)

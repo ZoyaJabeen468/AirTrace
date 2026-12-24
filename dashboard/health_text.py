@@ -121,7 +121,7 @@ LEVELS: dict[int, dict] = {
 # general advice: (title, [points])
 TIPS: list[tuple[tuple[str, str], list[tuple[str, str]]]] = [
     (
-        ("😷 Masks", "😷 ماسک"),
+        ("Masks", "ماسک"),
         [
             (
                 "Use an N95 or KN95 mask that seals around your nose and chin.",
@@ -142,7 +142,7 @@ TIPS: list[tuple[tuple[str, str], list[tuple[str, str]]]] = [
         ],
     ),
     (
-        ("🏠 At home", "🏠 گھر میں"),
+        ("At home", "گھر میں"),
         [
             (
                 "Keep windows closed while the air is bad; open them when it improves.",
@@ -163,7 +163,7 @@ TIPS: list[tuple[tuple[str, str], list[tuple[str, str]]]] = [
         ],
     ),
     (
-        ("🚑 Get medical help if", "🚑 فوراً طبی مدد لیں اگر"),
+        ("Get medical help if", "فوراً طبی مدد لیں اگر"),
         [
             (
                 "You have chest pain or tightness.",

@@ -2,13 +2,25 @@
 
 from __future__ import annotations
 
+import html
+
 import altair as alt
 import pandas as pd
 import provenance as pv
 import streamlit as st
+from components import (
+    chart,
+    html_table,
+    legend,
+    page_header,
+    period_picker,
+    section,
+    time_axis,
+    write,
+)
 from loader import table
-from style import CAT_COLORS, CATEGORIES, SERIES, chart_theme, level
-from ui import cat_names, city_names, latest_day, t
+from style import CAT_COLORS, CATEGORIES, INK, SERIES, level
+from ui import cat_names, city_names, is_phone, latest_day, pm_fmt, t
 
 
 def stable_colours(selected: list[str]) -> dict[str, str]:
@@ -23,14 +35,24 @@ def stable_colours(selected: list[str]) -> dict[str, str]:
     return {code: SERIES[slots[code]] for code in selected}
 
 
+def label_spots(values: list[float], top: float) -> list[float]:
+    """Heights for the names at the line ends, pushed apart so they never overlap."""
+    gap, spots = top * 0.075, [0.0] * len(values)
+    floor = -gap
+    for i in sorted(range(len(values)), key=lambda i: values[i]):
+        floor = max(values[i], floor + gap)
+        spots[i] = floor
+    return spots
+
+
 def render() -> None:
     cities = table("cities")
     daily = table("city_daily")
     names = city_names(cities)
     latest = latest_day(daily)
 
-    c1, c2 = st.columns([3, 1])
-    selected = c1.multiselect(
+    page_header(t("page_compare"), t("cmp_intro"))
+    selected = st.multiselect(
         t("compare_pick"),
         list(cities["city_code"]),
         default=["LHE", "KHI", "ISB", "PEW"],
@@ -38,17 +60,12 @@ def render() -> None:
         format_func=names.get,
         key="compare_cities",
     )
-    days = c2.select_slider(
-        t("period"),
-        options=[30, 90, 180, 365, 730],
-        value=90,
-        format_func=lambda d: t("days_n", n=d),
-        key="compare_days",
-    )
     if not selected:
         st.info(t("compare_need"))
         return
     colours = stable_colours(selected)
+    section(t("compare_trend"))
+    days = period_picker("compare_period", [30, 90, 180, 365, 730], 90)
     d = daily[
         daily["city_code"].isin(selected) & (daily["local_date"] > latest - pd.Timedelta(days=days))
     ].copy()
@@ -71,9 +88,8 @@ def render() -> None:
     domain = [names[c] for c in selected]
     rng = [colours[c] for c in selected]
 
-    st.subheader(t("compare_trend"))
     hover = alt.selection_point(fields=["local_date"], nearest=True, on="pointerover", empty=False)
-    base = alt.Chart(d).encode(x=alt.X("local_date:T", title=None))
+    base = alt.Chart(d).encode(x=alt.X("local_date:T", title=None, axis=time_axis(days)))
     lines = base.mark_line(strokeWidth=2, invalid=None).encode(
         y=alt.Y("pm25_best_mean:Q", title=t("pm25_axis")),
         color=alt.Color(
@@ -92,16 +108,17 @@ def render() -> None:
     )
     # direct labels at the end of each line (4 or fewer series)
     have = d.dropna(subset=["pm25_best_mean"])
-    ends = have.sort_values("local_date").groupby("city_code").tail(1)
+    ends = have.sort_values("local_date").groupby("city_code").tail(1).copy()
+    ends["spot"] = label_spots(list(ends["pm25_best_mean"]), float(have["pm25_best_mean"].max()))
     labels = (
         alt.Chart(ends)
-        .mark_text(align="left", dx=6, fontSize=12, color="#191919")
-        .encode(x="local_date:T", y="pm25_best_mean:Q", text="name:N")
+        .mark_text(align="left", dx=8, fontSize=12, color=INK)
+        .encode(x="local_date:T", y="spot:Q", text="name:N")
     )
     wide = d.pivot_table(index="local_date", columns="name", values="pm25_best_mean").reset_index()
     rule = (
         alt.Chart(wide)
-        .mark_rule(color="#9e9e9e")
+        .mark_rule(color="#8593a6")
         .encode(
             x="local_date:T",
             opacity=alt.condition(hover, alt.value(1), alt.value(0)),
@@ -110,16 +127,14 @@ def render() -> None:
         )
         .add_params(hover)
     )
-    st.altair_chart(
-        chart_theme(alt.layer(lines, labels, rule).properties(height=340)),
-        use_container_width=True,
-    )
+    layers = (lines, rule) if is_phone() else (lines, labels, rule)  # phones: the legend only
+    chart(alt.layer(*layers).properties(height=360))
     if any(k != "sensor" for k in kinds.values()):
         st.caption(t("compare_note"))
 
     left, right = st.columns([3, 2])
     with left:
-        st.subheader(t("compare_days"))
+        section(t("compare_days"))
         names_cat = cat_names()
         d["category"] = d["pm25_best_mean"].map(
             lambda v: None if level(v) is None else names_cat[level(v)]
@@ -135,7 +150,7 @@ def render() -> None:
                 color=alt.Color(
                     "category:N",
                     scale=alt.Scale(domain=names_cat, range=CAT_COLORS),
-                    legend=alt.Legend(title=t("category"), orient="bottom", columns=3),
+                    legend=None,
                 ),
                 order=alt.Order("order:Q"),
                 tooltip=[
@@ -144,34 +159,27 @@ def render() -> None:
                     alt.Tooltip("size:Q", title=t("days")),
                 ],
             )
-            .properties(height=60 * len(domain) + 20)
+            .properties(height=52 * len(domain) + 20)
         )
-        st.altair_chart(chart_theme(bars), use_container_width=True)
+        chart(bars)
+        legend(kinds=False)
     with right:
-        st.subheader(t("compare_table"))
-        summary = d.groupby("name").agg(
-            mean=("pm25_best_mean", "mean"),
-            worst=("pm25_best_mean", "max"),
-            unhealthy=(
-                "pm25_best_mean",
-                lambda s: int((s >= CATEGORIES[3][2]).sum()),
-            ),
-            sensor_days=("pm25_provenance", lambda s: int(s.isin(pv.SENSOR_KINDS).sum())),
-            days_with=("pm25_best_mean", "count"),
-        )
-        summary["sensor_days"] = [
-            f"{a} / {b}" for a, b in zip(summary["sensor_days"], summary["days_with"], strict=True)
-        ]
-        summary = summary.drop(columns="days_with")
-        summary = summary.reindex(domain).reset_index()
-        st.dataframe(
-            summary,
-            hide_index=True,
-            column_config={
-                "name": t("city"),
-                "mean": st.column_config.NumberColumn(t("mean"), format="%.0f"),
-                "worst": st.column_config.NumberColumn(t("worst_day"), format="%.0f"),
-                "unhealthy": st.column_config.NumberColumn(t("days_unhealthy")),
-                "sensor_days": t("sensor_days"),
-            },
-        )
+        section(t("compare_table"))
+        rows = []
+        for code in selected:
+            g = d[d["city_code"] == code]
+            pm = g["pm25_best_mean"]
+            sensor = int(g["pm25_provenance"].isin(pv.SENSOR_KINDS).sum())
+            rows.append(
+                [
+                    f"<span class='city'><i class='aq-dot' style='background:{colours[code]}'>"
+                    f"</i>{html.escape(names[code])}</span>",
+                    f"<span class='num'>{pm_fmt(pm.mean())}</span>",
+                    f"<span class='num'>{pm_fmt(pm.max())}</span>",
+                    f"<span class='num'>{int((pm >= CATEGORIES[3][2]).sum())}</span>",
+                    html.escape(t("n_of_m", n=sensor, m=int(pm.count()))),
+                ]
+            )
+        head = [t(k) for k in ("city", "mean", "worst_day", "days_unhealthy", "sensor_days")]
+        write(html_table(head, rows))
+        st.caption(t("cmp_units"))

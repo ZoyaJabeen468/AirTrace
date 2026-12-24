@@ -7,18 +7,29 @@ import altair as alt
 import forecast_rules as fr
 import pandas as pd
 import streamlit as st
+from components import chart, expert_header, section, stats
 from loader import has, table
-from style import MODEL_COLORS, chart_theme
-from ui import cat_name, city_names, model_name, remember, season, sticky_choice, t, ur
+from style import INK, INK_2, MODEL_COLORS, PERSISTENCE
+from ui import (
+    cat_name,
+    city_names,
+    is_phone,
+    ltr,
+    model_name,
+    remember,
+    season,
+    sticky_choice,
+    t,
+    ur,
+)
 
 
 def render() -> None:
     cities = table("cities")
     names = city_names(cities)
 
-    st.info(t("expert_note"), icon="ℹ️")
-    st.subheader(t("fc_title"))
-    st.markdown(t("fc_intro"))
+    expert_header(t("page_forecasts"), t("fc_intro"))
+    section(t("fc_title"), t("fc_units"))
     if has("forecasts_latest"):
         fc = table("forecasts_latest")
         fc["name"] = fc["city_code"].map(names)
@@ -59,47 +70,23 @@ def render() -> None:
     else:
         st.info(t("no_forecast"))
 
-    st.subheader(t("scorecard"))
+    section(t("scorecard"), t("skill_caption"))
     sc = table("forecast_scorecard")
+    sets = ["backtest", "live"]
+    index, key = sticky_choice("fc_set", sets, "backtest")  # survives a language switch
     fset = st.radio(
-        t("fc_set"),
-        ["backtest", "live"],
-        horizontal=True,
-        format_func=lambda s: t(s),
+        t("fc_set"), sets, index=index, horizontal=True, format_func=lambda s: t(s), key=key
     )
+    remember("fc_set", fset)
     allyear = sc[
         (sc["forecast_set"] == fset) & (sc["city_code"] == "ALL") & (sc["season"] == "All year")
     ].copy()
     if allyear.empty:
         st.warning(t("no_scores"))
         return
-    allyear["Model"] = allyear["model"].map(model_name)
-    allyear["Horizon"] = allyear["lead_day"].map({1: t("tomorrow"), 2: t("day_after")})
-    order = ["persistence", "combined", "lightgbm", "lstm", "cams"]
-    order = [m for m in order if m in set(allyear["model"])]
-    domain = [model_name(m) for m in order]
-    colors = ["#9e9e9e" if m == "persistence" else MODEL_COLORS[m] for m in order]
-    chart = (
-        alt.Chart(allyear)
-        .mark_bar(cornerRadiusEnd=4)
-        .encode(
-            y=alt.Y("Model:N", sort=domain, title=None, axis=alt.Axis(labelLimit=260)),
-            x=alt.X("mae:Q", title=t("mae_axis")),
-            color=alt.Color("Model:N", scale=alt.Scale(domain=domain, range=colors), legend=None),
-            row=alt.Row("Horizon:N", title=None, sort=[t("tomorrow"), t("day_after")]),
-            tooltip=[
-                "Model",
-                "Horizon",
-                alt.Tooltip("forecasts:Q"),
-                alt.Tooltip("mae:Q", format=".1f", title="MAE"),
-                alt.Tooltip("rmse:Q", format=".1f", title="RMSE"),
-                alt.Tooltip("skill_vs_persistence_pct:Q", format=".1f", title="Skill %"),
-            ],
-        )
-        .properties(height=130)
-    )
-    st.altair_chart(chart_theme(chart), use_container_width=True)
-    st.caption(t("skill_caption"))
+    accuracy(allyear)
+    if fset == "live":
+        st.caption(t("sc_live_note"))
 
     by = sc[(sc["forecast_set"] == fset) & (sc["model"] != "persistence")]
     models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(by["model"])]
@@ -139,6 +126,103 @@ def render() -> None:
         )
     quality_section(fset)
     city_section(fset, names)
+
+
+def accuracy(allyear: pd.DataFrame) -> None:
+    """Average miss of every model, tomorrow and the day after, next to the simple guess."""
+    days = {1: t("tomorrow"), 2: t("day_after")}
+    tiles = []
+    for lead, name in days.items():
+        mae = allyear[allyear["lead_day"] == lead].set_index("model")["mae"]
+        n = allyear[(allyear["lead_day"] == lead) & (allyear["model"] == "combined")]["forecasts"]
+        if "combined" in mae:
+            simple = f"{mae['persistence']:.1f}" if "persistence" in mae else "–"
+            note = t("sc_note", p=ltr(simple), n=f"{int(n.iloc[0]):,}")
+            tiles.append(
+                (t("sc_miss", day=name.lower()), ltr(f"{mae['combined']:.1f} µg/m³"), note)
+            )
+    if tiles:
+        stats(tiles)
+    order = [m for m in ("persistence", "combined", "lightgbm", "lstm", "cams")
+             if m in set(allyear["model"])]  # fmt: skip
+    top = float(allyear["mae"].max()) * 1.15
+    cols = [st.container(), st.container()] if is_phone() else st.columns(2)
+    for col, (lead, name) in zip(cols, days.items(), strict=True):
+        d = allyear[allyear["lead_day"] == lead]
+        if len(d):
+            with col:
+                chart(miss_chart(d, order, name, top))
+
+
+def miss_chart(d: pd.DataFrame, order: list[str], title: str, top: float) -> alt.LayerChart:
+    d = d.assign(label=d["model"].map(model_name))
+    domain = [model_name(m) for m in order]
+    colors = [PERSISTENCE if m == "persistence" else MODEL_COLORS[m] for m in order]
+    base = alt.Chart(d).encode(
+        y=alt.Y("label:N", sort=domain, title=None, axis=alt.Axis(labelLimit=230, ticks=False)),
+        x=alt.X("mae:Q", title=t("mae_axis"), scale=alt.Scale(domain=[0, top])),
+        tooltip=[
+            alt.Tooltip("label:N", title=t("fq_model")),
+            alt.Tooltip("forecasts:Q", title=t("fq_forecasts")),
+            alt.Tooltip("mae:Q", format=".1f", title="MAE (µg/m³)"),
+            alt.Tooltip("rmse:Q", format=".1f", title="RMSE (µg/m³)"),
+            alt.Tooltip("skill_vs_persistence_pct:Q", format="+.1f", title=t("fq_skill")),
+        ],
+    )
+    bars = base.mark_bar(cornerRadiusEnd=3, height={"band": 0.62}).encode(
+        color=alt.Color("label:N", scale=alt.Scale(domain=domain, range=colors), legend=None)
+    )
+    text = base.mark_text(align="left", dx=5, color=INK, fontSize=12).encode(
+        text=alt.Text("mae:Q", format=".1f")
+    )
+    return (bars + text).properties(height=34 * len(order) + 10, title=title)
+
+
+# past result per city: colour and shape, so it never depends on colour alone
+EVIDENCE_LOOK = {
+    "better_than_persistence": ("#0b7f77", "circle"),
+    "no_clear_difference": ("#8593a6", "diamond"),
+    "worse_than_persistence": ("#c2410c", "triangle-down"),
+}
+
+
+def skill_chart(d: pd.DataFrame) -> alt.LayerChart:
+    """Each city's skill with its 95% range; right of the zero line = better than simply
+    repeating the last sensor day. Cities with too few forecasts are not drawn."""
+    kinds = [k for k in EVIDENCE_LOOK if k in set(d["evidence"])]
+    words = [t(f"fq_ev_{k}") for k in kinds]
+    base = alt.Chart(d).encode(
+        y=alt.Y("name:N", sort=list(d["name"]), title=None, axis=alt.Axis(ticks=False)),
+        color=alt.Color(
+            "evidence_label:N",
+            scale=alt.Scale(domain=words, range=[EVIDENCE_LOOK[k][0] for k in kinds]),
+            legend=alt.Legend(title=None, orient="top", columns=1 if is_phone() else 3),
+        ),
+        tooltip=[
+            alt.Tooltip("name:N", title=t("city")),
+            alt.Tooltip("evidence_label:N", title=t("cs_past")),
+            alt.Tooltip("skill_vs_persistence_pct:Q", format="+.1f", title=t("fq_skill")),
+            alt.Tooltip("range:N", title=t("fq_range")),
+            alt.Tooltip("forecasts:Q", title=t("fq_forecasts")),
+            alt.Tooltip("now:N", title=t("cs_now")),
+        ],
+    )
+    span = base.mark_rule(strokeWidth=2, opacity=0.55).encode(
+        x=alt.X("skill_range_low:Q", title=t("cs_axis"), axis=alt.Axis(tickCount=9)),
+        x2="skill_range_high:Q",
+    )
+    dots = base.mark_point(filled=True, size=90, opacity=1).encode(
+        x="skill_vs_persistence_pct:Q",
+        shape=alt.Shape(
+            "evidence_label:N",
+            scale=alt.Scale(domain=words, range=[EVIDENCE_LOOK[k][1] for k in kinds]),
+            legend=None,
+        ),
+    )
+    zero = (
+        alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color=INK_2, strokeWidth=1.5).encode(x="x:Q")
+    )
+    return (zero + span + dots).properties(height=26 * len(d) + 10)
 
 
 QUALITY_GROUPINGS = (
@@ -198,7 +282,7 @@ def menu(col, label: str, name: str, options: list, words):
 
 def skill_range(d: pd.DataFrame) -> list[str]:
     return [
-        "–" if pd.isna(lo) else f"{lo:+.0f} to {hi:+.0f}"
+        "–" if pd.isna(lo) else ltr(f"{lo:+.0f} … {hi:+.0f}") if ur() else f"{lo:+.0f} to {hi:+.0f}"
         for lo, hi in zip(d["skill_range_low"], d["skill_range_high"], strict=True)
     ]
 
@@ -224,8 +308,7 @@ def quality_section(fset: str) -> None:
     if not has("forecast_quality"):
         return
     q = table("forecast_quality")
-    st.subheader(t("fq_title"))
-    st.markdown(t("fq_intro"))
+    section(t("fq_title"), t("fq_intro"))
     here = q[(q["forecast_set"] == fset) & (q["lead_day"] == 0)]
     if here.empty:
         st.info(t("no_scores"))
@@ -291,8 +374,7 @@ def city_section(fset: str, names: dict) -> None:
     if not has("forecast_city_skill"):
         return
     c = table("forecast_city_skill")
-    st.subheader(t("cs_title"))
-    st.markdown(t("cs_intro"))
+    section(t("cs_title"), t("cs_intro"))
     here = c[c["forecast_set"] == fset]
     if here.empty:
         st.info(t("no_scores"))
@@ -324,6 +406,9 @@ def city_section(fset: str, names: dict) -> None:
             if now.get(c, ("none",))[0] in fr.WITHHELD]  # fmt: skip
     if held:
         st.warning(t("cs_stale_now", names=comma.join(sorted(set(held)))))
+    judged = d[~d["few"]].dropna(subset=["skill_range_low", "skill_range_high"])
+    if fset == "backtest" and len(judged):
+        chart(skill_chart(judged))
     cols = ["name", "evidence_label", "now"] + (["view_label"] if fset == "live" else [])
     cols += ["skill_vs_persistence_pct", "range", "mae", "persistence_mae"]
     cols += ["forecasts", "weeks", "months"]

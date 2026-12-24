@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import html
 
-import streamlit as st
+from components import page_header, section, write
 from health_text import LEVELS, SOURCE, TIPS
 from loader import table
 from style import CATEGORIES
-from ui import cat_names, city_names, day_label, latest_day, note, t, ur
+from ui import cat_names, city_names, day_label, latest_day, t, ur
 
 
 def _pick(pair: tuple[str, str]) -> str:
@@ -23,8 +23,7 @@ def _range(i: int) -> str:
 
 
 def render() -> None:
-    st.subheader(t("health_title"))
-    note(_pick(SOURCE))
+    page_header(t("health_title"), _pick(SOURCE))
 
     daily = table("city_daily")
     latest = latest_day(daily)
@@ -32,7 +31,8 @@ def render() -> None:
     today = daily[daily["local_date"] == latest]
     levels = cat_names()
 
-    st.markdown(f"#### {t('health_levels', day=day_label(latest))}")
+    section(t("health_levels", day=day_label(latest)))
+    cards = []
     for i in range(len(CATEGORIES) - 1, -1, -1):  # worst first
         c = CATEGORIES[i]
         hi = CATEGORIES[i + 1][2] if i + 1 < len(CATEGORIES) else float("inf")
@@ -43,26 +43,25 @@ def render() -> None:
             else ", ".join(sorted(names[x] for x in here["city_code"]))
         )
         points = "".join(f"<li>{html.escape(_pick(p))}</li>" for p in LEVELS[i]["do"])
-        today_line = (
-            f"<div class='aq-muted'><b>{t('health_today')}:</b> "
-            f"{html.escape(cities) if cities else t('health_none')}</div>"
+        # the badge names the level; the line at the top of the card repeats its colour
+        cards.append(
+            f"<div class='aq-card' style='border-top:4px solid {c[4]}'>"
+            f"<div class='aq-lvl-head'><span class='aq-badge aq-badge-big' "
+            f"style='background:{c[4]};color:{c[5]}'>{html.escape(levels[i])}</span>"
+            f"<span class='aq-muted'>{_range(i)}</span></div>"
+            f"<div class='aq-muted'><b>{html.escape(t('health_today'))}:</b> "
+            f"{html.escape(cities) if cities else html.escape(t('health_none'))}</div>"
+            f"<div class='aq-do'><b>{html.escape(t('health_who'))}:</b> "
+            f"{html.escape(_pick(LEVELS[i]['who']))}</div>"
+            f"<ul class='aq-list'>{points}</ul></div>"
         )
-        st.markdown(
-            f"<div class='aq-card' style='border-inline-start:6px solid {c[4]}'>"
-            f"<h3><span class='aq-badge' style='background:{c[4]};color:{c[5]}'>"
-            f"{html.escape(levels[i])}</span> <span class='aq-muted'>{_range(i)}</span></h3>"
-            f"<div><b>{t('health_who')}:</b> {html.escape(_pick(LEVELS[i]['who']))}</div>"
-            f"<div style='margin-top:.3rem'><b>{t('health_do')}:</b><ul class='aq-list'>"
-            f"{points}</ul></div>{today_line}</div>",
-            unsafe_allow_html=True,
-        )
+    write(f"<div class='aq-grid'>{''.join(cards)}</div>")
 
-    st.markdown(f"#### {t('health_tips')}")
-    cols = st.columns(len(TIPS))
-    for col, (title, points) in zip(cols, TIPS, strict=True):
-        items = "".join(f"<li>{html.escape(_pick(p))}</li>" for p in points)
-        col.markdown(
-            f"<div class='aq-card'><h3>{html.escape(_pick(title))}</h3>"
-            f"<ul class='aq-list'>{items}</ul></div>",
-            unsafe_allow_html=True,
-        )
+    section(t("health_tips"))
+    tips = "".join(
+        f"<div class='aq-card'><h3>{html.escape(_pick(title))}</h3><ul class='aq-list'>"
+        + "".join(f"<li>{html.escape(_pick(p))}</li>" for p in points)
+        + "</ul></div>"
+        for title, points in TIPS
+    )
+    write(f"<div class='aq-grid three'>{tips}</div>")

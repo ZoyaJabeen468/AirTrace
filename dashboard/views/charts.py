@@ -5,12 +5,13 @@ from __future__ import annotations
 import altair as alt
 import pandas as pd
 import provenance as pv
-from style import INK, category_bands, chart_theme
+from components import time_axis
+from style import INK, MODEL_COLORS, category_bands
 from ui import cat_names, prov_label, t
 
 # P0-2: where each day's number came from. Filled = sensors, grey = partly estimated,
 # white with an outline = computer estimate. Shape and words, not colour alone.
-KIND_STYLE = {"sensor": INK, "mixed": "#9e9e9e", "estimated": "#ffffff"}
+KIND_STYLE = {"sensor": INK, "mixed": "#9fb0c1", "estimated": "#ffffff"}
 
 
 def pm_trend(d: pd.DataFrame, start=None, end=None) -> alt.Chart:
@@ -39,20 +40,23 @@ def pm_trend(d: pd.DataFrame, start=None, end=None) -> alt.Chart:
     # invalid=None: an empty day breaks the line instead of being bridged
     lines = (
         alt.Chart(line_df)
-        .mark_line(strokeWidth=2, invalid=None)
+        .mark_line(invalid=None)
         .encode(
-            x=alt.X("local_date:T", title=None),
+            x=alt.X("local_date:T", title=None, axis=time_axis(len(pts))),
             y=alt.Y("pm25:Q", title=t("pm25_axis"), scale=alt.Scale(domain=[0, y_max])),
             color=alt.Color(
                 "series:N",
-                scale=alt.Scale(domain=[best_name, cams_name], range=[INK, "#00b894"]),
-                legend=alt.Legend(title=None, orient="top"),
+                scale=alt.Scale(domain=[best_name, cams_name], range=[INK, MODEL_COLORS["cams"]]),
+                legend=alt.Legend(title=None, orient="top", symbolStrokeWidth=3),
             ),
+            strokeWidth=alt.condition(alt.datum.series == best_name, alt.value(2), alt.value(1.5)),
         )
     )
     points = (
         alt.Chart(dots)
-        .mark_point(filled=True, size=26, stroke=INK, strokeWidth=1, opacity=1)
+        .mark_point(
+            filled=True, size=28 if len(pts) <= 180 else 12, stroke=INK, strokeWidth=1, opacity=1
+        )
         .encode(
             x="local_date:T",
             y="pm25_best_mean:Q",
@@ -62,13 +66,13 @@ def pm_trend(d: pd.DataFrame, start=None, end=None) -> alt.Chart:
                     domain=list(kinds.values()),
                     range=[KIND_STYLE[k] for k in kinds],
                 ),
-                legend=alt.Legend(title=t("trend_kind"), orient="top"),
+                legend=alt.Legend(title=None, orient="top", symbolSize=70),
             ),
         )
     )
     rule = (
         alt.Chart(pts)
-        .mark_rule(color="#9e9e9e")
+        .mark_rule(color="#8593a6")
         .encode(
             x="local_date:T",
             opacity=alt.condition(hover, alt.value(1), alt.value(0)),
@@ -81,8 +85,8 @@ def pm_trend(d: pd.DataFrame, start=None, end=None) -> alt.Chart:
         .add_params(hover)
     )
     bands = category_bands(y_max, cat_names(), t("category"))
-    return chart_theme(
+    return (
         alt.layer(bands, lines, points, rule)
         .resolve_scale(color="independent", fill="independent")
-        .properties(height=320)
+        .properties(height=340)
     )

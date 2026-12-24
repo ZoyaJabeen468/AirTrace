@@ -52,8 +52,10 @@ def mark_loaded(folder: Path) -> None:
 forget_changed_modules(Path(__file__).parent)
 
 import nav  # noqa: E402
-from loader import STALE_AFTER_HOURS, data_age_hours, metadata  # noqa: E402
-from ui import apply_theme, t  # noqa: E402
+from components import rich, write  # noqa: E402
+from loader import STALE_AFTER_HOURS, data_age_hours, metadata, table  # noqa: E402
+from loader import alerts as alert_feed  # noqa: E402
+from ui import apply_theme, city_names, day_label, ltr, t  # noqa: E402
 from views import (  # noqa: E402
     alerts,
     city,
@@ -68,8 +70,12 @@ from views import (  # noqa: E402
     words,
 )
 
-st.set_page_config(page_title="AirTrace · Pakistan air quality", page_icon="🌫️", layout="wide")
-st.session_state.setdefault("lang", "en")
+st.set_page_config(
+    page_title="AirTrace · Pakistan air quality", page_icon=":material/air:", layout="wide"
+)
+# Streamlit forgets the switch's own state when a page sends the reader to another page (a
+# click on a city), so the choice is also kept under a name of ours
+st.session_state.setdefault("lang", st.session_state.get("lang_kept", "en"))
 apply_theme()
 
 try:
@@ -87,31 +93,31 @@ except Exception:  # the open dataset isn't reachable (not published yet, or a h
 
 def smog_banner() -> None:
     """Fix 6: one line on every page when unhealthy air is expected today (else tomorrow)."""
-    from loader import alerts, table
-    from ui import city_names
-
-    o = notify.outlook(alerts())
+    o = notify.outlook(alert_feed())
     if o.empty:
         return
     text = notify.banner_text(o, city_names(table("cities")))
     if text:
-        st.warning(text, icon="😷")
-        st.page_link(nav.PAGES["notify"], label=t("banner_link"), icon="🔔")
+        with st.container(key="smog_strip", horizontal=True, vertical_alignment="center"):
+            st.markdown(f":material/warning: {text}", width="stretch")
+            st.page_link(
+                nav.PAGES["notify"], label=t("banner_link"), icon=":material/notifications:"
+            )
 
 
-head, switch = st.columns([5, 1], vertical_alignment="center")
-age_h = data_age_hours(metadata()["refreshed_at_utc"])
-with head:
-    # <bdi> keeps the date in its own left-to-right order inside Urdu text
-    # shown in Pakistan time (UTC+5, no daylight saving), like every day and hour on the site
+def status_line() -> None:
+    """When the data was last updated, in Pakistan time (UTC+5, no daylight saving) like every
+    day and hour on the site, and what this site is not."""
     utc = pd.Timestamp(metadata()["refreshed_at_utc"])
     pkt = (utc if utc.tzinfo else utc.tz_localize("UTC")).tz_convert("Asia/Karachi")
-    when = "<bdi dir='ltr'>" + pkt.strftime("%Y-%m-%d %H:%M") + "</bdi>"
-    st.markdown(
-        f"<div class='aq-hero'><h1>{t('title')}</h1><p>{t('subtitle', when=when)}</p></div>",
-        unsafe_allow_html=True,
-    )
-with switch:
+    when = f"{day_label(pkt)}, {ltr(f'{pkt:%H:%M}')}"
+    parts = (t("updated", when=when), t("disclaimer"))
+    write("<div class='aq-status'>" + "".join(f"<span>{rich(p)}</span>" for p in parts) + "</div>")
+
+
+st.logo(str(Path(__file__).parent / "assets" / "logo.svg"), size="large")
+age_h = data_age_hours(metadata()["refreshed_at_utc"])
+with st.container(key="lang_switch"):
     st.radio(
         "Language / زبان",
         ["en", "ur"],
@@ -120,39 +126,44 @@ with switch:
         format_func={"en": "English", "ur": "اردو"}.get,
         label_visibility="collapsed",
     )
+st.session_state["lang_kept"] = st.session_state["lang"]
 
 # url_path is fixed, so links keep working whichever language the titles are in.
-# Pages for everyone come first; pages that need some data background are grouped apart.
+# Pages for everyone stand open in the menu; pages that need some data background are
+# grouped in a list of their own.
 specs = [
-    ("overview", overview.render, "🗺️", True, "all"),
-    ("city", city.render, "🏙️", False, "all"),
-    ("health", health.render, "🩺", False, "all"),
-    ("compare", compare.render, "📈", False, "all"),
-    ("fires", fires.render, "🔥", False, "all"),
-    ("notify", notify.render, "🔔", False, "all"),
-    ("words", words.render, "📖", False, "all"),
-    ("forecasts", forecasts.render, "🔮", False, "expert"),
-    ("reliability", reliability.render, "✅", False, "expert"),
-    ("alerts", alerts.render, "🚨", False, "expert"),
-    ("open", open_data.render, "⬇️", False, "expert"),
+    ("overview", overview.render, "map", True, "all"),
+    ("city", city.render, "location_city", False, "all"),
+    ("health", health.render, "health_and_safety", False, "all"),
+    ("compare", compare.render, "compare_arrows", False, "all"),
+    ("fires", fires.render, "local_fire_department", False, "all"),
+    ("notify", notify.render, "notifications", False, "all"),
+    ("words", words.render, "menu_book", False, "all"),
+    ("forecasts", forecasts.render, "query_stats", False, "expert"),
+    ("reliability", reliability.render, "fact_check", False, "expert"),
+    ("alerts", alerts.render, "campaign", False, "expert"),
+    ("open", open_data.render, "download", False, "expert"),
 ]
 nav.PAGES.clear()
-sections: dict[str, list] = {t("section_all"): [], t("section_expert"): []}
+everyone, experts = "", t("section_expert")  # "" = shown without a heading
+sections: dict[str, list] = {everyone: [], experts: []}
 for name, fn, icon, default, group in specs:
     nav.PAGES[name] = st.Page(
-        fn, title=t(f"page_{name}"), icon=icon, url_path=name, default=default
+        fn, title=t(f"page_{name}"), icon=f":material/{icon}:", url_path=name, default=default
     )
-    sections[t(f"section_{group}")].append(nav.PAGES[name])
+    sections[everyone if group == "all" else experts].append(nav.PAGES[name])
 page = st.navigation(sections, position="top")
 # on phones Streamlit folds the top menu away, so show the everyday pages as a swipeable row
 with st.container(horizontal=True, key="mobile_nav"):
-    for p in sections[t("section_all")]:
-        st.page_link(p, label=p.title, icon=p.icon)
+    for p in sections[everyone]:
+        st.page_link(p, label=p.title)
+status_line()
 smog_banner()
 if age_h > STALE_AFTER_HOURS:  # Fix 5: never show old numbers as if they were today's
-    st.warning(t("stale", hours=f"{age_h:.0f}"), icon="⏳")
+    with st.container(key="stale_strip"):
+        st.markdown(f":material/schedule: {t('stale', hours=f'{age_h:.0f}')}")
 mark_loaded(Path(__file__).parent)
 page.run()
 
-st.divider()
+write("<div class='aq-foot'></div>")
 st.caption(t("footer"))
