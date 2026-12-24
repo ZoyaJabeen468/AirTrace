@@ -225,7 +225,7 @@ STR: dict[str, tuple[str, str]] = {
     "cs_now_partial": ("⚠️ Made before a full day's data", "⚠️ پورے دن کے ڈیٹا سے پہلے بنی"),
     "cs_now_dated": ("⚠️ Sensor data 2 days old", "⚠️ سینسر ڈیٹا 2 دن پرانا"),
     "cs_now_stale": (
-        "⛔ Withheld: sensor data {age} days old",
+        "⛔ Withheld: data {age} days old",
         "⛔ روکی گئی: سینسر ڈیٹا {age} دن پرانا",
     ),
     "cs_now_unavailable": ("⛔ Withheld: input data unavailable", "⛔ روکی گئی: ڈیٹا دستیاب نہیں"),

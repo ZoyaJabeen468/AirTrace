@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 from loader import has, table
 from style import MODEL_COLORS, chart_theme
-from ui import cat_name, city_names, model_name, season, t, ur
+from ui import cat_name, city_names, model_name, remember, season, sticky_choice, t, ur
 
 
 def render() -> None:
@@ -188,6 +188,14 @@ def group_label(grouping: str, value: str) -> str:
     return t(f"fq_wx_{value}")
 
 
+def menu(col, label: str, name: str, options: list, words):
+    """A menu that follows a language switch and keeps its choice (see ui.sticky_choice)."""
+    index, key = sticky_choice(name, options, options[0])
+    choice = col.selectbox(label, options, index=index, format_func=words, key=key)
+    remember(name, choice)
+    return choice
+
+
 def skill_range(d: pd.DataFrame) -> list[str]:
     return [
         "–" if pd.isna(lo) else f"{lo:+.0f} to {hi:+.0f}"
@@ -224,11 +232,9 @@ def quality_section(fset: str) -> None:
         return
     c1, c2 = st.columns(2)
     groupings = [g for g in QUALITY_GROUPINGS if g in set(here["grouping"])]
-    grouping = c1.selectbox(
-        t("fq_grouping"), groupings, format_func=lambda g: t(f"fq_g_{g}"), key="fq_grouping"
-    )
+    grouping = menu(c1, t("fq_grouping"), "fq_grouping", groupings, lambda g: t(f"fq_g_{g}"))
     models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(here["model"])]
-    model = c2.selectbox(t("fq_model"), models, format_func=model_name, key="fq_model")
+    model = menu(c2, t("fq_model"), "fq_model", models, model_name)
     d = quality_rows(q, fset, grouping, model)
     cols = ["view_label"] if fset == "live" else []
     cols += ["group_label", "forecasts", "weeks", "mae", "persistence_mae", "bias"]
@@ -292,14 +298,10 @@ def city_section(fset: str, names: dict) -> None:
         st.info(t("no_scores"))
         return
     c1, c2 = st.columns(2)
-    lead = c1.selectbox(
-        t("cs_day"),
-        sorted(here["lead_day"].unique()),
-        format_func=lambda k: t("tomorrow" if k == 1 else "day_after"),
-        key="cs_day",
-    )
+    days = [int(k) for k in sorted(here["lead_day"].unique())]
+    lead = menu(c1, t("cs_day"), "cs_day", days, lambda k: t("tomorrow" if k == 1 else "day_after"))
     models = [m for m in ("combined", "lightgbm", "lstm", "cams") if m in set(here["model"])]
-    model = c2.selectbox(t("fq_model"), models, format_func=model_name, key="cs_model")
+    model = menu(c2, t("fq_model"), "cs_model", models, model_name)
     d = city_rows(c, names, fset, lead, model)
     if fset == "backtest":
         n = d["evidence"].value_counts()

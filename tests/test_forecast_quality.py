@@ -491,7 +491,7 @@ def page_script(dash, data, lang):
     import streamlit as st
 
     sys.path.insert(0, dash)
-    st.session_state["lang"] = lang
+    st.session_state.setdefault("lang", lang)
     import views.forecasts as page
 
     tables = {
@@ -611,7 +611,7 @@ def test_experts_page_city_section_in_urdu(quality_file):
 def test_a_good_past_result_is_not_shown_as_a_reliable_current_forecast(quality_file, fset):
     at = render_page(quality_file, fset=fset)
     df = at.dataframe[-1].value.set_index("name")
-    assert df.loc["Karachi", "now"] == "⛔ Withheld: sensor data 17 days old"
+    assert df.loc["Karachi", "now"] == "⛔ Withheld: data 17 days old"
     assert df.loc["Lahore", "now"] == "No forecast of ours now"
     note = [w.value for w in at.warning if "does not apply to the current forecast" in w.value]
     assert len(note) == 1 and "Karachi" in note[0] and "Lahore" not in note[0]
@@ -630,3 +630,16 @@ def test_current_state_uses_the_public_page_rule():
         assert en and urdu
     for state in fr.WITHHELD:
         assert "Withheld" in STR[f"cs_now_{state}"][0]
+
+
+def test_menus_follow_a_language_switch_and_keep_the_choice(quality_file):
+    """Switching to Urdu on an open page: a menu kept under one key showed its old English
+    text in the browser, so each language needs its own widget, with the choice carried over."""
+    at = render_page(quality_file)
+    at.selectbox[2].set_value(2).run()  # city section: the day after
+    before = [s.key for s in at.selectbox]
+    at.session_state["lang"] = "ur"
+    at.run()
+    assert not at.exception, at.exception
+    assert len(at.selectbox) == 4 and not set(before) & {s.key for s in at.selectbox}
+    assert at.selectbox[2].value == 2
