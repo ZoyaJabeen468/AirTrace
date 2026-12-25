@@ -115,8 +115,8 @@ MODEL_NAMES = {
     "cams": ("Computer estimate (CAMS)", "کمپیوٹر اندازہ (CAMS)"),
     "persistence": ("Simple guess: same as today", "سادہ اندازہ: آج جیسا"),
 }
-# Compare page: up to 4 cities, fixed per city (see compare)
-SERIES = ["#2b5fc0", "#c9742a", "#0fa294", "#8a3f73"]
+# Compare page: up to 4 cities, fixed per city (see compare); none of them is an air level colour
+SERIES = ["#35d0c8", "#3f7fe8", "#f3f7fb", "#a88f7c"]
 INK = TOKENS["ink"]
 INK_2 = TOKENS["ink-2"]
 GRID = "#e4e9ee"

@@ -1,4 +1,4 @@
-"""The charts of the city page, in the dark look.
+"""The charts of the city page and the Compare page, in the dark look.
 
 Marks say what a number is: filled dot or bar = sensors, half dot = partly estimated, empty dot or
 outlined bar = computer estimate, open diamond = our prediction. Colour is the air level and
@@ -192,6 +192,130 @@ def _days_ahead(ahead: pd.DataFrame, x: alt.X, phone: bool) -> list[alt.Chart]:
             y="end:Q", text="txt:N"
         ),
     ]
+
+
+def label_spots(values: list[float], top: float) -> list[float]:
+    """Heights for the names at the line ends: apart from each other and inside the chart."""
+    gap, spots = top * 0.065, list(values)
+    order = sorted(range(len(values)), key=lambda i: values[i])
+    floor = -gap
+    for i in order:
+        floor = spots[i] = max(values[i], floor + gap)
+    roof = top + gap
+    for i in reversed(order):  # too high: push down again
+        roof = spots[i] = min(spots[i], roof - gap)
+    return spots
+
+
+def compare_lines(pts: pd.DataFrame, cities: list[dict], phone: bool) -> alt.LayerChart:
+    """Up to four cities, one line each. `pts`: one row per city and calendar day (code,
+    local_date, pm; an empty pm is a day without data and stays a gap). `cities`: code, name
+    (with its data sign), short (the name alone), colour and kind over the period; estimates get
+    broken lines."""
+    days = sorted(pts["local_date"].unique())
+    n = len(days)
+    pts = pts.assign(at=pts["local_date"].map({day: i for i, day in enumerate(days)}))
+    pts = pts.sort_values(["code", "at"]).reset_index(drop=True)
+    pts["c"] = pts["code"].map({c["code"]: c["colour"] for c in cities})
+    pts["kind"] = pts["code"].map({c["code"]: c["kind"] for c in cities})
+    empty = pts["pm"].isna()
+    by_city = empty.groupby(pts["code"])
+    # a day between two gaps has no neighbour to draw a line to: it gets a dot
+    pts["lone"] = (
+        ~empty & by_city.shift(1, fill_value=True) & by_city.shift(-1, fill_value=True)
+    )  # fmt: skip
+
+    high = pts["pm"].max()
+    high = 60.0 if pd.isna(high) else max(60.0, float(high))
+    step = next(s for over, s in ((400, 200), (200, 100), (100, 50), (0, 25)) if high > over)
+    top = float(-(-high // step) * step)
+    # beside the chart, room for the longest name; `px` is about one pixel in days
+    longest = max(len(c["short"]) for c in cities)
+    room = 0.01 if phone else (36 + 8.4 * longest) / 780
+    span = max(n - 1, 1)
+    px = span / (1 - room) / 780
+    left, right = -span * (0.045 if phone else 0.016), span / (1 - room)
+    ticks = _day_ticks(pd.Series(days), phone)
+    x = alt.X(
+        "at:Q",
+        scale=alt.Scale(domain=[left, right], nice=False, zero=False),
+        axis=named_axis(ticks, grid=False, ticks=False, labelOverlap=False, domain=False),
+    )
+    marks = [step * i for i in range(int(top // step) + 1)]
+    y = alt.Y(
+        "pm:Q",
+        title=None,
+        scale=alt.Scale(domain=[0, top], nice=False),
+        axis=alt.Axis(values=marks, domain=False, ticks=False, grid=False),
+    )
+    grid = pd.DataFrame({"pm": marks, "at": left, "end": n - 1})
+    levels = pd.DataFrame(
+        [{"lo": c[2], "hi": min(up, top), "c": DARK_COLORS[i], "a": left}
+         for i, (c, up) in enumerate(zip(CATEGORIES, [*[c[2] for c in CATEGORIES[1:]], top],
+                                         strict=True)) if c[2] < top]
+    )  # fmt: skip
+    hue = alt.Color("c:N", scale=None)
+    base = alt.Chart(pts).encode(x=x, y=y, color=hue)
+    layers = [
+        alt.Chart(grid).mark_rule(color=DARK["line"]).encode(x=x, x2="end:Q", y=y),
+        alt.Chart(levels)
+        .mark_rect(xOffset=0, x2Offset=5)
+        .encode(x="a:Q", x2="a", y="lo:Q", y2="hi:Q", color=hue),
+        # invalid=None: an empty day breaks the line instead of being bridged
+        base.mark_line(invalid=None, strokeWidth=1.5 if n > 180 else 2.2).encode(
+            detail="code:N",
+            strokeDash=alt.StrokeDash(
+                "kind:N",
+                scale=alt.Scale(
+                    domain=["sensor", "mixed", "estimated", "unavailable"],
+                    range=[[1, 0], [2, 4], [9, 5], [1, 4]],
+                ),
+                legend=None,
+            ),
+        ),
+        base.transform_filter("datum.lone").mark_circle(size=22, opacity=1),
+    ]
+    ends = pts[~empty].groupby("code").tail(1).copy()
+    if len(ends):
+        dot = dict(size=80, opacity=1, stroke=DARK["ground"], strokeWidth=2)
+        layers.append(alt.Chart(ends).mark_circle(**dot).encode(x=x, y=y, color=hue))
+    if len(ends) and not phone:  # on phones the list of cities above is the key
+        ends["name"] = ends["code"].map({c["code"]: c["short"] for c in cities})
+        ends["spot"] = label_spots(list(ends["pm"]), top)
+        ends["from"], ends["to"] = ends["at"] + 8 * px, n - 1 + 24 * px
+        ends["say"] = n - 1 + 30 * px
+        layers += [
+            alt.Chart(ends).mark_rule(strokeWidth=1.4).encode(
+                x=alt.X("from:Q"), x2="to:Q", y="pm:Q", y2="spot:Q", color=hue
+            ),
+            alt.Chart(ends)
+            .mark_text(align="left", baseline="middle", fontSize=TEXT, fontWeight=600,
+                       color=DARK["ink"])
+            .encode(x="say:Q", y="spot:Q", text="name:N"),
+        ]  # fmt: skip
+    # pointing anywhere names the nearest day and gives every city's value ("–" = no data)
+    wide = pd.DataFrame({"at": range(n), "said": [day_label(pd.Timestamp(d)) for d in days]})
+    for i, c in enumerate(cities):
+        mine = pts[pts["code"] == c["code"]].set_index("at")["pm"]
+        wide[f"v{i}"] = wide["at"].map(mine).map(pm_fmt)
+    near = alt.selection_point(fields=["at"], nearest=True, on="pointerover", empty=False)
+    layers += [
+        base.mark_circle(size=70, stroke=DARK["ground"], strokeWidth=1.5).encode(
+            opacity=alt.condition(near, alt.value(1), alt.value(0))
+        ),
+        alt.Chart(wide)
+        .mark_rule(color=DARK["ink-3"])
+        .encode(
+            x=x,
+            y=alt.value(0),
+            y2=alt.value("height"),
+            opacity=alt.condition(near, alt.value(0.8), alt.value(0)),
+            tooltip=[alt.Tooltip("said:N", title=t("day"))]
+            + [alt.Tooltip(f"v{i}:N", title=c["name"]) for i, c in enumerate(cities)],
+        )
+        .add_params(near),
+    ]
+    return alt.layer(*layers).properties(height=280 if phone else 400)
 
 
 def hour_bars(h: pd.DataFrame, phone: bool) -> alt.LayerChart:

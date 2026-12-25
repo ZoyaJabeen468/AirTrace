@@ -1,6 +1,7 @@
 """The everyday pages in the dark look, after Today and My city: only their own blocks (Health
-advice: classes start with hl-). Colours, frame, menu, titles and source signs come from
-theme_today.py, the introduction under the title from theme_expert.py; both are loaded before."""
+advice: classes start with hl-; Compare cities: cmp-). Colours, frame, menu, titles and source
+signs come from theme_today.py, joined period buttons from theme_city.py, the introduction under
+the title, lists to choose from and tables from theme_expert.py; all are loaded before."""
 
 # a warning sign as a drawing, in the sand of the site's warnings (%23 = #)
 _SIGN = (
@@ -12,7 +13,8 @@ _SIGN = (
 CSS_PAGES = (
     """
 <style>
-[data-testid="stMarkdownContainer"]:has(> [class^="hl-"]) {margin-bottom: 0;}
+[data-testid="stMarkdownContainer"]:has(> :is([class^="hl-"], [class^="cmp-"], .cmp-t)) {
+  margin-bottom: 0;}
 .stApp .st-key-hl_levels {padding: 48px var(--pad) 56px; gap: 16px;}
 .stApp .st-key-hl_tips {padding: 50px var(--pad) 56px; gap: 24px; background: var(--surface);
   border-block: 1px solid var(--line);}
@@ -63,8 +65,80 @@ CSS_PAGES = (
 .stApp .hl-list li {margin: 0; padding: 11px 0; border-top: 1px solid var(--line);
   font-size: 16px; line-height: 1.5; color: var(--ink); text-wrap: pretty;}
 
+/* ---------- compare: the choices, then the cities as one line of values over the chart ------- */
+.stApp .st-key-ex_cmp_bar {background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: 20px var(--pad) 22px; gap: 18px 40px; align-items: flex-end;}
+.st-key-ex_cmp_bar > * {flex: 0 0 auto !important; width: auto !important;}
+.st-key-ex_cmp_bar [data-testid="stSelectbox"] {width: 270px;}
+.st-key-ex_cmp_bar [data-testid="stSelectbox"] input::placeholder {color: var(--ink);
+  opacity: 1; font-weight: 600;}
+.stApp .st-key-ex_cmp_bar [data-testid="stSelectbox"] input:disabled::placeholder {
+  color: var(--ink-2); -webkit-text-fill-color: var(--ink-2);}
+.stApp .st-key-ex_cmp_bar .st-key-cy_period {gap: 2px;}
+.stApp p.cmp-k {margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2);}
+.stApp .st-key-ex_cmp_trend {padding: 44px var(--pad) 48px; gap: 18px;}
+.stApp .st-key-ex_cmp_short {padding: 48px var(--pad) 52px; gap: 18px; background: var(--surface);
+  border-block: 1px solid var(--line);}
+.cmp-t {display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 4px 24px;}
+.cmp-t span.on {font-size: 16px; color: var(--ink-2);}
+.stApp .st-key-cmp_chips {display: grid; gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--line);}
+.st-key-cmp_chips > * {width: auto !important; min-width: 0;}
+.stApp .st-key-cmp_chips [class*="st-key-cmp_chip_"] {flex-wrap: nowrap; align-items: center;
+  gap: 8px; padding: 12px 14px 12px 0;}
+.st-key-cmp_chips [data-testid="stElementContainer"]:has(.cmp-chip) {flex: 1 1 0;
+  min-width: 0; width: auto !important;}
+.cmp-chip {display: flex; align-items: center; gap: 12px;}
+.cmp-chip svg {flex: none;}
+.cmp-chip div {min-width: 0;}
+.stApp .cmp-chip p {margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px;
+  line-height: 1.4; font-weight: 600; color: var(--ink);}
+.cmp-chip .td-mk {width: 12px; height: 12px;}
+.stApp .cmp-chip p.v {margin-top: 3px; gap: 10px; font: 600 27px/1.1 var(--cond);
+  font-variant-numeric: tabular-nums;}
+.cmp-chip .td-sq {flex: none; width: 14px; height: 14px;}
+[class*="st-key-cmp_drop_"], [class*="st-key-cmp_drop_"] > * {width: 44px !important; flex: none;}
+.stApp [class*="st-key-cmp_drop_"] button {width: 44px; height: 44px; min-height: 44px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--ink-2);
+  position: relative;}
+.stApp [class*="st-key-cmp_drop_"] button:hover {background: var(--sunk); color: var(--ink);}
+/* the button says "Remove Lahore" to a screen reader and shows a cross */
+.stApp [class*="st-key-cmp_drop_"] button p {position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;}
+[class*="st-key-cmp_drop_"] button::before, [class*="st-key-cmp_drop_"] button::after {
+  content: ""; position: absolute; left: 14px; top: 21px; width: 16px; height: 2px;
+  background: currentColor; transform: rotate(45deg);}
+[class*="st-key-cmp_drop_"] button::after {transform: rotate(-45deg);}
+.st-key-ex_cmp_trend [data-testid="stElementToolbar"] {top: -40px !important;
+  bottom: auto !important; right: 0;}
+
+/* the summary: one row per city, its days at each air level drawn at the end */
+.cmp-c {display: flex; align-items: center; gap: 10px;}
+.cmp-c i {flex: none; width: 16px; height: 4px;}
+.stApp .ex-cmp td.big {font-size: 25px;}
+.stApp .ex-cmp td.n b {font: 600 21px/1.2 var(--cond); color: var(--ink);}
+.ex-cmp .cmp-avg {display: none;}
+.cmp-bar {display: flex; gap: 2px; height: 28px;}
+.cmp-bar span {min-width: 3px; overflow: hidden; display: grid; place-items: center;
+  font: 600 15px/1 var(--cond);}
+.stApp .ex-cmp p.cmp-rest {margin: 6px 0 0; font-size: 14px; line-height: 1.5;
+  color: var(--ink-2);}
+@media (min-width: 768px) {
+  .ex-cmp {table-layout: fixed;}
+  .stApp .ex-cmp :is(th, td) {padding-block: 14px;}
+  .ex-cmp th:nth-child(1) {width: 19%;} .ex-cmp th:nth-child(2) {width: 9%;}
+  .ex-cmp th:nth-child(3) {width: 10%;} .ex-cmp th:nth-child(4) {width: 11%;}
+  .ex-cmp th:nth-child(5) {width: 12%;}
+  .stApp .ex-cmp :is(td, th):nth-child(6) {padding-inline-start: 34px;}
+}
+
 /* ---------- smaller screens ---------- */
 @media (min-width: 768px) and (max-width: 1180px) {
+  .stApp .st-key-cmp_chips {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .st-key-cmp_chips > :nth-child(n + 3) {border-top: 1px solid var(--line);}
+  .ex-cmp th:nth-child(1) {width: 17%;}
+  .stApp .ex-cmp :is(td, th):nth-child(6) {padding-inline-start: 22px;}
   .stApp .hl-steps > li {grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.4fr);}
   .hl-steps .rung {grid-row: 1 / 3;}
   .stApp .hl-steps .what {border: 0; padding-bottom: 0;}
@@ -82,6 +156,19 @@ CSS_PAGES = (
   .stApp .hl-steps > li > div.do {border-bottom: 1px solid var(--line);}
   .hl-help {grid-template-columns: minmax(0, 1fr); padding: 20px 18px;}
   .hl-two {grid-template-columns: minmax(0, 1fr); margin-top: 32px;}
+  .stApp .st-key-ex_cmp_bar {flex-direction: column; align-items: stretch; gap: 16px;}
+  .st-key-ex_cmp_bar > *, .st-key-ex_cmp_bar [data-testid="stSelectbox"],
+  .st-key-ex_cmp_bar [data-testid="stElementContainer"] {width: 100% !important;}
+  .stApp :is(.st-key-ex_cmp_trend, .st-key-ex_cmp_short) {padding-block: 32px 36px;}
+  .stApp .st-key-cmp_chips {grid-template-columns: minmax(0, 1fr);}
+  .stApp .st-key-cmp_chips [class*="st-key-cmp_chip_"] {padding: 6px 0;}
+  .st-key-cmp_chips > * + * {border-top: 1px solid var(--line);}
+  .cmp-chip div {flex: 1; display: flex; align-items: center; justify-content: space-between;}
+  .stApp .cmp-chip p.v {margin: 0;}
+  .ex-cmp .cmp-avg {display: inline; font: 400 14px 'IBM Plex Sans', 'Noto Nastaliq Urdu',
+    sans-serif; color: var(--ink-3); margin-inline-end: 8px;}
+  .stApp .ex-cmp tbody td.n b {font-size: 19px;}
+  .stApp .ex-cmp .plot {order: 1; margin-top: 6px;}
 }
 </style>
 """
@@ -102,5 +189,14 @@ CSS_PAGES_UR = """
 .stApp .hl-list li {padding-block: 6px;}
 .stApp .hl-help p {line-height: 2.2;}
 .stApp .hl-help p b {font-family: 'IBM Plex Sans Condensed', sans-serif;}
+.stApp :is(.cmp-k, .cmp-t span.on, .cmp-chip p, .cmp-rest) {
+  font-family: 'IBM Plex Sans', 'Noto Nastaliq Urdu', sans-serif; line-height: 2;}
+.stApp .cmp-chip p.v {font-family: 'IBM Plex Sans Condensed', sans-serif; line-height: 1.1;}
+.stApp .ex-cmp p.cmp-rest {line-height: 2;}
+@media (min-width: 768px) {
+  .st-key-ex_cmp_bar [data-testid="stSelectbox"] {width: 320px;}
+  .stApp .ex-cmp :is(th, td) {padding-block: 9px;}
+}
+.stApp .st-key-cmp_chips [class*="st-key-cmp_chip_"] {padding: 8px 0 12px 14px;}
 </style>
 """
