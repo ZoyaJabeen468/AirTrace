@@ -403,7 +403,7 @@ CSS_TODAY = (
   .st-key-mobile_nav > div {flex: 0 0 auto; width: auto !important;}
   .st-key-mobile_nav a {padding: 0 13px; min-height: 44px; border-radius: 0;
     background: transparent;}
-  .st-key-mobile_nav {padding-inline-end: 13rem;}
+  .st-key-mobile_nav {padding-right: 13rem;} /* room for the language switch, right in Urdu too */
   .st-key-mobile_nav a span[data-testid="stIconMaterial"] {color: var(--ink-3); font-size: 18px;}
   .st-key-lang_switch {position: absolute; top: .75rem;}
   .td-head {padding-right: var(--pad);}

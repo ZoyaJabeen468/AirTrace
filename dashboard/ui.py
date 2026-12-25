@@ -13,6 +13,7 @@ from style import ADVICE, CATEGORIES, MODEL_NAMES, level
 from theme import CSS, CSS_UR
 from theme_city import CSS_CITY, CSS_CITY_UR
 from theme_expert import CSS_EXPERT, CSS_EXPERT_UR
+from theme_pages import CSS_PAGES, CSS_PAGES_UR
 from theme_today import CSS_TODAY, CSS_TODAY_UR
 
 
@@ -148,9 +149,9 @@ def apply_theme() -> None:
 
 
 def apply_dark_theme() -> None:
-    """The dark look, on top of the normal one (Today, My city and the experts' pages)."""
-    urdu = CSS_TODAY_UR + CSS_CITY_UR + CSS_EXPERT_UR if ur() else ""
-    st.markdown(CSS_TODAY + CSS_CITY + CSS_EXPERT + urdu, unsafe_allow_html=True)
+    """The dark look, on top of the normal one (every page that app.py lists in `tops`)."""
+    urdu = CSS_TODAY_UR + CSS_CITY_UR + CSS_EXPERT_UR + CSS_PAGES_UR if ur() else ""
+    st.markdown(CSS_TODAY + CSS_CITY + CSS_EXPERT + CSS_PAGES + urdu, unsafe_allow_html=True)
 
 
 def message_block(text: str) -> str:

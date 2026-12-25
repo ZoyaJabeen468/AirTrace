@@ -825,6 +825,8 @@ STR: dict[str, tuple[str, str]] = {
     "health_who": ("Who is at risk", "کس کو خطرہ ہے"),
     "health_today": ("Cities at this level", "اس درجے پر شہر"),
     "health_none": ("none", "کوئی نہیں"),
+    "hl_city": ("city", "شہر"),
+    "hl_cities": ("cities", "شہر"),
     "health_tips": ("Protect yourself", "اپنی حفاظت کریں"),
     "download": ("Download the data", "ڈیٹا ڈاؤن لوڈ کریں"),
     "table": ("Table", "ٹیبل"),
