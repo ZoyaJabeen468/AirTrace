@@ -20,6 +20,8 @@ sys.path.insert(0, str(DASH))
 import components  # noqa: E402
 import style  # noqa: E402
 import theme  # noqa: E402
+import theme_city  # noqa: E402
+import theme_today  # noqa: E402
 
 
 def _luminance(colour: str) -> float:
@@ -122,3 +124,16 @@ def test_urdu_date_with_time_keeps_its_order(monkeypatch):
     monkeypatch.setattr(ui, "ur", lambda: True)
     # day, month, then the time isolated: without the marks a browser shows the month last
     assert re.fullmatch(r"\u206724 \S+ \u206613:00\u2069\u2069", ui.pkt("2026-12-24 08:00"))
+
+
+def test_the_language_switch_makes_room_for_streamlits_own_buttons():
+    """On the public site (not on a laptop) Streamlit puts "Fork" and a GitHub button at the top
+    right, where our switch stands: they once lay over the word for Urdu."""
+    room = r":root:has\(\[data-testid=\"stToolbarActionButton\"\]\) \{--tools: 5\.6rem;\}"
+    assert re.search(r"@media \(min-width: 768px\) \{\s*" + room, theme_today.CSS_TODAY)
+    assert "right: calc(4rem + var(--tools));" in theme_today.CSS_TODAY
+    phone = theme_today.CSS_TODAY.split("@media (max-width: 767px) {", 1)[1]
+    assert re.search(r"stToolbarActions\"\] \{display: none;\}", phone)
+    for css in (theme_today.CSS_TODAY, theme_today.CSS_TODAY_UR, theme_city.CSS_CITY):
+        assert "calc(14rem + var(--tools))" in css
+    assert "calc(13rem + var(--tools))" in theme_today.CSS_TODAY

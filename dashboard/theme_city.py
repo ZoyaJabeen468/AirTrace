@@ -4,7 +4,7 @@ Colours, frame, menu, titles, marks and keys come from theme_today.py, loaded ju
 CSS_CITY = """
 <style>
 /* ---------- title row with the city list ---------- */
-.stApp .st-key-cy_head {gap: 0 24px; padding-right: 14rem; min-height: 4.5rem;
+.stApp .st-key-cy_head {gap: 0 24px; padding-right: calc(14rem + var(--tools)); min-height: 4.5rem;
   flex-wrap: nowrap;}
 .st-key-cy_head .td-head {padding-right: 0;}
 .st-key-cy_head > [data-testid="stElementContainer"] {flex: 0 0 auto; width: auto !important;}

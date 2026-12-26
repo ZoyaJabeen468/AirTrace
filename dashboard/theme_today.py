@@ -76,7 +76,7 @@ CSS_TODAY = (
 /* ---------- title row ---------- */
 .td-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 4.5rem;
-  padding: 12px 14rem 12px var(--pad); box-sizing: border-box;
+  padding: 12px calc(14rem + var(--tools)) 12px var(--pad); box-sizing: border-box;
 }
 /* on wide screens it stays in view, so the language switch never floats over the content */
 @media (min-width: 1181px) {
@@ -87,7 +87,13 @@ CSS_TODAY = (
 .td-head h1 {margin: 0; font: 600 28px/1.2 var(--cond); color: var(--ink);}
 .td-head p {margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.45;}
 .td-head p + p {color: var(--ink-3); font-size: 14px;}
-.st-key-lang_switch {top: 1.15rem;}
+/* on the public site Streamlit puts two buttons of its own at the top right ("Fork" and the code on
+   GitHub): the switch and the title rows make room. Phones have none, so there they are left out */
+:root {--tools: 0rem;}
+@media (min-width: 768px) {
+  :root:has([data-testid="stToolbarActionButton"]) {--tools: 5.6rem;}
+}
+.st-key-lang_switch {top: 1.15rem; right: calc(4rem + var(--tools));}
 .st-key-lang_switch [role="radiogroup"] {border-color: var(--edge);}
 .st-key-lang_switch [role="radiogroup"] label p {color: var(--ink-2);}
 .st-key-lang_switch label:has(input:checked) {background: var(--ink);}
@@ -403,7 +409,8 @@ CSS_TODAY = (
   .st-key-mobile_nav > div {flex: 0 0 auto; width: auto !important;}
   .st-key-mobile_nav a {padding: 0 13px; min-height: 44px; border-radius: 0;
     background: transparent;}
-  .st-key-mobile_nav {padding-right: 13rem;} /* room for the language switch, right in Urdu too */
+  /* room for the language switch, right in Urdu too */
+  .st-key-mobile_nav {padding-right: calc(13rem + var(--tools));}
   .st-key-mobile_nav a span[data-testid="stIconMaterial"] {color: var(--ink-3); font-size: 18px;}
   .st-key-lang_switch {position: absolute; top: .75rem;}
   .td-head {padding-right: var(--pad);}
@@ -425,7 +432,8 @@ CSS_TODAY = (
   [data-testid="stSidebar"][aria-expanded="false"] {width: 0 !important; min-width: 0 !important;}
   [data-testid="stSidebarNavLink"] {min-height: 50px;}
   [data-testid="stSidebarNavLink"] :is(p, span) {font-size: 17px;}
-  .st-key-lang_switch {top: .65rem;}
+  .st-key-lang_switch {top: .65rem; right: .9rem;}
+  [data-testid="stToolbarActions"] {display: none;}
   /* the button that opens the menu looks like one, and stands first */
   [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"] {font-size: 0;}
   [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"]::before {
@@ -490,7 +498,7 @@ CSS_TODAY_UR = """
 :is(.st-key-td_hero, .st-key-td_monitor, .st-key-td_month, .st-key-td_alerts, .st-key-td_fc) {
   direction: rtl;
 }
-.td-head {direction: rtl; padding: 8px 14rem 8px var(--pad);}
+.td-head {direction: rtl; padding: 8px calc(14rem + var(--tools)) 8px var(--pad);}
 .td-head h1 {font-size: 25px; line-height: 2;}
 .stApp .td-head p {line-height: 1.95;}
 .stApp p.td-what, .stApp p.td-small {line-height: 2.1;}

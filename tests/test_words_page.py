@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("streamlit")
@@ -140,6 +141,10 @@ def test_a_second_visitor_at_the_same_moment_does_not_change_the_frame(monkeypat
     monkeypatch.setattr(frame, "metadata", lambda: {"refreshed_at_utc": now})
     monkeypatch.setattr(frame, "data_age_hours", lambda *a: 1.0)
     monkeypatch.setattr(frame, "alert_feed", lambda: None)
+    # the title row asks for the newest day; no data files here, as on GitHub's test machine
+    day = {"local_date": pd.Timestamp("2026-12-25"), "city_code": "LHE", "hours_with_pm25": 24}
+    days = pd.DataFrame([day])
+    monkeypatch.setattr(overview, "table", lambda name: days)
     monkeypatch.setattr(overview, "render", lambda: st.markdown("the page itself"))
     real, places = st.navigation, []
 
