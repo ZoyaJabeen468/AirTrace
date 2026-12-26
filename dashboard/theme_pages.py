@@ -1,6 +1,6 @@
 """The everyday pages in the dark look, after Today and My city: only their own blocks (Health
 advice: classes start with hl-; Compare cities: cmp-; Smoke from fires: sm-; Get
-alerts: nt-). Colours,
+alerts: nt-; Words explained: wd-). Colours,
 frame, menu, titles and source signs come from theme_today.py, joined period buttons from
 theme_city.py, the introduction under the title, lists to choose from and tables from
 theme_expert.py; all are loaded before."""
@@ -16,7 +16,7 @@ CSS_PAGES = (
     """
 <style>
 [data-testid="stMarkdownContainer"]:has(> :is([class^="hl-"], [class^="cmp-"], [class^="sm-"],
-  [class^="nt-"],  .cmp-t)) {
+  [class^="nt-"], [class^="wd-"], .cmp-t)) {
   margin-bottom: 0;}
 .stApp .st-key-hl_levels {padding: 48px var(--pad) 56px; gap: 16px;}
 .stApp .st-key-hl_tips {padding: 50px var(--pad) 56px; gap: 24px; background: var(--surface);
@@ -303,6 +303,65 @@ CSS_PAGES = (
   .ex-outlook th:nth-child(1) {width: 17%;} .ex-outlook th:last-child {width: 27%;}
 }
 
+/* ---------- words explained: the six levels, the list of terms, three groups ---------- */
+.stApp [class*="st-key-ex_wd_"] {padding: 46px var(--pad) 50px; gap: 20px;
+  border-top: 1px solid var(--line);}
+.stApp .st-key-ex_wd_levels {border-top: 0; background: var(--surface);
+  border-bottom: 1px solid var(--line); padding-block: 40px 44px;}
+.stApp .st-key-ex_wd_0 {border-top: 0;}
+.stApp .st-key-ex_wd_1 {background: var(--surface);}
+.stApp .wd-six {list-style: none; margin: 6px 0 0; padding: 0; display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 3px;}
+.stApp .wd-six li {margin: 0; padding: 0; text-align: start;}
+.wd-six i {display: block; height: 20px;}
+.wd-six b {display: block; margin-top: 12px; padding-inline-end: 14px; font-size: 16px;
+  font-weight: 600; line-height: 1.3; color: var(--ink);}
+.wd-six bdi {display: block; margin-top: 4px; font: 600 22px/1.2 var(--cond);
+  color: var(--ink-2); font-variant-numeric: tabular-nums;}
+.wd-index {padding: 30px var(--pad) 0;}
+.stApp .wd-index h2 {margin: 0; padding: 0; font: 600 22px/1.25 var(--cond); color: var(--ink);}
+:is(.wd-index h2) [data-testid="stHeaderActionElements"] {display: none;}
+.stApp .wd-index ul {list-style: none; margin: 6px 0 0; padding: 0; display: flex;
+  flex-wrap: wrap; gap: 0 26px;}
+.stApp .wd-index li {margin: 0; padding: 0;}
+.stApp .wd-index a {display: inline-flex; align-items: center; min-height: 44px;
+  font-size: 16px; color: var(--teal); text-decoration: none;}
+.stApp .wd-index a:hover {text-decoration: underline; text-underline-offset: 4px;}
+.stApp .wd-list {margin: 0;}
+.wd-list > div {display: grid; gap: 8px 36px; padding: 24px 0; align-items: start;
+  grid-template-columns: minmax(0, 250px) minmax(0, 1fr) minmax(0, 300px);
+  border-top: 1px solid var(--line); scroll-margin-top: 90px;}
+.stApp .wd-list dt {margin: 0; font: 600 23px/1.25 var(--cond); color: var(--ink);}
+.stApp .wd-list dd {margin: 0;}
+.stApp .wd-list dd.pic {align-self: center;}
+.stApp .wd-list dd:not(.pic) p {margin: 0; max-width: 64ch; font-size: 16px; line-height: 1.55;
+  color: var(--ink);}
+.stApp .wd-list ul {list-style: none; margin: 0; padding: 0; max-width: 66ch;}
+.stApp .wd-list li {margin: 0; padding: 0 0 10px; display: grid; font-size: 16px;
+  grid-template-columns: 14px minmax(0, 1fr); gap: 12px; line-height: 1.55; color: var(--ink);}
+.wd-list li .td-mk {margin-top: .35em;}
+.wd-hair {display: flex; align-items: center; gap: 18px;}
+.wd-hair svg {flex: none; fill: var(--sunk); stroke: var(--edge);}
+.wd-hair .dot {fill: var(--teal); stroke: none;}
+.stApp :is(.wd-hair p, p.wd-dia) {margin: 0; font-size: 14px; line-height: 1.6;
+  color: var(--ink-2);}
+.stApp .wd-limit p {margin: 0; display: flex; align-items: center; gap: 2px;}
+.stApp .wd-limit p + p {margin-top: 10px;}
+.wd-limit i {width: 34px; height: 12px; background: var(--ink-3);}
+.wd-limit .one i {background: var(--ink);}
+.wd-limit b {margin-inline-start: 8px; font: 600 18px/1 var(--cond); color: var(--ink);}
+.wd-ages {display: flex; gap: 2px; max-width: 300px;}
+.wd-ages span {flex: 16; font-size: 14px; line-height: 1.4; text-align: end;
+  color: var(--ink-2); white-space: nowrap;}
+.wd-ages i {display: block; box-sizing: border-box; height: 12px; margin-bottom: 6px;
+  background: var(--ink);}
+.wd-ages span:nth-child(2) {flex: 14;} .wd-ages span:nth-child(2) i {background: var(--ink-3);}
+.wd-ages span:nth-child(3) {flex: 34;} .wd-ages span:nth-child(3) i {background: var(--edge);}
+.wd-ages span:nth-child(4) {flex: 14;}
+.wd-ages span:nth-child(4) i {background: transparent; border: 1px dashed var(--edge);}
+.stApp p.wd-dia {display: flex; align-items: center; gap: 12px;}
+.wd-dia .td-mk.p {border-color: var(--teal); width: 14px; height: 14px; margin: 0 4px;}
+
 /* ---------- smaller screens ---------- */
 @media (max-width: 1180px) {
   /* no room beside the map: the box stands at the bottom of it */
@@ -312,6 +371,9 @@ CSS_PAGES = (
   .st-key-ex_sm_map [data-testid="stColumn"] {width: 100% !important; flex: none;}
   .sm-limits {grid-template-columns: minmax(0, 1fr);}
   .stApp .ex-smoke :is(td, th):nth-child(5) {padding-inline-start: 22px;}
+  .stApp .wd-six {grid-template-columns: repeat(3, minmax(0, 1fr));}
+  .wd-list > div {grid-template-columns: minmax(0, 200px) minmax(0, 1fr);}
+  .stApp .wd-list dd.pic {grid-column: 2; margin-top: 10px;}
   .st-key-ex_nt_two > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {
     flex-direction: column;}
   .st-key-ex_nt_two [data-testid="stColumn"] {width: 100% !important; flex: none;}
@@ -361,6 +423,12 @@ CSS_PAGES = (
   .sm-now .v b {font-size: 64px;}
   .st-key-ex_nt_two [data-testid="stColumn"] {padding-block: 32px 36px;}
   .stApp .st-key-ex_nt_outlook {padding-block: 32px 40px;}
+  .stApp [class*="st-key-ex_wd_"] {padding-block: 32px 36px;}
+  .stApp .wd-six {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .wd-index {padding-top: 24px;}
+  .wd-list > div {grid-template-columns: minmax(0, 1fr); padding: 20px 0;
+    scroll-margin-top: 130px;}
+  .stApp .wd-list dd.pic {grid-column: 1;}
   .stApp .nt-steps li {grid-template-columns: 40px minmax(0, 1fr); padding: 14px 0;}
   :is(.nt-pm, .nt-src) {display: inline-flex; vertical-align: middle; gap: 10px;}
   .stApp .nt-pm > b {min-width: 0;}
@@ -414,6 +482,18 @@ CSS_PAGES_UR = """
 .stApp .nt-steps code {line-height: 1.7;}
 .st-key-nt_ask [data-testid="stTextInput"] input {text-align: right;}
 .stApp :is(.st-key-nt_open a, .st-key-nt_check button) p {line-height: 2;}
+.stApp :is(.wd-six b, .wd-index h2, .wd-index h2 span, .wd-index a, .wd-list dt, .wd-list p,
+  .wd-list li, .wd-list li span, .wd-ages span) {
+  font-family: 'IBM Plex Sans', 'Noto Nastaliq Urdu', sans-serif;}
+.wd-index {direction: rtl;}
+.stApp .wd-list dt {font-size: 20px; line-height: 2;}
+.stApp .wd-index h2 {font-size: 20px; line-height: 2;}
+.stApp :is(.wd-list dd:not(.pic) p, .wd-list li, .wd-hair p, p.wd-dia) {line-height: 2.1;}
+.stApp .wd-list li {padding-bottom: 4px;}
+.wd-list li .td-mk {margin-top: .65em;}
+.wd-six b {line-height: 1.9;}
+.wd-six bdi {text-align: right;}
+.wd-ages span {line-height: 1.9;}
 /* in Urdu the map stands at the edge of the screen: its box stands at the bottom of it */
 .st-key-ex_sm_map .deck-tooltip {transform: none !important;
   inset: auto 10px 10px auto !important;}

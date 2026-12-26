@@ -208,6 +208,13 @@ STR: dict[str, tuple[str, str]] = {
         "PM2.5، µg/m³ میں، دن کی اوسط (امریکی EPA کے درجے)۔",
     ),
     "words_terms": ("Terms", "اصطلاحات"),
+    "wd_numbers": ("The numbers", "اعداد"),
+    "wd_rest": ("Forecasts, smoke and time", "پیش گوئی، دھواں اور وقت"),
+    "wd_hair": ("Large circle: a hair, cut across", "بڑا دائرہ: بال کا کٹا ہوا سرا"),
+    "wd_dot": ("Dot: PM2.5, to the same scale", "نقطہ: PM2.5، اسی پیمانے پر"),
+    "wd_dia": ("Our predictions are drawn like this", "ہماری پیش گوئی یوں دکھائی جاتی ہے"),
+    "wd_h": ("{n} h", "{n} گھنٹے"),
+    "wd_d": ("{n} d", "{n} دن"),
     "open_tables": ("Tables", "جدول"),
     "open_tables_sub": (
         "{n} tables, updated together with this website.",

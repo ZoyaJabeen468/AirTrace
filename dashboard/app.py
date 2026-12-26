@@ -105,7 +105,7 @@ def smog_banner(on_today: bool) -> None:
             st.markdown(f":material/warning: {text}{more}", width="stretch")
             if not on_today:
                 st.page_link(
-                    nav.PAGES["notify"], label=t("banner_link"), icon=":material/notifications:"
+                    pages["notify"], label=t("banner_link"), icon=":material/notifications:"
                 )
 
 
@@ -153,17 +153,20 @@ specs = [
     ("alerts", alerts.render, "campaign", False, "expert"),
     ("open", open_data.render, "download", False, "expert"),
 ]
-nav.PAGES.clear()
+# this visitor's own pages: the list in nav.py is shared by everyone who is on the site, and
+# another visitor's page load can replace its entries while ours is still running
+pages: dict = {}
 everyone, experts = "", t("section_expert")  # "" = shown without a heading
 sections: dict[str, list] = {everyone: [], experts: []}
 for name, fn, icon, default, group in specs:
-    nav.PAGES[name] = st.Page(
+    pages[name] = st.Page(
         fn, title=t(f"page_{name}"), icon=f":material/{icon}:", url_path=name, default=default
     )
-    sections[everyone if group == "all" else experts].append(nav.PAGES[name])
+    sections[everyone if group == "all" else experts].append(pages[name])
+nav.PAGES.update(pages)
 page = st.navigation(sections, position="top")
-# the dark design (menu on the left) is on these pages; Words explained follows
-on_today = page is nav.PAGES["overview"]
+# the dark design (menu on the left): every page has its own top
+on_today = page is pages["overview"]
 tops = {
     "overview": overview.page_top,
     "city": city.page_top,
@@ -171,12 +174,13 @@ tops = {
     "compare": compare.page_top,
     "fires": fires.page_top,
     "notify": notify.page_top,
+    "words": words.page_top,
     "forecasts": forecasts.page_top,
     "reliability": reliability.page_top,
     "alerts": alerts.page_top,
     "open": open_data.page_top,
 }
-dark = {nav.PAGES[name]: top for name, top in tops.items()}
+dark = {pages[name]: top for name, top in tops.items()}
 if page in dark:
     page = st.navigation(sections, position="sidebar")
     apply_dark_theme()
