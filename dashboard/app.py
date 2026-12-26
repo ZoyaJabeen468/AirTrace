@@ -162,7 +162,7 @@ for name, fn, icon, default, group in specs:
     )
     sections[everyone if group == "all" else experts].append(nav.PAGES[name])
 page = st.navigation(sections, position="top")
-# the dark design (menu on the left) is on these pages; Get alerts and Words explained follow
+# the dark design (menu on the left) is on these pages; Words explained follows
 on_today = page is nav.PAGES["overview"]
 tops = {
     "overview": overview.page_top,
@@ -170,6 +170,7 @@ tops = {
     "health": health.page_top,
     "compare": compare.page_top,
     "fires": fires.page_top,
+    "notify": notify.page_top,
     "forecasts": forecasts.page_top,
     "reliability": reliability.page_top,
     "alerts": alerts.page_top,

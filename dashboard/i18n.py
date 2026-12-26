@@ -1138,6 +1138,7 @@ STR: dict[str, tuple[str, str]] = {
         "AirTrace کے ہر اصلی الرٹ کے آخر میں LHE-2612200815 جیسا کوڈ ہوتا ہے۔ اسے یہاں لکھیں، یا "
         "پیغام میں دیا گیا لنک دبائیں۔",
     ),
+    "verify_go": ("Check", "جانچیں"),
     "verify_input": ("Alert code", "الرٹ کوڈ"),
     "verify_ok": (
         "Genuine: AirTrace sent this alert. Below is the official text; if your message "
