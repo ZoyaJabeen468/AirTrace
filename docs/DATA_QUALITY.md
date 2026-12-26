@@ -324,6 +324,44 @@ from past tests and the average past miss next to that of repeating the last sen
 * **Live test.** Learning stops before 21 Dec 2026, so real forecasts from then on are untouched
   (`live_*`). After 50 of them in 4 weeks, a range that held under 70 % is no longer shown.
 
+### The test period from 21 December 2026 (P0.3 step 7)
+
+A test is only fair on days that played no part in building what is tested. The past-year test
+(backtest) helped choose our models, so it cannot also be the final judge. Forecasts issued from
+**21 December 2026** on are kept for that.
+
+**Rules while it runs**
+
+* Nothing is chosen or adjusted because of these days: no model, setting, feature, limit or
+  display rule. They only judge.
+* The past-year test stops before them (`TEST_PERIOD_FROM` in `forecast/backtest.py`): it has no
+  issue or target day from 21 December on. Until this step it had no end date, and its weekly run
+  had begun to take in the new days: 31 forecasts per model by 26 December. Without them its
+  results hardly change (next day 10.59 % to 10.62 % better than repeating, day after 13.62 % to
+  13.66 %).
+* The models still learn from each new day of data before they forecast, as in real use. What
+  stays fixed is the method.
+* A result counts from 50 forecasts over at least 4 weeks, for each forecast day on its own.
+  Until then the experts' page says "too few", with the count.
+* `tests/test_test_period.py` fails if the method (models, features, the issuing step and the two
+  dbt tables behind them) or a limit changes. A wanted change is first written in the table below;
+  results before and after it are then judged apart.
+
+**What was fixed when.** The models and features have not changed since before 21 December. The
+50-forecast and 4-week limits were written on 22 December, one day into the test period; some
+earlier real forecasts had already been scored by then. The rules for ranges were written on
+24 December; they learn only from days before the period.
+
+| Date | Change since 21 December | Forecast values |
+|---|---|---|
+| 22 Dec 2026 | Each forecast records its inputs (step 1) | Identical, 66 of 66 compared |
+| 22 Dec 2026 | Stale forecasts withheld on public pages (step 2) | Unchanged, display only |
+| 24 Dec 2026 | Range from past errors on the city page (step 5) | Unchanged, display only |
+
+State on 26 December: 47 forecasts from one week. The average miss is 20.5, against 23.7 for
+repeating the last sensor day. The next day is 26.8 % better and the day after 3.4 % worse. All of
+this is too few to judge.
+
 ## 6. Tests
 
 * dbt unit tests (`dbt/models/gold/_unit_tests.yml`, run on every `dbt build` on DuckDB and

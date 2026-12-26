@@ -23,6 +23,10 @@ from __future__ import annotations
 import pandas as pd
 
 TRUTH_MAX_AGE_DAYS = 2  # newer sensor truth than this, or the forecast is withheld
+# a result is judged from this many forecasts and weeks on (airtrace.forecast.quality; a test
+# keeps them in step)
+MIN_FORECASTS = 50
+MIN_WEEKS = 4
 OUR_MODELS = ("combined", "lightgbm", "lstm")
 PROVENANCE = (
     "issued_at_utc",

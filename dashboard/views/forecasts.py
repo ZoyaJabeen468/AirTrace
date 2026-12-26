@@ -52,12 +52,14 @@ def render() -> None:
             lead = ex.pick(t("cs_day"), "cs_day", days, lambda k: t(f"ex_day{k}"))
             strip_words(scored, fset, lead)
     if len(scored):
+        if fset == "live":
+            need_band(scored, lead)
         key_figures(scored, skill, fset, lead)
         d = city_results(skill, names, fset, lead)
         with st.container(key="ex_two"):
             left, right = st.columns([3, 2])
             with left:
-                model_section(scored[scored["lead_day"] == lead])
+                model_section(scored[scored["lead_day"] == lead], fset == "live" and is_few(lead))
             with right:
                 real_section()
         q = quality_results(fset)
@@ -105,14 +107,43 @@ def strip_words(scored: pd.DataFrame, fset: str, lead: int) -> None:
         write(f"<p class='ex-said'>{esc(said)}</p>")
 
 
-def real_results() -> pd.Series | None:
-    """Our real forecasts checked so far (latest issued version, both days together)."""
+def real_results(lead: int = 0, period: str = "all") -> pd.Series | None:
+    """Our real forecasts checked so far (latest issued version). Lead day 0 = both days
+    together; period "prospective" = the test period only."""
     if not has("forecast_quality"):
         return None
     q = table("forecast_quality")
-    q = q[q["forecast_set"].eq("live") & q["period"].eq("all") & q["view"].eq("latest")]
-    q = q[q["grouping"].eq("all") & q["model"].eq("combined") & q["lead_day"].eq(0)]
+    q = q[q["forecast_set"].eq("live") & q["period"].eq(period) & q["view"].eq("latest")]
+    q = q[q["grouping"].eq("all") & q["model"].eq("combined") & q["lead_day"].eq(lead)]
     return q.iloc[0] if len(q) else None
+
+
+def is_few(lead: int = 0) -> bool:
+    """Too few real forecasts to judge this day? Each day is judged on its own: both together
+    reach the limit earlier than either. Without a result of its own the answer is yes."""
+    r = real_results(lead)
+    return r is None or r["evidence"] == "insufficient"
+
+
+def need_band(scored: pd.DataFrame, lead: int) -> None:
+    """Above the figures of the real forecasts: too few to judge yet, and how many it takes."""
+    ours = scored[(scored["lead_day"] == lead) & (scored["model"] == "combined")]
+    r = real_results(lead)
+    if not is_few(lead) or ours.empty:
+        return
+    parts = [(t("ex_need_n"), int(ours["forecasts"].iloc[0]), fr.MIN_FORECASTS)]
+    if r is not None:
+        parts.append((t("ex_need_weeks"), int(r["weeks"]), fr.MIN_WEEKS))
+    meters = "".join(
+        f"<div><dt>{esc(k)}</dt><dd>{have:,}<small>{esc(t('ex_need_min', n=need))}</small></dd>"
+        f"{ex.share(have, need)}</div>"
+        for k, have, need in parts
+    )
+    said = t("ex_need_text", n=fr.MIN_FORECASTS, w=fr.MIN_WEEKS)
+    write(
+        f"<div class='ex-need' role='note'><div><h3>{esc(t('ex_need_title'))}</h3>"
+        f"<p>{esc(said)}</p></div><dl>{meters}</dl></div>"
+    )
 
 
 def key_figures(scored: pd.DataFrame, skill: pd.DataFrame | None, fset: str, lead: int) -> None:
@@ -127,8 +158,7 @@ def key_figures(scored: pd.DataFrame, skill: pd.DataFrame | None, fset: str, lea
         v = ours["skill_vs_persistence_pct"]
         said = ltr(f"{v:.1f}%".replace("-", "−"))
         # real forecasts: say so beside the number itself while there are too few of them
-        r = real_results() if fset == "live" else None
-        few = r is not None and r["evidence"] == "insufficient"
+        few = fset == "live" and is_few(lead)
         items.append((t("ex_smaller"), said, t("ex_smaller_few" if few else "ex_smaller_note")))
     if skill is not None and fset == "backtest":
         c = city_rows(skill, {}, fset, lead, "combined")["evidence"].value_counts()
@@ -165,12 +195,13 @@ def city_results(skill: pd.DataFrame | None, names: dict, fset: str, lead: int):
         models = [m for m in MODELS if m in set(here["model"])]
         model = menu(st, t("fq_model"), "cs_model", models, model_name)
         d = city_rows(skill, names, fset, lead, model)
-        if fset == "backtest":
-            n = d["evidence"].value_counts()
+        judged = d[d["view"].eq("latest")] if fset == "live" else d
+        if fset == "backtest" or not judged["evidence"].eq("insufficient").all():
+            n = judged["evidence"].value_counts()
             st.markdown(
                 t(
                     "cs_count",
-                    n=len(d),
+                    n=len(judged),
                     better=n.get("better_than_persistence", 0),
                     unclear=n.get("no_clear_difference", 0),
                     worse=n.get("worse_than_persistence", 0),
@@ -236,8 +267,10 @@ def city_grid(d: pd.DataFrame, held: set[str]) -> str:
 # ---------------------------------------------------------------- by model, and in real use
 
 
-def model_section(d: pd.DataFrame) -> None:
+def model_section(d: pd.DataFrame, few: bool = False) -> None:
     title(t("ex_model_title"), t("ex_model_sub"))
+    if few:
+        st.caption(t("ex_smaller_few"))
     if d.empty:
         st.info(t("no_scores"))
         return
@@ -272,7 +305,18 @@ def real_section() -> None:
     if r is None:
         return
     title(t("ex_real_title"))
-    few = r["evidence"] == "insufficient"
+    real_facts(r)
+    if r["evidence"] == "insufficient":
+        st.markdown(f"{t('ex_real_text')} {t('sc_live_note')}")
+    # the test period on its own: nothing was chosen with these days
+    since = real_results(period="prospective")
+    if since is not None:
+        write(f"<h3 class='ex-since'>{esc(t('ex_since_title'))}</h3>")
+        real_facts(since)
+        st.markdown(t("ex_since_text"))
+
+
+def real_facts(r: pd.Series) -> None:
     tag = f"<span class='ex-tag'>{esc(t('fq_ev_' + r['evidence']))}</span>"
     facts = (
         (t("ex_real_n"), f"{int(r['forecasts']):,}"),
@@ -282,7 +326,6 @@ def real_section() -> None:
     three = "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in facts)
     write(f"<div class='ex-real'>{tag}</div>")
     write(f"<dl class='ex-three'>{three}</dl>")
-    st.markdown(f"{t('ex_real_text')} {t('sc_live_note')}" if few else t("sc_live_note"))
 
 
 # ---------------------------------------------------------------- by input data quality
@@ -593,7 +636,7 @@ def forecast_table(names: dict) -> None:
 
 def score_tables(sc: pd.DataFrame, fset: str, names: dict) -> None:
     section(t("scorecard"), t("skill_caption"))
-    if fset == "live":
+    if fset == "live" and is_few():
         st.caption(t("sc_live_note"))
     by = sc[(sc["forecast_set"] == fset) & (sc["model"] != "persistence")]
     models = [m for m in MODELS if m in set(by["model"])]

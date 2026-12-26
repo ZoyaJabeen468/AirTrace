@@ -1520,3 +1520,36 @@ the site, and the frame around the pages moved to `dashboard/frame.py`.
    everyone waits. It stays the fallback.
 3. **What does a page do that is already open?** It keeps the version it started with until its
    next full load.
+
+## P0-3 step 7: A test nobody studies for
+
+**Why.** We picked our models with the past-year test. If we also use it as the final grade, we
+grade ourselves on questions we have already seen. New days from 21 December 2026 are the real
+exam, and early marks from a handful of days must not be read as a result.
+
+**What changed.** The past-year test stops before 21 December. The page for experts says how many
+real forecasts have been checked and how many it takes. A test in the code fails if someone
+changes the forecast method or the limits without writing it down.
+
+**What we found.** The past-year test had no end date. Every Sunday it would have taken in more
+of the exam days, without any error or warning.
+
+**Terms.**
+* *Holdout (test) period*: data kept aside that no decision may use.
+* *Data leakage*: information from the test reaching the model or the choices behind it. Results
+  then look better than real use.
+* *Prospective evaluation*: judging forecasts that were issued before the outcome was known.
+* *Sample size*: how many cases a result rests on. Days in a row are alike, so 50 forecasts from
+  one week say less than 50 from four weeks. That is why we ask for both.
+* *Fingerprint (hash)*: a short code worked out from a text. Change the text and the code changes,
+  so a test can notice it.
+
+### Interview questions
+
+1. **Your live skill was +18 %. Why not advertise it?** It rested on 46 forecasts from two weeks.
+   In the test period alone, the next day looked better and the day after slightly worse. Neither
+   can be judged yet.
+2. **Do the models stand still during the test period?** No. They learn from each new day, as in
+   real use. The method stands still: same features, settings and limits.
+3. **What if you must fix a bug in it?** Write down what changed and when, and judge the results
+   before and after apart.

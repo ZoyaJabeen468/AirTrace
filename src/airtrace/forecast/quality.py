@@ -55,6 +55,7 @@ import numpy as np
 import pandas as pd
 
 from airtrace.common.logging import get_logger
+from airtrace.forecast.backtest import TEST_PERIOD_FROM
 from airtrace.forecast.predict import PROVENANCE_COLUMNS
 from airtrace.forecast.predict import provenance as issue_provenance
 from airtrace.publish.daily_alerts import LEVELS, input_state
@@ -63,7 +64,7 @@ log = get_logger("forecast.quality")
 
 OUR_MODELS = ("combined", "lightgbm", "lstm")
 BASE_MODEL = "lightgbm"  # issued in every live version: CAMS is scored on its rows
-PROSPECTIVE_FROM = pd.Timestamp("2026-12-21")  # issue day; its first version has no record yet
+PROSPECTIVE_FROM = TEST_PERIOD_FROM  # issue day; its first version has no record yet
 PKT = pd.Timedelta(hours=5)
 MIN_FORECASTS = 50  # fewer scored forecasts than this: "insufficient"
 MIN_WEEKS = 4  # fewer distinct issue weeks than this: "insufficient"

@@ -924,12 +924,12 @@ STR: dict[str, tuple[str, str]] = {
         "جانچی گئی اصل پیش گوئیاں",
     ),
     "ex_real_few": (
-        "Too few to judge yet, from {c} cities",
-        "فیصلے کے لیے ابھی بہت کم، {c} شہروں سے",
+        "Both days together, from {c} cities. Too few to judge yet",
+        "دونوں دن ملا کر، {c} شہروں سے۔ فیصلے کے لیے ابھی بہت کم",
     ),
     "ex_real_from": (
-        "From {c} cities",
-        "{c} شہروں سے",
+        "Both days together, from {c} cities",
+        "دونوں دن ملا کر، {c} شہروں سے",
     ),
     "ex_city_title": (
         "Better or worse than repeating, by city",
@@ -1002,6 +1002,34 @@ STR: dict[str, tuple[str, str]] = {
     "ex_real_text": (
         "That is too few to say whether the forecast is better in real use.",
         "یہ اتنی کم ہیں کہ ابھی نہیں کہا جا سکتا کہ اصل استعمال میں پیش گوئی بہتر ہے یا نہیں۔",
+    ),
+    "ex_need_title": (
+        "Too few real forecasts to judge yet",
+        "اصل پیش گوئیاں ابھی فیصلے کے لیے بہت کم ہیں",
+    ),
+    "ex_need_text": (
+        "The figures below can still change a lot. We call a result better or worse only after at least {n} forecasts from {w} different weeks. We do not move this limit because of the results.",
+        "نیچے کے اعداد ابھی کافی بدل سکتے ہیں۔ ہم کسی نتیجے کو بہتر یا خراب تبھی کہتے ہیں جب کم از کم {w} مختلف ہفتوں کی {n} پیش گوئیاں ہوں۔ ہم نتائج کی وجہ سے یہ حد نہیں بدلتے۔",
+    ),
+    "ex_need_n": (
+        "Checked for this day",
+        "اس دن کے لیے جانچی گئیں",
+    ),
+    "ex_need_weeks": (
+        "Weeks covered",
+        "شامل ہفتے",
+    ),
+    "ex_need_min": (
+        "at least {n} needed",
+        "کم از کم {n} درکار",
+    ),
+    "ex_since_title": (
+        "Test period since 21 December 2026",
+        "21 دسمبر 2026 سے جانچ کا دور",
+    ),
+    "ex_since_text": (
+        "The forecast method was fixed before this period, and we do not adjust it because of these results. That makes it our fairest check of real use.",
+        "پیش گوئی کا طریقہ اس دور سے پہلے طے ہو چکا تھا، اور ہم ان نتائج کی وجہ سے اسے نہیں بدلتے۔ اس لیے یہ اصل استعمال کی سب سے منصفانہ جانچ ہے۔",
     ),
     "ex_q_title": (
         "How much the input data matters",

@@ -166,9 +166,24 @@ CSS_EXPERT = """
 .ex-swatch.hi {background: #b3a3d6;}
 
 /* ---------- real forecasts so far ---------- */
-.ex-three {margin: 0; display: flex; flex-wrap: wrap; gap: 16px 44px;}
+.ex-three {margin: 0; display: flex; flex-wrap: wrap; gap: 16px 34px;}
 .ex-three dt {font-size: 15px; font-weight: 400; color: var(--ink-2);}
 .ex-three dd {margin: 6px 0 0; font: 600 30px/1.1 var(--cond); color: var(--ink);}
+.stApp h3.ex-since {margin: 30px 0 12px; padding: 22px 0 0; border-top: 1px solid var(--line);
+  font: 600 19px/1.4 var(--cond); color: var(--ink);}
+/* too few real forecasts: a quiet band, and how far they are from the limit */
+.ex-need {display: flex; flex-wrap: wrap; align-items: center; gap: 18px 56px;
+  padding: 20px var(--pad); background: var(--ground); border-bottom: 1px solid var(--line);}
+.ex-need > div {flex: 1 1 420px;}
+.stApp .ex-need h3 {margin: 0; padding: 0; font: 600 20px/1.4 var(--cond); color: var(--caution);}
+.stApp .ex-need p {margin: 6px 0 0; max-width: 76ch; font-size: 16px; line-height: 1.55;
+  color: var(--ink-2);}
+.ex-need dl {margin: 0; display: flex; flex-wrap: wrap; gap: 16px 40px;}
+.ex-need dl > div {width: 210px;}
+.ex-need dt {font-size: 15px; font-weight: 400; color: var(--ink-2);}
+.ex-need dd {margin: 4px 0 8px; font: 600 28px/1.2 var(--cond); color: var(--ink);}
+.ex-need dd small {margin-inline-start: 10px; font: 400 15px 'IBM Plex Sans', sans-serif;
+  color: var(--ink-2);}
 
 /* ---------- the full tables ---------- */
 .stApp [class*="st-key-ex_t_"] {gap: 10px; padding: 22px 0 0;}
@@ -261,20 +276,22 @@ CSS_EXPERT_UR = """
 <style>
 .stApp :is(.ex-intro p, .ex-said, .ex-count, .ex-grp h3, .ex-grp h3 span, .ex-grp b, .ex-grp span,
   .ex-t th, .ex-t td, .ex-t small, .ex-res, .ex-tag, .ex-three dt, .ex-msgs h3, .ex-msgs p,
-  .ex-msgs .sim),
+  .ex-msgs .sim, .ex-need p, .ex-need dt, .ex-need dd small),
 .stApp [class*="st-key-ex_"] :is([data-testid="stRadio"], [data-testid="stSelectbox"]) p,
 .stApp [class*="st-key-ex_"] [data-testid="stSelectbox"] :is(input, [data-baseweb="select"] div) {
   font-family: 'IBM Plex Sans', 'Noto Nastaliq Urdu', sans-serif;
 }
 .ex-intro, .stApp [class*="st-key-ex_"], .td-kpi {direction: rtl;}
-.stApp .ex-t td.big, .ex-num b, .ex-three dd {font-family: 'IBM Plex Sans Condensed',
+.stApp .ex-t td.big, .ex-num b, .ex-three dd, .stApp .ex-need :is(h3, dd),
+.stApp h3.ex-since {font-family: 'IBM Plex Sans Condensed',
   'Noto Nastaliq Urdu', sans-serif;}
-.stApp .ex-intro p, .stApp p.ex-said, .stApp [class*="st-key-ex_"] p.ex-count,
+.stApp .ex-intro p, .stApp p.ex-said, .stApp .ex-need p, .stApp [class*="st-key-ex_"] p.ex-count,
 [class*="st-key-ex_"] [data-testid="stMarkdownContainer"] > p,
 [class*="st-key-ex_"] [data-testid="stCaptionContainer"] p,
 :is([class*="st-key-ex_"]) [data-testid="stAlertContainer"] p,
 .ex-msgs .aq-msg, .stApp .ex-msgs p.when {line-height: 2.1;}
-.stApp .ex-t :is(th, td), .ex-grp > :is(b, span), .ex-three dt, .ex-t small {line-height: 2;}
+.stApp .ex-t :is(th, td), .ex-grp > :is(b, span), .ex-three dt, .ex-t small,
+.ex-need dt, .stApp .ex-need h3, .stApp h3.ex-since {line-height: 2;}
 .stApp .ex-t :is(th, td) {padding-block: 5px;}
 .stApp .ex-grp h3, .stApp .ex-grp h3 span, .ex-msgs h3 {font-size: 19px; line-height: 2;}
 .ex-tag, .ex-msgs .sim {line-height: 2; padding-block: 0;}

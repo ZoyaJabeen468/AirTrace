@@ -218,6 +218,81 @@ def test_real_forecasts_never_look_like_a_result_while_few(lang, said):
     assert "ex-mk b'" not in page_html(at)  # nothing is marked as clearly better
 
 
+def live_tables(day1=(47, 2, "insufficient"), both=(87, 2, "insufficient"), cities=None) -> dict:
+    """Real forecasts: (forecasts, weeks, result) for the next day and for both days together."""
+    base = quality_rows().iloc[0].to_dict()
+    rows = []
+    for period in ("all", "prospective"):
+        for lead, (n, weeks, found) in {1: day1, 2: (40, 2, "insufficient"), 0: both}.items():
+            rows.append(base | {"period": period, "lead_day": lead, "forecasts": n - 5 * (
+                period == "prospective"), "weeks": weeks, "evidence": found})  # fmt: skip
+    score = score_rows("live").assign(forecasts=day1[0])
+    skill = skill_rows("live", None if cities else "insufficient")
+    return forecast_tables("live") | {
+        "forecast_quality": pd.concat([pd.DataFrame(rows), quality_rows().iloc[1:]]),
+        "forecast_scorecard": score,
+        "forecast_city_skill": skill,
+    }  # fmt: skip
+
+
+def live_page(tables: dict, lang: str = "en"):
+    from streamlit.testing.v1 import AppTest
+
+    data = {k: v.to_json(orient="split") for k, v in tables.items()}
+    kw = {"page": "forecasts", "dash": str(DASH), "data": data, "lang": lang}
+    at = AppTest.from_function(page_script, kwargs=kw)
+    at.session_state["fc_set"] = "live"
+    at.run(timeout=60)
+    assert not at.exception, at.exception
+    return at
+
+
+@pytest.mark.parametrize("lang", ["en", "ur"])
+def test_the_band_says_how_many_real_forecasts_are_still_needed(lang):
+    at = live_page(live_tables(), lang)
+    page = page_html(at)
+    band = page.split("class='ex-need'")[1].split("</dl>")[0]
+    assert i18n.STR["ex_need_title"][lang == "ur"] in band
+    assert "<dd>47<small>" in band and "<dd>2<small>" in band
+    assert "50" in band and "4" in band
+    assert "width:94.0%" in band and "width:50.0%" in band  # 47 of 50, 2 of 4
+    # it stands above the first figure
+    assert page.index("class='ex-need'") < page.index("ex-kpi")
+
+
+def test_the_band_belongs_to_the_real_forecasts_only():
+    assert "class='ex-need'" not in page_html(render("forecasts", forecast_tables()))
+
+
+def test_each_day_is_judged_on_its_own():
+    """Both days together pass 50 forecasts and 4 weeks before the next day alone does. The
+    warning beside the next day's percentage must not go away then."""
+    at = live_page(live_tables((44, 4, "insufficient"), (86, 4, "no_clear_difference")))
+    assert "class='ex-need'" in page_html(at)
+    assert words(at).count("Too few forecasts to judge yet") >= 1
+
+
+def test_the_warning_goes_away_when_there_are_enough():
+    enough = (61, 5, "no_clear_difference")
+    at = live_page(live_tables(enough, (120, 5, "no_clear_difference"), cities=True))
+    seen = words(at)
+    assert "class='ex-need'" not in page_html(at)
+    assert "Too few forecasts to judge yet" not in seen
+    # a city that can be judged is counted, instead of "too few to judge any city"
+    assert not [w for w in at.warning if w.value == i18n.STR["cs_note_live"][0]]
+    assert "Better than persistence in **1 of 3** cities" in seen
+
+
+@pytest.mark.parametrize("lang", ["en", "ur"])
+def test_the_test_period_stands_on_its_own(lang):
+    at = live_page(live_tables(), lang)
+    page = page_html(at)
+    after = page.split("class='ex-since'")[1]
+    assert i18n.STR["ex_since_title"][lang == "ur"] in after
+    assert "<dd>82</dd>" in after  # its own 82 forecasts, not the 87 since the start
+    assert i18n.STR["ex_since_text"][lang == "ur"] in after
+
+
 # ---------------------------------------------------------------- which data to trust
 
 

@@ -7,6 +7,9 @@ before the month began, forecast every day of that month, then move on. No model
 sees the future. In particular, a training row whose TARGET day falls in the test month
 has its target hidden.
 
+It stops before TEST_PERIOD_FROM (P0.3 step 7). Results of this test are what we choose models
+and settings with, so the days kept for judging the real forecasts must not be in it.
+
 Writes data/forecast/backtest/predictions.parquet (one row per model, city, issue day and
 lead day), which dbt scores in fct_forecast_scorecard.
 """
@@ -25,6 +28,10 @@ from airtrace.common.logging import get_logger
 from airtrace.forecast.features import HORIZONS, load_features, make_supervised
 
 log = get_logger("forecast.backtest")
+
+# Days from here on only judge the forecasts we really issued (docs/DATA_QUALITY.md, "The test
+# period"). Moving it forward uses up those days: do it only with a new, later period.
+TEST_PERIOD_FROM = pd.Timestamp("2026-12-21")
 
 
 def model_factory(name: str):
@@ -60,10 +67,14 @@ def to_long(rows: pd.DataFrame, preds: dict, model: str, trained_until) -> pd.Da
     return pd.concat(parts, ignore_index=True)
 
 
-def walk_forward(sup: pd.DataFrame, start: str, models: list[str]) -> pd.DataFrame:
+def walk_forward(
+    sup: pd.DataFrame, start: str, models: list[str], before: pd.Timestamp = TEST_PERIOD_FROM
+) -> pd.DataFrame:
+    """Forecasts for target days before `before`, month by month."""
     # only forecast cities that have ground truth (others can't be scored or learned)
     cities = set(sup.loc[sup["truth_lag0"].notna(), "city_code"])
     sup = sup[sup["city_code"].isin(cities)]
+    sup = sup[sup["issue_date"] < before]
     months = pd.date_range(start, sup["issue_date"].max(), freq="MS")
     out = []
     for m0 in months:
@@ -90,7 +101,10 @@ def walk_forward(sup: pd.DataFrame, start: str, models: list[str]) -> pd.DataFra
             )
     from airtrace.forecast.models import add_combined
 
-    return add_combined(pd.concat(out, ignore_index=True))
+    long = pd.concat(out, ignore_index=True)
+    # the last issue days reach into the test period with one or both of their target days
+    long = long[pd.to_datetime(long["target_date"]) < before].reset_index(drop=True)
+    return add_combined(long)
 
 
 def main(argv: list[str] | None = None) -> int:

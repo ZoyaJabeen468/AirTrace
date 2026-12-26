@@ -299,7 +299,8 @@ EXTRA_DOCS = {
     "than the day before), unavailable (no truth or no CAMS), or not_recorded (issued "
     "before P0.3: unknown, not missing).",
     "forecast_quality": "Forecast accuracy by input-data quality (P0.3 step 3; evaluation "
-    "only, no forecast is changed). One row per `forecast_set` (backtest = walk-forward test, "
+    "only, no forecast is changed). One row per `forecast_set` (backtest = walk-forward test "
+    "on days before 21 Dec 2026, "
     "its input state RECONSTRUCTED from today's rebuilt data; live = issued forecasts, input "
     "state as RECORDED, or `not_recorded` for older versions), `period` (all; prospective = "
     "live forecasts issued from 21 Dec 2026), `view` (backtest: only; live: first = first "
