@@ -78,7 +78,12 @@ def test_interface_text_comes_from_the_translation_table():
     """No English sentence is written straight into a Streamlit call, where Urdu readers
     would see it untranslated."""
     found = []
-    for path in [DASH / "app.py", DASH / "components.py", *(DASH / "views").glob("*.py")]:
+    for path in [
+        DASH / "app.py",
+        DASH / "frame.py",
+        DASH / "components.py",
+        *(DASH / "views").glob("*.py"),
+    ]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             f = getattr(node, "func", None)
             if not (isinstance(f, ast.Attribute) and getattr(f.value, "id", "") == "st"):

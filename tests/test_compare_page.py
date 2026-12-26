@@ -218,4 +218,4 @@ def test_the_wording_is_there_in_both_languages(lang):
 
 def test_city_colours_are_no_air_level_and_the_page_is_dark():
     assert len(set(style.SERIES)) == 4 and not set(style.SERIES) & set(style.DARK_COLORS)
-    assert '"compare": compare.page_top' in (DASH / "app.py").read_text(encoding="utf-8")
+    assert '"compare": compare.page_top' in (DASH / "frame.py").read_text(encoding="utf-8")

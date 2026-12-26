@@ -149,7 +149,7 @@ def apply_theme() -> None:
 
 
 def apply_dark_theme() -> None:
-    """The dark look, on top of the normal one (every page that app.py lists in `tops`)."""
+    """The dark look, on top of the normal one (every page that frame.py lists in `tops`)."""
     urdu = CSS_TODAY_UR + CSS_CITY_UR + CSS_EXPERT_UR + CSS_PAGES_UR if ur() else ""
     st.markdown(CSS_TODAY + CSS_CITY + CSS_EXPERT + CSS_PAGES + urdu, unsafe_allow_html=True)
 

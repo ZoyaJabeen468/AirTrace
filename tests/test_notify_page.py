@@ -216,4 +216,4 @@ def test_the_wording_is_there_in_both_languages(lang):
 
 
 def test_the_page_wears_the_dark_design():
-    assert '"notify": notify.page_top' in (DASH / "app.py").read_text(encoding="utf-8")
+    assert '"notify": notify.page_top' in (DASH / "frame.py").read_text(encoding="utf-8")

@@ -144,7 +144,9 @@ def test_plain_language_text_is_complete_in_both_languages():
 def test_every_page_has_a_title_and_a_menu_section():
     import i18n
 
-    src = (Path(__file__).resolve().parents[1] / "dashboard" / "app.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "dashboard" / "frame.py").read_text(
+        encoding="utf-8"
+    )
     for page in ("overview", "city", "health", "compare", "fires", "words", "forecasts",
                  "reliability", "alerts", "open"):  # fmt: skip
         assert f"page_{page}" in i18n.STR and f'("{page}", ' in src

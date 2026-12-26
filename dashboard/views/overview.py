@@ -72,7 +72,7 @@ def todays_cities(cities: pd.DataFrame, daily: pd.DataFrame, latest) -> pd.DataF
 
 
 def page_top(updated: str) -> None:
-    """Title, which day the numbers are from and when they were updated (called by app.py, so
+    """Title, which day the numbers are from and when they were updated (called by frame.py, so
     that it stands above the smog strip)."""
     latest = latest_day(table("city_daily"))
     days = f"{esc(t('ov_when', day=weekday_label(latest)))} · {rich(updated)}"

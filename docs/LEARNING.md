@@ -1493,3 +1493,30 @@ have been, using history instead of an invented confidence figure.
    none.
 3. **Why not say "80 % confident"?** The figure describes past forecasts as a group. It is not the
    chance that this one is right.
+
+## UI-10: Updating a site while people are using it
+
+**Why.** All visitors share one running Python. When new code arrived, one visitor's page load
+threw the old code out of memory while other pages were still loading it. In a test with five
+visitors and seven updates, most page loads failed or mixed two versions.
+
+**What changed.** `dashboard/fresh.py` loads the site's own code as one set. `app.py` only starts
+the site, and the frame around the pages moved to `dashboard/frame.py`.
+
+**Terms.**
+* *Race condition*: a result that depends on who happens to be first. It comes and goes, so it
+  rarely shows when one person tries the site alone.
+* *Lock*: only one thread may pass at a time; the others wait. Here: one visitor loads the new
+  code, and the rest then use it.
+* *Atomic*: all or nothing. A visitor gets the whole old version or the whole new one.
+* *Mutation check*: take one protection out on purpose and see whether a test fails. If none
+  does, that protection is untested.
+
+### Interview questions
+
+1. **How did you find it?** By reading the reload code, then proving it: a script updated a copy
+   of the site while visitors kept loading pages, and counted errors and mixed versions.
+2. **Why not just restart the site?** A restart also works, but someone has to remember it and
+   everyone waits. It stays the fallback.
+3. **What does a page do that is already open?** It keeps the version it started with until its
+   next full load.

@@ -256,4 +256,4 @@ def test_no_smoke_data_for_the_day_is_said():
 
 def test_fire_colour_is_no_air_level_and_the_page_is_dark():
     assert style.FIRE not in style.DARK_COLORS
-    assert '"fires": fires.page_top' in (DASH / "app.py").read_text(encoding="utf-8")
+    assert '"fires": fires.page_top' in (DASH / "frame.py").read_text(encoding="utf-8")

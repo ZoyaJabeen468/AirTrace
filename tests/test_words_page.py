@@ -115,9 +115,9 @@ def test_the_drawings_agree_with_the_text_and_the_code():
 
 
 def test_every_page_of_the_site_now_wears_the_dark_design():
-    app = (DASH / "app.py").read_text(encoding="utf-8")
-    listed = set(re.findall(r'^    \("(\w+)", \w+\.render', app, re.M))
-    dark = set(re.findall(r'^    "(\w+)": \w+\.page_top', app, re.M))
+    app = (DASH / "frame.py").read_text(encoding="utf-8")
+    listed = set(re.findall(r'^ +\("(\w+)", \w+\.render', app, re.M))
+    dark = set(re.findall(r'^ +"(\w+)": \w+\.page_top', app, re.M))
     assert listed == dark and len(listed) == 11
 
 
@@ -126,16 +126,20 @@ def test_a_second_visitor_at_the_same_moment_does_not_change_the_frame(monkeypat
     """The list of pages in nav.py is shared by all visitors. When another visitor's page load
     refills it in the middle of ours, ours must still get the dark frame (it once came out in the
     old light one, or without the page it was looking for)."""
-    import loader
+    import frame
+    import fresh
     import nav
     import streamlit as st
     from streamlit.testing.v1 import AppTest
     from views import overview
 
     now = "2026-12-26T00:00:00+00:00"
-    monkeypatch.setattr(loader, "metadata", lambda: {"refreshed_at_utc": now})
-    monkeypatch.setattr(loader, "data_age_hours", lambda *a: 1.0)
-    monkeypatch.setattr(loader, "alerts", lambda: None)
+    # app.py must run these modules, with the stand-ins below, and not load them once more
+    loaded = (fresh.stamp(DASH), fresh._ours(DASH))
+    monkeypatch.setitem(fresh._state().sets, DASH, loaded)
+    monkeypatch.setattr(frame, "metadata", lambda: {"refreshed_at_utc": now})
+    monkeypatch.setattr(frame, "data_age_hours", lambda *a: 1.0)
+    monkeypatch.setattr(frame, "alert_feed", lambda: None)
     monkeypatch.setattr(overview, "render", lambda: st.markdown("the page itself"))
     real, places = st.navigation, []
 

@@ -144,5 +144,5 @@ def test_style_variables_exist_and_no_air_level_colour_is_borrowed():
 
 
 def test_the_page_wears_the_dark_design():
-    app = (DASH / "app.py").read_text(encoding="utf-8")
+    app = (DASH / "frame.py").read_text(encoding="utf-8")
     assert '"health": health.page_top' in app

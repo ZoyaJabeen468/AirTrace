@@ -249,7 +249,7 @@ def pick_city(cities: pd.DataFrame) -> str:
 
 def page_top(updated: str) -> None:
     """The city's name, which day the numbers are from, and the list to change the city (called by
-    app.py, so that it stands above the smog strip)."""
+    frame.py, so that it stands above the smog strip)."""
     cities = table("cities")
     with st.container(key="cy_head", horizontal=True, vertical_alignment="center"):
         head = st.container(width="stretch")

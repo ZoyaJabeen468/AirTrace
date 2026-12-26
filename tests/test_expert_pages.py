@@ -280,7 +280,7 @@ def test_test_alerts_are_marked_and_messages_stay_whole():
 
 
 def test_all_expert_pages_wear_the_dark_design():
-    app = (DASH / "app.py").read_text(encoding="utf-8")
+    app = (DASH / "frame.py").read_text(encoding="utf-8")
     for name in ("forecasts", "reliability", "alerts", "open"):
         assert re.search(rf'"{name}": \w+\.page_top', app), name
     assert nav is not None and json.dumps(sorted(ex.EVIDENCE)) == json.dumps(
