@@ -1,4 +1,4 @@
-"""The charts of the city page and the Compare page, in the dark look.
+"""The charts of the city, Compare and Smoke pages, in the dark look.
 
 Marks say what a number is: filled dot or bar = sensors, half dot = partly estimated, empty dot or
 outlined bar = computer estimate, open diamond = our prediction. Colour is the air level and
@@ -14,7 +14,7 @@ import provenance as pv
 from components import MONTHS_EN
 from dark import SHAPE, colour
 from i18n import MONTHS_UR
-from style import CAMS_LINE, CATEGORIES, DARK, DARK_COLORS, HEAT
+from style import CAMS_LINE, CATEGORIES, DARK, DARK_COLORS, FIRE, HEAT
 from ui import cat_name, day_label, ltr, pm_fmt, prov_label, t, ur
 
 HALF_DOT = "M0,-1A1,1,0,0,0,0,1Z"  # the left half of a circle
@@ -375,6 +375,57 @@ def hour_bars(h: pd.DataFrame, phone: bool) -> alt.LayerChart:
             y=alt.value(10), text="day:N"
         ),
     ).properties(height=290)
+
+
+def smoke_bars(h: pd.DataFrame, start, end, phone: bool) -> alt.LayerChart:
+    """One city's smoke risk (0 to 100), one bar per calendar day from start to end. A day without
+    a score has no bar; pointing at it says so."""
+    days = pd.DataFrame({"local_date": pd.date_range(pd.Timestamp(start), pd.Timestamp(end))})
+    h = h.assign(local_date=pd.to_datetime(h["local_date"]))
+    d = days.merge(h, on="local_date", how="left")
+
+    def words(col: str) -> list[str]:
+        return ["–" if pd.isna(v) else f"{v:.0f}" for v in d[col]]
+
+    bars = pd.DataFrame(
+        {
+            "i": range(len(d)),
+            "score": d["smoke_risk_score"],
+            "said": d["local_date"].map(day_label),
+            "risk": words("smoke_risk_score"),
+            "fires": words("upwind_fires_48h"),
+            "pm": d["pm25_best_mean"].map(pm_fmt),
+        }
+    )
+    ticks = _day_ticks(d["local_date"], phone)
+    x = alt.X(
+        "i:O",
+        scale=alt.Scale(domain=list(range(len(d))), paddingInner=0.18, paddingOuter=0.05),
+        axis=named_axis(ticks, ticks=False, labelOverlap=False),
+    )
+    y = alt.Y("score:Q", title=None, scale=alt.Scale(domain=[0, 100], nice=False),
+              axis=alt.Axis(values=[0, 50, 100] if phone else [0, 25, 50, 75, 100],
+                            domain=False, ticks=False))  # fmt: skip
+    near = alt.selection_point(fields=["i"], on="pointerover", empty=False)
+    base = alt.Chart(bars).encode(x=x)
+    return alt.layer(
+        base.transform_filter("isValid(datum.score)")
+        .mark_bar()
+        .encode(y=y, color=alt.condition(near, alt.value(DARK["ink"]), alt.value(FIRE))),
+        # the whole height of a day answers to the pointer, also where there is no bar
+        base.mark_bar(opacity=0.001, color=DARK["ink"])
+        .encode(
+            y=alt.value(0),
+            y2=alt.value("height"),
+            tooltip=[
+                alt.Tooltip("said:N", title=t("day")),
+                alt.Tooltip("risk:N", title=t("attr_score")),
+                alt.Tooltip("fires:N", title=t("upwind_fires")),
+                alt.Tooltip("pm:N", title=t("pm25")),
+            ],
+        )
+        .add_params(near),
+    ).properties(height=210 if phone else 270)
 
 
 def month_hours(hm: pd.DataFrame, phone: bool) -> alt.Chart:

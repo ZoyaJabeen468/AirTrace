@@ -1,7 +1,8 @@
 """The everyday pages in the dark look, after Today and My city: only their own blocks (Health
-advice: classes start with hl-; Compare cities: cmp-). Colours, frame, menu, titles and source
-signs come from theme_today.py, joined period buttons from theme_city.py, the introduction under
-the title, lists to choose from and tables from theme_expert.py; all are loaded before."""
+advice: classes start with hl-; Compare cities: cmp-; Smoke from fires: sm-). Colours,
+frame, menu, titles and source signs come from theme_today.py, joined period buttons from
+theme_city.py, the introduction under the title, lists to choose from and tables from
+theme_expert.py; all are loaded before."""
 
 # a warning sign as a drawing, in the sand of the site's warnings (%23 = #)
 _SIGN = (
@@ -13,7 +14,8 @@ _SIGN = (
 CSS_PAGES = (
     """
 <style>
-[data-testid="stMarkdownContainer"]:has(> :is([class^="hl-"], [class^="cmp-"], .cmp-t)) {
+[data-testid="stMarkdownContainer"]:has(> :is([class^="hl-"], [class^="cmp-"], [class^="sm-"],
+  .cmp-t)) {
   margin-bottom: 0;}
 .stApp .st-key-hl_levels {padding: 48px var(--pad) 56px; gap: 16px;}
 .stApp .st-key-hl_tips {padding: 50px var(--pad) 56px; gap: 24px; background: var(--surface);
@@ -133,8 +135,102 @@ CSS_PAGES = (
   .stApp .ex-cmp :is(td, th):nth-child(6) {padding-inline-start: 34px;}
 }
 
+/* ---------- smoke: the map with the chosen city beside it ---------- */
+.stApp .st-key-ex_sm_map {padding: 44px var(--pad) 48px; gap: 22px; background: var(--surface);
+  border-bottom: 1px solid var(--line);}
+.stApp .st-key-ex_sm_risk {padding: 48px var(--pad) 52px; gap: 18px;}
+.stApp .st-key-ex_sm_history {padding: 48px var(--pad) 44px; gap: 18px;
+  background: var(--surface); border-block: 1px solid var(--line);}
+.stApp .st-key-ex_sm_limits {padding: 48px var(--pad) 56px; gap: 24px;}
+.st-key-ex_sm_map [data-testid="stHorizontalBlock"] {gap: 36px; flex-wrap: nowrap;}
+.st-key-ex_sm_map .st-key-td_map {height: 660px;}
+.st-key-ex_sm_map .st-key-td_map [data-testid="stDeckGlJsonChartZoomButton"] {top: 12px;
+  right: 50px;}
+.st-key-ex_sm_map .st-key-td_map [data-testid="stElementToolbar"] {top: 98px; right: 12px;}
+/* the box beside the pointer may leave the map, or words at its right edge would be cut */
+.st-key-ex_sm_map .deck-tooltip {white-space: nowrap;}
+.st-key-ex_sm_map .st-key-td_map {z-index: 2;}
+.st-key-ex_sm_map :is(.st-key-td_map, [data-testid="stDeckGlJsonChart"],
+  [data-testid="stDeckGlJsonChart"] div:has(.deck-tooltip)) {overflow: visible !important;}
+.stApp .st-key-sm_panel {gap: 22px;}
+.stApp .sm-now p {margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2);}
+.stApp .sm-now p.v {display: flex; align-items: baseline; gap: 14px; margin: 2px 0 14px;}
+.sm-now .v b {font: 600 72px/1 var(--cond); color: var(--ink);
+  font-variant-numeric: tabular-nums;}
+.sm-now .v span {font: 600 23px/1.3 var(--cond); color: var(--ink);}
+.sm-meter {display: block; height: 8px; background: var(--navy-2);}
+.sm-now .sm-meter {height: 10px;}
+.sm-meter i {display: block; height: 100%; background: var(--fire);}
+.sm-now dl {margin: 20px 0 0; border-bottom: 1px solid var(--line);}
+.sm-now dl > div {display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 10px 0; border-top: 1px solid var(--line);}
+.sm-now dt {font-size: 15px; font-weight: 400; line-height: 1.5; color: var(--ink-2);}
+.sm-now dd {margin: 0; display: flex; align-items: center; gap: 9px; font-size: 16px;
+  font-weight: 600; color: var(--ink);}
+.sm-now dd b {font: 600 21px/1.2 var(--cond); font-variant-numeric: tabular-nums;}
+.sm-arrow {flex: none; fill: none; stroke: var(--teal); stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round;}
+:is(.sm-now, .sm-pm) .td-mk {width: 12px; height: 12px;}
+
+/* all cities */
+.sm-score {display: grid; grid-template-columns: 2.2em minmax(60px, 1fr); align-items: center;
+  gap: 14px;}
+.sm-score b {font: 600 21px/1.2 var(--cond); color: var(--ink); text-align: end;}
+.stApp .ex-smoke :is(td.n, .sm-pm) b {font: 600 19px/1.2 var(--cond); color: var(--ink);}
+.sm-wind {display: flex; align-items: center; gap: 10px;}
+.sm-pm {display: flex; align-items: center; gap: 12px;}
+.sm-pm > b {flex: none; min-width: 1.8em; text-align: end;}
+.st-key-ex_sm_risk [data-testid="stExpander"] {margin-top: 12px;}
+@media (min-width: 768px) {
+  .ex-smoke {table-layout: fixed;}
+  .ex-smoke th:nth-child(1) {width: 15%;} .ex-smoke th:nth-child(2) {width: 22%;}
+  .ex-smoke th:nth-child(3) {width: 11%;} .ex-smoke th:nth-child(4) {width: 12%;}
+  .ex-smoke th:nth-child(5) {width: 16%;}
+  .stApp .ex-smoke :is(td, th):nth-child(5) {padding-inline-start: 36px;}
+}
+
+/* the past, and what the score can say */
+.st-key-sm_histhead {align-items: flex-end; justify-content: space-between; gap: 14px 32px;}
+.st-key-sm_histpick [data-testid="stSelectbox"] {width: 220px;}
+.stApp p.sm-day {margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px;
+  font-size: 16px; line-height: 1.5; color: var(--ink-2);}
+.sm-day b {color: var(--ink); font-weight: 600;}
+.sm-day span {display: inline-flex; align-items: center; gap: 7px;}
+.sm-day span b {font: 600 20px/1.2 var(--cond);}
+.sm-limits {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px;}
+.sm-limits h3 [data-testid="stHeaderActionElements"] {display: none;}
+.stApp .sm-limits h3 {margin: 0 0 8px; padding: 0; font: 600 21px/1.35 var(--cond);
+  color: var(--ink);}
+.stApp .sm-limits p {margin: 0; font-size: 16px; line-height: 1.55; color: var(--ink-2);
+  max-width: 60ch; text-wrap: pretty;}
+.sm-limits p b {color: var(--ink);}
+.stApp :is(.sm-two, .sm-cities) p {margin-top: 10px; font-size: 14px; color: var(--ink-3);}
+.sm-two > div {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+  gap: 6px 12px; margin-top: 14px;}
+.sm-two span {font-size: 15px; line-height: 1.5; color: var(--ink-2);}
+.sm-two b {font: 600 30px/1.1 var(--cond); color: var(--ink);}
+.sm-two i {grid-column: 1 / -1; height: 10px; background: var(--bar);}
+.sm-two i.q {background: var(--ink-3);}
+.sm-cities > div {display: grid; grid-template-columns: repeat(10, 20px); gap: 8px;
+  margin-top: 22px;}
+.sm-cities i {box-sizing: border-box; height: 20px; border: 2px solid var(--ink-3);}
+.sm-cities i.y {border-color: var(--bar); background: var(--bar);}
+
 /* ---------- smaller screens ---------- */
+@media (max-width: 1180px) {
+  /* no room beside the map: the box stands at the bottom of it */
+  .st-key-ex_sm_map .deck-tooltip {transform: none !important;
+    inset: auto 10px 10px auto !important;}
+  .st-key-ex_sm_map [data-testid="stHorizontalBlock"] {flex-direction: column; gap: 26px;}
+  .st-key-ex_sm_map [data-testid="stColumn"] {width: 100% !important; flex: none;}
+  .sm-limits {grid-template-columns: minmax(0, 1fr);}
+  .stApp .ex-smoke :is(td, th):nth-child(5) {padding-inline-start: 22px;}
+}
 @media (min-width: 768px) and (max-width: 1180px) {
+  .ex-smoke th:nth-child(1) {width: 14%;} .ex-smoke th:nth-child(2) {width: 17%;}
+  .ex-smoke th:nth-child(5) {width: 17%;}
+  .stApp .ex-smoke :is(td, th):nth-child(5) {padding-inline-start: 16px;}
+  .sm-wind {gap: 7px;} .sm-pm {gap: 9px;} .sm-score {gap: 10px;}
   .stApp .st-key-cmp_chips {grid-template-columns: repeat(2, minmax(0, 1fr));}
   .st-key-cmp_chips > :nth-child(n + 3) {border-top: 1px solid var(--line);}
   .ex-cmp th:nth-child(1) {width: 17%;}
@@ -156,6 +252,21 @@ CSS_PAGES = (
   .stApp .hl-steps > li > div.do {border-bottom: 1px solid var(--line);}
   .hl-help {grid-template-columns: minmax(0, 1fr); padding: 20px 18px;}
   .hl-two {grid-template-columns: minmax(0, 1fr); margin-top: 32px;}
+  .stApp :is(.st-key-ex_sm_map, .st-key-ex_sm_risk, .st-key-ex_sm_history, .st-key-ex_sm_limits) {
+    padding-block: 32px 36px;}
+  .st-key-ex_sm_map .st-key-td_map {height: 390px; margin-inline: calc(-1 * var(--pad));
+    width: calc(100% + 2 * var(--pad)) !important; max-width: none;}
+  .st-key-sm_histhead {flex-direction: column; align-items: stretch;}
+  .st-key-sm_histhead > * {flex: none !important; width: 100% !important; height: auto !important;}
+  .st-key-sm_histpick, .st-key-sm_histpick :is([data-testid="stElementContainer"],
+    [data-testid="stSelectbox"]) {width: 100% !important;}
+  .stApp .ex-smoke :is(td, th):nth-child(5) {padding: 0;}
+  .sm-score {grid-template-columns: auto minmax(60px, 1fr);}
+  .sm-score b {min-width: 1.4em; text-align: start;}
+  .stApp .ex-smoke td.n {white-space: nowrap;}
+  :is(.sm-wind, .sm-pm) {display: inline-flex; vertical-align: middle; gap: 8px;}
+  .sm-pm > b {min-width: 0;}
+  .sm-now .v b {font-size: 64px;}
   .stApp .st-key-ex_cmp_bar {flex-direction: column; align-items: stretch; gap: 16px;}
   .st-key-ex_cmp_bar > *, .st-key-ex_cmp_bar [data-testid="stSelectbox"],
   .st-key-ex_cmp_bar [data-testid="stElementContainer"] {width: 100% !important;}
@@ -189,6 +300,15 @@ CSS_PAGES_UR = """
 .stApp .hl-list li {padding-block: 6px;}
 .stApp .hl-help p {line-height: 2.2;}
 .stApp .hl-help p b {font-family: 'IBM Plex Sans Condensed', sans-serif;}
+.stApp :is(.sm-now p, .sm-now .v span, .sm-now dt, .sm-now dd, .sm-day, .sm-day > b,
+  .sm-limits h3, .sm-limits h3 span, .sm-limits p, .sm-two span) {
+  font-family: 'IBM Plex Sans', 'Noto Nastaliq Urdu', sans-serif; line-height: 2.05;}
+.stApp .sm-limits h3 {font-size: 19px; line-height: 2;}
+.sm-now dl > div {padding-block: 5px;}
+.stApp p.sm-day {margin-bottom: 22px;} /* room for the tools of the chart, above its right end */
+/* in Urdu the map stands at the edge of the screen: its box stands at the bottom of it */
+.st-key-ex_sm_map .deck-tooltip {transform: none !important;
+  inset: auto 10px 10px auto !important;}
 .stApp :is(.cmp-k, .cmp-t span.on, .cmp-chip p, .cmp-rest) {
   font-family: 'IBM Plex Sans', 'Noto Nastaliq Urdu', sans-serif; line-height: 2;}
 .stApp .cmp-chip p.v {font-family: 'IBM Plex Sans Condensed', sans-serif; line-height: 1.1;}

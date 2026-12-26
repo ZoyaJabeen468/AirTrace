@@ -151,18 +151,18 @@ CSS_EXPERT = """
 .ex-plot i {top: 5px; margin-left: -7px; background: var(--ground);}
 .ex-plot i.b {background: var(--teal);}
 .ex-plot em {top: 6px; height: 12px;}
-.ex-plot em.lo {background: #5b98a8;} .ex-plot em.hi {background: #b3a3d6;}
+.ex-plot em.lo {background: var(--bar);} .ex-plot em.hi {background: #b3a3d6;}
 .ex-ticks {height: 20px;}
 .ex-ticks i {position: absolute; transform: translateX(-50%); font-style: normal; font-size: 14px;
   color: var(--ink-3); white-space: nowrap;}
 .ex-bar {display: block; min-width: 90px; height: 10px; background: var(--navy-2);
   direction: ltr;}
-.ex-bar i {display: block; height: 100%; background: #5b98a8;}
+.ex-bar i {display: block; height: 100%; background: var(--bar);}
 .ex-bar.b i {background: var(--teal);} .ex-bar.p i {background: var(--ink-3);}
 .ex-num {display: grid; grid-template-columns: 3.4em minmax(70px, 1fr); align-items: center;
   gap: 12px;}
 .ex-num b {font: 600 20px/1.2 var(--cond); color: var(--ink); text-align: end;}
-.ex-swatch {display: inline-block; width: 22px; height: 10px; background: #5b98a8;}
+.ex-swatch {display: inline-block; width: 22px; height: 10px; background: var(--bar);}
 .ex-swatch.hi {background: #b3a3d6;}
 
 /* ---------- real forecasts so far ---------- */

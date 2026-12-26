@@ -89,6 +89,19 @@ class Deck(pdk.Deck):
         return super().to_json().replace('"innerProps"', '"_subLayerProps"')
 
 
+def tip_look(urdu: bool) -> dict:
+    """The box with words beside the pointer, the same on every map."""
+    return {
+        "backgroundColor": DARK["ground"],
+        "color": DARK["ink"],
+        "border": f"1px solid {DARK['edge']}",
+        "padding": "10px 14px",
+        "fontSize": "15px",
+        "lineHeight": "1.9" if urdu else "1.5",
+        "direction": "rtl" if urdu else "ltr",
+    }
+
+
 def deck(points: pd.DataFrame, chosen: str, phone: bool, urdu: bool) -> pdk.Deck:
     """points: city_code, lat, lon, name, pm, shape, and the ready words of the tooltip
     (pm_txt, level, what). Worst cities are drawn last, on top."""
@@ -141,14 +154,6 @@ def deck(points: pd.DataFrame, chosen: str, phone: bool, urdu: bool) -> pdk.Deck
         tooltip={
             "html": "<b>{name}</b><br/><span style='font-size:1.5em;font-weight:600'>"
             "{pm_txt}</span> µg/m³<br/>{level}<br/>{what}",
-            "style": {
-                "backgroundColor": DARK["ground"],
-                "color": DARK["ink"],
-                "border": f"1px solid {DARK['edge']}",
-                "padding": "10px 14px",
-                "fontSize": "15px",
-                "lineHeight": "1.9" if urdu else "1.5",
-                "direction": "rtl" if urdu else "ltr",
-            },
+            "style": tip_look(urdu),
         },
     )

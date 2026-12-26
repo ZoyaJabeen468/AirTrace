@@ -120,7 +120,8 @@ SERIES = ["#35d0c8", "#3f7fe8", "#f3f7fb", "#a88f7c"]
 INK = TOKENS["ink"]
 INK_2 = TOKENS["ink-2"]
 GRID = "#e4e9ee"
-FIRE = "#d9622b"  # satellite fires and smoke risk
+FIRE = "#ffcfa8"  # satellite fires and smoke risk: pale, so it is no air level colour
+BAR = "#5b98a8"  # bars that compare plain numbers
 # hour-of-day chart on the dark city page: one hue, the brighter the dirtier
 HEAT = ["#13293d", "#1f4258", "#2f5f74", "#4a8090", "#74a3ad", "#a8c6cb", "#e3eef0"]
 CAMS_LINE = "#7f95a8"  # the computer estimate on its own, beside our number, on dark

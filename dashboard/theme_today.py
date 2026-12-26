@@ -8,7 +8,7 @@ prediction. The six air level colours are used for PM2.5 and nothing else."""
 
 from __future__ import annotations
 
-from style import DARK
+from style import BAR, DARK, FIRE
 
 _VARS = "".join(f"--{name}:{value};" for name, value in DARK.items())
 COND = "'IBM Plex Sans Condensed','IBM Plex Sans','Arial Narrow',sans-serif"
@@ -16,7 +16,7 @@ COND = "'IBM Plex Sans Condensed','IBM Plex Sans','Arial Narrow',sans-serif"
 CSS_TODAY = (
     "<style>:root{"
     + _VARS
-    + f"--cond:{COND};--pad:32px;"
+    + f"--cond:{COND};--pad:32px;--fire:{FIRE};--bar:{BAR};"
     + "}</style>"
     + """
 <style>

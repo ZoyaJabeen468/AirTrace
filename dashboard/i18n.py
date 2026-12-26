@@ -742,8 +742,20 @@ STR: dict[str, tuple[str, str]] = {
     "high_conf": ("Almost certainly fires", "تقریباً یقینی آگ"),
     "fire_power": ("Total heat of the fires", "آگ کی کل حرارت"),
     "fires_caption": (
-        "Orange dot = a fire seen by a NASA satellite; dark dot = a city. Point at a dot for details.",
-        "نارنجی نقطہ = NASA سیٹلائٹ سے نظر آنے والی آگ؛ گہرا نقطہ = شہر۔ تفصیل کے لیے نقطے پر جائیں۔",
+        "Each pale dot is a fire seen by a NASA satellite: point at it for details. Circles are cities with their smoke risk: press one to see more.",
+        "ہر ہلکا نقطہ NASA سیٹلائٹ سے نظر آنے والی ایک آگ ہے: تفصیل کے لیے اس پر جائیں۔ دائرے شہر ہیں، اندر دھوئیں کا خطرہ لکھا ہے: مزید دیکھنے کے لیے کسی کو دبائیں۔",
+    ),
+    "sm_risk": ("Risk: {band}", "خطرہ: {band}"),
+    "sm_near": ("Within 300 km", "300 کلومیٹر کے اندر"),
+    "sm_no_smoke": ("Day after no smoke", "بغیر دھوئیں والے دن کے بعد"),
+    "sm_smoky": ("Day after a smoky day", "دھوئیں والے دن کے بعد"),
+    "sm_avg_note": (
+        "PM2.5, average of all cities, October and November",
+        "PM2.5، تمام شہروں کی اوسط، اکتوبر اور نومبر",
+    ),
+    "sm_adds": (
+        "Smoke adds something in {pos} of {n} cities",
+        "{n} میں سے {pos} شہروں میں دھواں کچھ اضافہ کرتا ہے",
     ),
     "attr_title": (
         "Is fire smoke blowing toward each city? (last 2 days)",
